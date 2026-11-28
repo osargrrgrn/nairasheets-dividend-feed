@@ -4,7 +4,7 @@
     "status": 200,
     "detail_pages_found": 72,
     "detail_pages_completed": 72,
-    "new_pdfs": 2,
+    "new_pdfs": 0,
     "errors": []
   },
   "sharepoint_index": {
@@ -31,22 +31,12 @@
     "eligible_candidates": 0,
     "new_pdfs": 0,
     "errors": [
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
       "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))"
     ],
     "benchmark_candidates": 0
   },
-  "total_new_pdfs": 2,
-  "elapsed_seconds": 46.95,
-  "results": [
-    {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/247_INSIDER_DEALINGS_BUY_26_-_NONSO_OKPALA.pdf",
-      "title": "INSIDER DEALINGS BUY 26 - NONSO OKPALA",
-      "source": "abokiforex_listing"
-    },
-    {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/3_2_Notification_of_insider_share_dealing_VFD_26_11_266.pdf",
-      "title": "2 Notification of insider share dealing VFD 26 11 266",
-      "source": "abokiforex_listing"
-    }
-  ]
+  "total_new_pdfs": 0,
+  "elapsed_seconds": 46.35,
+  "results": []
 }
