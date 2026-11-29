@@ -25,8 +25,8 @@
   "naijaticker": {
     "companies_targeted": 68,
     "companies_completed": 68,
-    "pdfs_seen": 880,
-    "already_known": 619,
+    "pdfs_seen": 881,
+    "already_known": 620,
     "filtered_before_parser": 261,
     "eligible_candidates": 0,
     "new_pdfs": 0,
@@ -36,6 +36,6 @@
     "benchmark_candidates": 0
   },
   "total_new_pdfs": 0,
-  "elapsed_seconds": 43.14,
+  "elapsed_seconds": 49.38,
   "results": []
 }
