@@ -10,7 +10,7 @@ then compared with the archive.
 
     python -m collector.audit_history                # print the audit, change nothing
     python -m collector.audit_history --report FILE  # also write a markdown report
-    python -m collector.audit_history --recover      # add missing sessions; remove holiday copies (each logged in docs/price_flags.csv)
+    python -m collector.audit_history --recover      # add missing sessions; remove misdated sessions and confirmed-holiday copies (each logged in docs/price_flags.csv)
 
 --recover ADDS missing sessions and REMOVES sessions filed on a calendar holiday that
 copy the previous session; both are logged. A session filed with different prices is
@@ -95,15 +95,23 @@ def main(argv=None):
                 diff = sum(1 for t in set(a) & set(r["prices"]) if float(a[t]) != float(r["prices"][t]))
                 verdict = f"DIFFERS ({diff} of {n} tickers; ticker sets {'equal' if set(a) == set(r['prices']) else 'differ'})"
         elif a and not r:
-            verdict = "UNVERIFIABLE (before the first stored download)" if first_stamp and s < first_stamp.date().isoformat() else "NO EVIDENCE in git history"
+            twin = next((k for k, v in rebuilt.items() if k != s and set(v["prices"]) == set(a) and all(float(v["prices"][t]) == float(a[t]) for t in a)), None)
+            if twin:
+                verdict = f"MISDATED: holds the closes of session {twin} (filed under the download date)"
+            else:
+                verdict = "UNVERIFIABLE (before the first stored download)" if first_stamp and s < first_stamp.date().isoformat() else "NO EVIDENCE in git history"
         else:
             verdict = "MISSING from archive (recoverable)"
         if a and s in cal.closed:
             earlier = sorted(d for d in archive if d < s)
             if earlier:
                 ratio, _n = unchanged_ratio(a, archive[earlier[-1]])
-                if ratio >= 0.95:
+                moved = sum(1 for t in a if a[t] != archive[earlier[-1]].get(t))
+                if ratio >= STALE_RATIO or (ratio >= 0.95 and cal.confirmed.get(s)):
                     verdict = f"INVALID: the market was closed ({cal.closed[s]}) and {ratio:.1%} of prices copy {earlier[-1]}; " + verdict
+                elif ratio >= 0.95:
+                    # an unconfirmed holiday where a few prices moved: the market may have traded, so nothing is deleted
+                    verdict = f"DISPUTED: {cal.closed[s]} is an unconfirmed holiday and {moved} prices differ from {earlier[-1]}; kept until the NGX notice is checked; " + verdict
         rows.append((s, verdict))
 
     # weekdays between the first and last session with neither a close nor a calendar holiday
@@ -154,14 +162,14 @@ def main(argv=None):
                 added.append(s)
         removed = []
         for s, v in rows:
-            if v.startswith("INVALID") and s in archive:
+            if (v.startswith("INVALID") or v.startswith("MISDATED")) and s in archive:
                 del archive[s]
                 sess.pop(s, None)
                 _log_flag(s, "REMOVED", v.split(";")[0])
                 removed.append(s)
         for s, v in rows:
             if s in archive and s not in sess:
-                status = "CONFIRMED_BY_GIT" if v == "OK" else ("UNVERIFIABLE" if v.startswith("UNVERIFIABLE") else "DIFFERS_FROM_GIT" if v.startswith("DIFFERS") else "NO_EVIDENCE")
+                status = "CONFIRMED_BY_GIT" if v == "OK" else ("UNVERIFIABLE" if v.startswith("UNVERIFIABLE") else "DIFFERS_FROM_GIT" if v.startswith("DIFFERS") else "DISPUTED" if v.startswith("DISPUTED") else "NO_EVIDENCE")
                 sess[s] = {"session": s, "status": status, "downloaded_at_utc": "", "basis": "audit of the archive against git history",
                            "tickers": len(archive[s]), "changed_vs_previous": "", "note": v}
         _write_history(archive)

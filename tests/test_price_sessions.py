@@ -319,3 +319,31 @@ def test_calendar_covers_the_current_year_and_the_next_one_in_the_last_quarter()
     assert str(today.year) in CAL.covers
     if today.month >= 10:
         assert str(today.year + 1) in CAL.covers, "add next year's holidays to data/ngx_calendar.json"
+
+
+# --- final release checks ------------------------------------------------------------------
+
+def test_correct_command_touches_only_the_session_it_names_even_for_a_new_session(feed):
+    base = market(base=50)
+    fill_history(feed, {"2026-11-20": base})
+    write_prices(feed, changed(base, 40), stamp="2026-11-24 01:30 UTC")        # this download is Monday 23 Nov's close, which is not filed yet
+    ph.main(["--correct", "2026-11-19", "--reason", "wrong date"])
+    assert "2026-11-23" not in ph._read_history()                              # a RECORD of a different session is not allowed through --correct
+    ph.main(["--correct", "2026-11-23", "--reason", "file the missing close"])
+    assert "2026-11-23" in ph._read_history()
+
+
+def test_coverage_cannot_erode_a_little_each_day():
+    full = market()
+    hist = {"2026-11-20": full}
+    day = full
+    for i, d in enumerate(["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26"]):
+        day = {t: v for j, (t, v) in enumerate(changed(day, 30, 0.1 * (i + 1)).items()) if j < len(day) - 6}   # each day drops 6 more tickers (4%)
+        d = decide(utc(f"{d} 16:00"), day, dict(hist), CAL)
+        if d.action != "RECORD":
+            assert "incomplete" in d.reason
+            break
+        hist[d.session.isoformat()] = day
+    else:
+        raise AssertionError("gradual shrinking was never stopped")
+    assert len(day) >= 0.90 * 146 - 6

@@ -2,3 +2,7 @@ logged_at_utc,session,kind,detail
 2026-12-01 04:23,2026-11-23,RECOVERED,added from git commit aa50352
 2026-12-01 04:23,2026-11-30,RECOVERED,added from git commit 0c1fcd1
 2026-12-01 04:23,2026-10-01,REMOVED,INVALID: the market was closed (Independence Day) and 97.3% of prices copy 2026-09-30
+2026-12-01 23:41,2026-09-18,RECOVERED,added from git commit 74253f3
+2026-12-01 23:41,2026-09-21,RECOVERED,added from git commit 890c449
+2026-12-01 23:41,2026-12-01,REMOVED,MISDATED: holds the closes of session 2026-11-30 (filed under the download date)
+2026-12-01 23:41,2026-10-01,DISPUTED,kept: Independence Day is an unconfirmed holiday in the calendar and 4 prices differ from 2026-09-30 in the only download made that day; earlier REMOVED entry is superseded until the NGX notice is checked

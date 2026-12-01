@@ -1,4 +1,22 @@
-# Price history: before and after (branch `collector-session-dates`, not merged)
+# Price history audit
+
+## Current status (final merge candidate, reconciled with production main at 175becd)
+
+| | Production main | Merge candidate |
+|---|---|---|
+| Sessions | 49 (22 Sep to 1 Dec) | 52 (18 Sep to 30 Nov) |
+| Recovered from git downloads | | 2026-11-23 (lost), 2026-11-30 (never filed under its own date), 2026-09-18 and 2026-09-21 (before the archive began) |
+| Removed | | **2026-12-01**: the old recorder repeated the bug on 1 Dec. It ran at 05:23 UTC with Monday's closes (downloaded 03:58 UTC) and filed them as 1 Dec. They are identical to the recovered 30 Nov session. Tuesday 1 Dec itself is not filed yet; the new recorder files it from the first download after 15:00 Lagos |
+| Disputed, kept | | **2026-10-01** (Independence Day). Only 4 prices differ from 30 Sep, but they do differ in the one download made that day (for example FIDELITYBK 22.55 to 21.65). Since the holiday is unconfirmed, nothing is deleted until the NGX notice is checked. Earlier text in this report that says it was removed is superseded |
+| Sessions consistent with the stored git downloads | | 50 of 52. With full history (165 downloads from 19 Sep) every session can now be checked, not only those from 23 Oct. The two others are 1 Oct (disputed) and none unresolved |
+| Unresolved gaps (weekday, no session, not a calendar holiday) | | none |
+| Merged production updates | | all three commits since the backup (prices, dividends, closing-price record) are in the branch; dividend, pending-dividend and state files merged without conflict |
+
+Consistency with the stored downloads shows that the archive matches what the source served. It does not show that the source matched official NGX closing prices.
+
+Everything below is the earlier rounds, kept for the record.
+
+## Earlier round: before and after (branch `collector-session-dates`, not merged)
 
 Backup of every feed file taken before any change: branch `backup/feed-before-session-dates-2026-11-30` and tag `backup-before-session-dates-2026-11-30` (both at commit 055cb44 on main), plus a copy outside the repository.
 

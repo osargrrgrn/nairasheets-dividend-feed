@@ -65,6 +65,11 @@ MIN_TICKERS = 100
 # market missing is a broken download, not a close.
 COMPLETENESS = 0.95
 
+# Gradual-erosion guard: the previous session alone could shrink a little every day. A download must also hold this
+# share of every ticker seen in the last UNIVERSE_SESSIONS sessions. A real delisting needs an explicit correction.
+UNIVERSE_SHARE = 0.90
+UNIVERSE_SESSIONS = 20
+
 # The source settles its closing prices some hours after 14:30 (a first download at 16:18 Lagos differed from the final
 # one in up to 23% of tickers). Later downloads in the same window (until the next open) therefore refine the session,
 # as long as they are newer and do not rewrite more than this share of tickers. After the next open nothing is
@@ -233,6 +238,11 @@ def decide(downloaded_at, prices, history, cal, source_session=None, recorded_at
         have = len(set(prices) & set(prev))
         if have < need:
             return Decision("REJECT", session, reason=f"incomplete: {have} of the previous session's {len(prev)} tickers present (need {need})", log=True, note=note)
+        universe = set().union(*(history[d] for d in earlier[-UNIVERSE_SESSIONS:]))
+        need_u = math.ceil(UNIVERSE_SHARE * len(universe))
+        have_u = len(set(prices) & universe)
+        if have_u < need_u:
+            return Decision("REJECT", session, reason=f"incomplete: {have_u} of the {len(universe)} tickers seen in the last {UNIVERSE_SESSIONS} sessions present (need {need_u})", log=True, note=note)
     elif len(prices) < MIN_TICKERS:
         return Decision("REJECT", session, reason=f"only {len(prices)} tickers and no earlier session to compare with (need {MIN_TICKERS})", note=note)
 
@@ -329,6 +339,10 @@ def main(argv=None) -> None:
     if d.note:
         print(f"::warning::[History] {d.note}", flush=True)
 
+    if correct and d.action in ("RECORD", "UPDATE", "REPLACE") and (d.session is None or d.session.isoformat() != correct):
+        # a correction touches only the session it names, whatever else the current download would have filed
+        print(f"[History] --correct {correct}: the current prices.csv belongs to session {d.session}, not {correct}; nothing changed", flush=True)
+        return
     if d.action not in ("RECORD", "UPDATE", "REPLACE"):
         print(f"[History] {d.action}: {d.reason}", flush=True)
         if d.log:
@@ -338,9 +352,6 @@ def main(argv=None) -> None:
     iso = d.session.isoformat()
     if d.action == "REPLACE":
         # an explicit correction: same validity checks as any download, then replace, keeping the original and logging both sides
-        if iso != correct:
-            print(f"[History] --correct {correct}: the current prices.csv belongs to session {iso}, not {correct}; nothing changed", flush=True)
-            return
         original, was = history[iso], sessions.get(iso, {})
         keep = ROOT / "audit" / "corrections"
         keep.mkdir(parents=True, exist_ok=True)

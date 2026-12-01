@@ -1,4 +1,6 @@
 session,status,downloaded_at_utc,basis,tickers,changed_vs_previous,note
+2026-09-18,RECOVERED,2026-09-19 19:22,recovered from git commit 74253f3,147,0,missing from the archive; rebuilt from the stored download
+2026-09-21,RECOVERED,2026-09-21 15:51,recovered from git commit 890c449,146,64,missing from the archive; rebuilt from the stored download
 2026-09-22,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
 2026-09-23,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
 2026-09-24,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
@@ -6,6 +8,7 @@ session,status,downloaded_at_utc,basis,tickers,changed_vs_previous,note
 2026-09-28,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
 2026-09-29,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
 2026-09-30,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-01,DISPUTED,,audit of the archive against git history,146,,DISPUTED: Independence Day is an unconfirmed holiday and 4 prices differ from 2026-09-30; kept until the NGX notice is checked; NO EVIDENCE in git history
 2026-10-02,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
 2026-10-05,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
 2026-10-06,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
