@@ -62,8 +62,8 @@
     {
       "date": "2026-10-01",
       "name": "Independence Day",
-      "confirmed": false,
-      "source": "usual date; tradinghours.com"
+      "confirmed": true,
+      "source": "NGX weekly market report, week ended 2 Oct 2026: market opened four days because Thursday 1 Oct was a public holiday (Mondo Visione; also Nairametrics, TheCable)"
     },
     {
       "date": "2026-12-25",

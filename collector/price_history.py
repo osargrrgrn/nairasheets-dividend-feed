@@ -260,9 +260,13 @@ def decide(downloaded_at, prices, history, cal, source_session=None, recorded_at
             if n_old >= MIN_TICKERS // 2 and r_old >= STALE_RATIO:
                 return Decision("REJECT", session, reason=f"{r_old:.1%} of prices equal session {old}: possible stale source data, held out", log=True, changed=changed, note=note)
 
-    # 4. downloaded on an unconfirmed holiday but prices moved: the calendar may be wrong, so do not guess
-    if a.on_unconfirmed_holiday and history and status != "VERIFIED":
-        return Decision("REJECT", session, reason=f"prices moved on {downloaded_at.astimezone(LAGOS):%Y-%m-%d}, an unconfirmed holiday: the market may have traded; confirm the date in data/ngx_calendar.json", log=True, changed=changed, note=note)
+    # 4. downloaded on a market holiday but prices moved: nothing traded, so the move is not attributed to any session
+    #    (an unconfirmed holiday may also mean the calendar is wrong, so the message says which)
+    if a.on_holiday and history and status != "VERIFIED":
+        day = f"{downloaded_at.astimezone(LAGOS):%Y-%m-%d}"
+        why = ("an unconfirmed holiday: the market may have traded; confirm the date in data/ngx_calendar.json"
+               if a.on_unconfirmed_holiday else "a confirmed market holiday: the move is not attributed to the previous session without corroboration")
+        return Decision("REJECT", session, reason=f"prices moved on {day}, {why}", log=True, changed=changed, note=note)
 
     # 5. file, refine or (only when explicitly asked) replace
     if iso not in history:

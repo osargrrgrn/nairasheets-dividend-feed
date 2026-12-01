@@ -294,24 +294,34 @@ def test_full_run_files_a_session_and_repeats_are_harmless(feed):
 # --- calendar confidence -------------------------------------------------------------------
 
 def test_calendar_keeps_which_holidays_are_confirmed():
-    assert CAL.is_unconfirmed(date(2026, 10, 1)) and not CAL.is_unconfirmed(date(2026, 4, 3))
+    assert CAL.is_unconfirmed(date(2026, 5, 1)) and not CAL.is_unconfirmed(date(2026, 4, 3))
+    assert not CAL.is_unconfirmed(date(2026, 10, 1))      # confirmed by the NGX weekly report for the week ended 2 Oct
     assert CAL.confirmed["2026-03-19"] is True
 
 
 def test_assignment_that_relies_on_an_unconfirmed_holiday_says_so():
-    a = assign_session(utc("2026-10-02 06:00"), CAL)          # Friday before the open: Wednesday's close, skipping 1 Oct
-    assert a.session == date(2026, 9, 30) and "2026-10-01" in a.uncertain
+    a = assign_session(utc("2026-05-04 06:00"), CAL)          # Monday before the open: Thursday 30 Apr's close, skipping 1 May (unconfirmed)
+    assert a.session == date(2026, 4, 30) and "2026-05-01" in a.uncertain
     assert assign_session(utc("2026-04-07 06:00"), CAL).uncertain == ""   # Good Friday / Easter Monday are confirmed
-    d = decide(utc("2026-10-02 06:00"), market(base=100) | {}, {"2026-09-29": market(base=50)}, CAL)
+    assert assign_session(utc("2026-10-02 06:00"), CAL).uncertain == ""   # 1 Oct is confirmed
+    d = decide(utc("2026-05-04 06:00"), market(base=100), {"2026-04-29": market(base=50)}, CAL)
     assert d.action == "RECORD" and "unconfirmed" in d.note
 
 
 def test_prices_that_move_on_an_unconfirmed_holiday_are_held_for_a_calendar_check():
-    hist = {"2026-09-30": market()}
-    d = decide(utc("2026-10-01 15:00"), changed(hist["2026-09-30"], 60), hist, CAL)
+    hist = {"2026-04-30": market()}
+    d = decide(utc("2026-05-01 15:00"), changed(hist["2026-04-30"], 60), hist, CAL)
     assert d.action == "REJECT" and d.log and "unconfirmed holiday" in d.reason
     # prices identical to the previous session are consistent with the closure
-    assert decide(utc("2026-10-01 15:00"), dict(hist["2026-09-30"]), hist, CAL).action == "NOOP"
+    assert decide(utc("2026-05-01 15:00"), dict(hist["2026-04-30"]), hist, CAL).action == "NOOP"
+
+
+def test_prices_that_move_on_a_confirmed_holiday_are_not_attributed_to_the_previous_session():
+    # 1 Oct 2026 (confirmed closure): four prices moved in the only download that day; they must not refine 30 Sep
+    wed = market()
+    hist = {"2026-09-30": wed}
+    d = decide(utc("2026-10-01 16:19"), changed(wed, 4), hist, CAL, recorded_at={"2026-09-30": utc("2026-09-30 18:00")})
+    assert d.action == "REJECT" and d.log and "confirmed market holiday" in d.reason
 
 
 def test_calendar_covers_the_current_year_and_the_next_one_in_the_last_quarter():

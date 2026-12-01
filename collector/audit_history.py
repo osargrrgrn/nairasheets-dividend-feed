@@ -163,6 +163,13 @@ def main(argv=None):
         removed = []
         for s, v in rows:
             if (v.startswith("INVALID") or v.startswith("MISDATED")) and s in archive:
+                # keep what was removed, so the removal can be audited or undone
+                keep = ROOT / "audit" / "removed"
+                keep.mkdir(parents=True, exist_ok=True)
+                with (keep / f"{s}-closes.csv").open("w", newline="", encoding="utf-8") as fh:
+                    w = csv.writer(fh); w.writerow(["ticker", "close"])
+                    for t in sorted(archive[s]):
+                        w.writerow([t, archive[s][t]])
                 del archive[s]
                 sess.pop(s, None)
                 _log_flag(s, "REMOVED", v.split(";")[0])

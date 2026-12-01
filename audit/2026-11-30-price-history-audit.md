@@ -4,13 +4,14 @@
 
 | | Production main | Merge candidate |
 |---|---|---|
-| Sessions | 49 (22 Sep to 1 Dec) | 52 (18 Sep to 30 Nov) |
+| Sessions | 49 (22 Sep to 1 Dec) | 51 (18 Sep to 30 Nov) |
 | Recovered from git downloads | | 2026-11-23 (lost), 2026-11-30 (never filed under its own date), 2026-09-18 and 2026-09-21 (before the archive began) |
-| Removed | | **2026-12-01**: the old recorder repeated the bug on 1 Dec. It ran at 05:23 UTC with Monday's closes (downloaded 03:58 UTC) and filed them as 1 Dec. They are identical to the recovered 30 Nov session. Tuesday 1 Dec itself is not filed yet; the new recorder files it from the first download after 15:00 Lagos |
-| Disputed, kept | | **2026-10-01** (Independence Day). Only 4 prices differ from 30 Sep, but they do differ in the one download made that day (for example FIDELITYBK 22.55 to 21.65). Since the holiday is unconfirmed, nothing is deleted until the NGX notice is checked. Earlier text in this report that says it was removed is superseded |
-| Sessions consistent with the stored git downloads | | 50 of 52. With full history (165 downloads from 19 Sep) every session can now be checked, not only those from 23 Oct. The two others are 1 Oct (disputed) and none unresolved |
+| Removed | | **2026-12-01**: the old recorder repeated the bug on 1 Dec. It ran at 05:23 UTC with Monday's closes (downloaded 03:58 UTC) and filed them as 1 Dec. They are identical to the recovered 30 Nov session. Tuesday 1 Dec itself is not filed yet. **2026-10-01**: the market was closed (Independence Day), confirmed by the NGX weekly report for the week ended 2 Oct 2026. The removed rows are kept in `audit/removed/2026-10-01-closes.csv`; the original download is git commit 783c495 |
+| Not applied | | Four prices in the 1 Oct download differ from 30 Sep (ACCESSCORP, FIDELITYBK 22.55 to 21.65, RTBRISCOE, UBA). They are not attributed to 30 Sep. **Still to check against NGX's official 30 Sep closes** |
+| Sessions consistent with the stored git downloads | | 50 of 51 sessions checked (165 downloads from 19 Sep) |
 | Unresolved gaps (weekday, no session, not a calendar holiday) | | none |
-| Merged production updates | | all three commits since the backup (prices, dividends, closing-price record) are in the branch; dividend, pending-dividend and state files merged without conflict |
+| Merged production updates | | all commits on main since the backup are in the branch; dividend, pending-dividend and state files are identical to main |
+| Google Sheets | | `prices.csv`, `dividends.csv`, `pending_dividends.csv` are identical to main (ChatGPT's review of the live sheet: it imports only `prices.csv` and the dividend file) |
 
 Consistency with the stored downloads shows that the archive matches what the source served. It does not show that the source matched official NGX closing prices.
 

@@ -85,6 +85,8 @@ class Assignment:
     uncertain: str = ""
     # True when the download itself falls on an unconfirmed holiday: if prices moved, the market may really have traded
     on_unconfirmed_holiday: bool = False
+    # True when the download falls on any listed holiday (confirmed or not): the market was not trading, so prices that moved are not a new session
+    on_holiday: bool = False
 
 
 def assign_session(downloaded_at: datetime, cal: Calendar) -> Assignment:
@@ -125,7 +127,7 @@ def assign_session(downloaded_at: datetime, cal: Calendar) -> Assignment:
     if on_unconfirmed:
         here.append(f"{d.isoformat()} {cal.closed[d.isoformat()]}")
     why = cal.closed.get(d.isoformat(), "weekend")
-    return Assignment("CLOSE", prev, f"market closed ({why}): last completed session", gap, uncertain(here + notes), on_unconfirmed)
+    return Assignment("CLOSE", prev, f"market closed ({why}): last completed session", gap, uncertain(here + notes), on_unconfirmed, d.isoformat() in cal.closed)
 
 
 def parse_stamp(text: str) -> datetime | None:
