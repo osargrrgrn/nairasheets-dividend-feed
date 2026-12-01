@@ -39,14 +39,20 @@ CLOSE_PUBLISHED = time(15, 0)  # closing prices are treated as final from here
 
 
 class Calendar:
-    def __init__(self, closed: dict, covers=()):
+    def __init__(self, closed: dict, covers=(), confirmed=None):
         self.closed = dict(closed)          # iso date -> name
         self.covers = {str(y) for y in covers}
+        # iso date -> True when an NGX notice or federal declaration confirms the closure; absent = confirmed
+        self.confirmed = {k: True for k in self.closed} if confirmed is None else dict(confirmed)
 
     @classmethod
     def load(cls, path: Path = CALENDAR_JSON) -> "Calendar":
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
-        return cls({r["date"]: r["name"] for r in raw.get("closed", [])}, raw.get("covers", []))
+        rows = raw.get("closed", [])
+        return cls({r["date"]: r["name"] for r in rows}, raw.get("covers", []), {r["date"]: bool(r.get("confirmed", False)) for r in rows})
+
+    def is_unconfirmed(self, d: date) -> bool:
+        return d.isoformat() in self.closed and not self.confirmed.get(d.isoformat(), False)
 
     def covered(self, d: date) -> bool:
         """False for a year the calendar does not list: only weekends are known there."""
@@ -75,6 +81,10 @@ class Assignment:
     session: date             # the session the prices belong to (for INTRADAY: the session in progress)
     reason: str
     calendar_gap: bool = False
+    # non-empty when the session depends on a holiday that is only estimated, or on a year the calendar does not list
+    uncertain: str = ""
+    # True when the download itself falls on an unconfirmed holiday: if prices moved, the market may really have traded
+    on_unconfirmed_holiday: bool = False
 
 
 def assign_session(downloaded_at: datetime, cal: Calendar) -> Assignment:
@@ -84,14 +94,38 @@ def assign_session(downloaded_at: datetime, cal: Calendar) -> Assignment:
     local = downloaded_at.astimezone(LAGOS)
     d, t = local.date(), local.time()
     gap = not cal.covered(d)
+
+    def previous():
+        """Previous trading day, and the unconfirmed holidays that had to be stepped over to find it."""
+        x, notes = d, []
+        while True:
+            x -= timedelta(days=1)
+            if cal.is_trading_day(x):
+                return x, notes
+            if cal.is_unconfirmed(x):
+                notes.append(f"{x.isoformat()} {cal.closed[x.isoformat()]}")
+
+    def uncertain(extra=()):
+        bits = []
+        if gap:
+            bits.append(f"year {d.year} is not in the calendar (weekends only)")
+        bits += [f"assumes {n} was a holiday (unconfirmed)" for n in extra]
+        return "; ".join(bits)
+
     if cal.is_trading_day(d):
         if t < OPEN:
-            return Assignment("CLOSE", cal.previous_trading_day(d), f"before the {OPEN:%H:%M} open on a trading day: last completed session", gap)
+            prev, notes = previous()
+            return Assignment("CLOSE", prev, f"before the {OPEN:%H:%M} open on a trading day: last completed session", gap, uncertain(notes))
         if t < CLOSE_PUBLISHED:
-            return Assignment("INTRADAY", d, "during trading, or before closing prices are final: not a close", gap)
-        return Assignment("CLOSE", d, "after the close on a trading day", gap)
+            return Assignment("INTRADAY", d, "during trading, or before closing prices are final: not a close", gap, uncertain())
+        return Assignment("CLOSE", d, "after the close on a trading day", gap, uncertain())
+    prev, notes = previous()
+    here = []
+    on_unconfirmed = cal.is_unconfirmed(d)
+    if on_unconfirmed:
+        here.append(f"{d.isoformat()} {cal.closed[d.isoformat()]}")
     why = cal.closed.get(d.isoformat(), "weekend")
-    return Assignment("CLOSE", cal.previous_trading_day(d), f"market closed ({why}): last completed session", gap)
+    return Assignment("CLOSE", prev, f"market closed ({why}): last completed session", gap, uncertain(here + notes), on_unconfirmed)
 
 
 def parse_stamp(text: str) -> datetime | None:

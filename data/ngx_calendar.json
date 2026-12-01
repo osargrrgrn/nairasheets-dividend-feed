@@ -1,18 +1,153 @@
 {
-  "note": "NGX non-trading weekdays. The exchange is closed on federally declared public holidays; dates marked confirmed=false are the usual or estimated dates and must be checked against the NGX notice when it is published. Add any exceptional closure here as soon as it is announced.",
-  "covers": ["2026"],
+  "note": "NGX non-trading weekdays. The exchange is closed on federally declared public holidays; dates marked confirmed=false are the usual or estimated dates and must be checked against the NGX notice when it is published. Add any exceptional closure here as soon as it is announced. 2027 holidays are estimates (usual dates, Islamic holidays approximate) until NGX publishes the notices; the recorder treats every unconfirmed holiday as uncertain.",
+  "covers": [
+    "2026",
+    "2027"
+  ],
   "closed": [
-    {"date": "2026-01-01", "name": "New Year's Day", "confirmed": true, "source": "NGX weekly report, week ended 2 Jan 2026 (Mondo Visione)"},
-    {"date": "2026-03-19", "name": "Eid-el-Fitr", "confirmed": true, "source": "Federal Government declaration, reported by Legit.ng"},
-    {"date": "2026-03-20", "name": "Eid-el-Fitr", "confirmed": true, "source": "Federal Government declaration, reported by Legit.ng"},
-    {"date": "2026-04-03", "name": "Good Friday", "confirmed": true, "source": "NGX weekly report, week ended 3 Apr 2026 (Mondo Visione)"},
-    {"date": "2026-04-06", "name": "Easter Monday", "confirmed": true, "source": "NGX weekly report, week ended 3 Apr 2026 (Mondo Visione)"},
-    {"date": "2026-05-01", "name": "Workers' Day", "confirmed": false, "source": "usual date; tradinghours.com"},
-    {"date": "2026-05-27", "name": "Eid-el-Kabir", "confirmed": false, "source": "estimated; tradinghours.com"},
-    {"date": "2026-05-28", "name": "Eid-el-Kabir", "confirmed": false, "source": "estimated; tradinghours.com"},
-    {"date": "2026-06-12", "name": "Democracy Day", "confirmed": false, "source": "usual date; tradinghours.com"},
-    {"date": "2026-10-01", "name": "Independence Day", "confirmed": false, "source": "usual date; tradinghours.com"},
-    {"date": "2026-12-25", "name": "Christmas Day", "confirmed": false, "source": "usual date; tradinghours.com"},
-    {"date": "2026-12-28", "name": "Boxing Day (observed)", "confirmed": false, "source": "estimated; tradinghours.com"}
+    {
+      "date": "2026-01-01",
+      "name": "New Year's Day",
+      "confirmed": true,
+      "source": "NGX weekly report, week ended 2 Jan 2026 (Mondo Visione)"
+    },
+    {
+      "date": "2026-03-19",
+      "name": "Eid-el-Fitr",
+      "confirmed": true,
+      "source": "Federal Government declaration, reported by Legit.ng"
+    },
+    {
+      "date": "2026-03-20",
+      "name": "Eid-el-Fitr",
+      "confirmed": true,
+      "source": "Federal Government declaration, reported by Legit.ng"
+    },
+    {
+      "date": "2026-04-03",
+      "name": "Good Friday",
+      "confirmed": true,
+      "source": "NGX weekly report, week ended 3 Apr 2026 (Mondo Visione)"
+    },
+    {
+      "date": "2026-04-06",
+      "name": "Easter Monday",
+      "confirmed": true,
+      "source": "NGX weekly report, week ended 3 Apr 2026 (Mondo Visione)"
+    },
+    {
+      "date": "2026-05-01",
+      "name": "Workers' Day",
+      "confirmed": false,
+      "source": "usual date; tradinghours.com"
+    },
+    {
+      "date": "2026-05-27",
+      "name": "Eid-el-Kabir",
+      "confirmed": false,
+      "source": "estimated; tradinghours.com"
+    },
+    {
+      "date": "2026-05-28",
+      "name": "Eid-el-Kabir",
+      "confirmed": false,
+      "source": "estimated; tradinghours.com"
+    },
+    {
+      "date": "2026-06-12",
+      "name": "Democracy Day",
+      "confirmed": false,
+      "source": "usual date; tradinghours.com"
+    },
+    {
+      "date": "2026-10-01",
+      "name": "Independence Day",
+      "confirmed": false,
+      "source": "usual date; tradinghours.com"
+    },
+    {
+      "date": "2026-12-25",
+      "name": "Christmas Day",
+      "confirmed": false,
+      "source": "usual date; tradinghours.com"
+    },
+    {
+      "date": "2026-12-28",
+      "name": "Boxing Day (observed)",
+      "confirmed": false,
+      "source": "estimated; tradinghours.com"
+    },
+    {
+      "date": "2027-01-01",
+      "name": "New Year's Day",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    },
+    {
+      "date": "2027-03-10",
+      "name": "Eid-el-Fitr",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    },
+    {
+      "date": "2027-03-11",
+      "name": "Eid-el-Fitr",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    },
+    {
+      "date": "2027-03-26",
+      "name": "Good Friday",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    },
+    {
+      "date": "2027-03-29",
+      "name": "Easter Monday",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    },
+    {
+      "date": "2027-05-03",
+      "name": "Workers' Day (observed)",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    },
+    {
+      "date": "2027-05-17",
+      "name": "Eid-el-Kabir",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    },
+    {
+      "date": "2027-05-18",
+      "name": "Eid-el-Kabir",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    },
+    {
+      "date": "2027-06-14",
+      "name": "Democracy Day (observed)",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    },
+    {
+      "date": "2027-10-01",
+      "name": "Independence Day",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    },
+    {
+      "date": "2027-12-27",
+      "name": "Christmas Day (observed)",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    },
+    {
+      "date": "2027-12-28",
+      "name": "Boxing Day (observed)",
+      "confirmed": false,
+      "source": "estimate; usual date or approximate lunar date"
+    }
   ]
 }

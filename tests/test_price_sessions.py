@@ -63,7 +63,8 @@ def test_good_friday_and_easter_monday():
 
 
 def test_year_missing_from_the_calendar_is_flagged():
-    assert assign_session(utc("2027-02-01 15:00"), CAL).calendar_gap is True
+    a = assign_session(utc("2028-02-01 15:00"), CAL)
+    assert a.calendar_gap is True and "not in the calendar" in a.uncertain
     assert assign_session(utc("2026-11-30 15:00"), CAL).calendar_gap is False
 
 
@@ -153,3 +154,168 @@ def test_source_session_if_available_must_agree():
     assert ok.action == "RECORD" and ok.status == "VERIFIED"
     bad = decide(utc("2026-11-30 15:00"), market(), {}, CAL, source_session=date(2026, 11, 27))
     assert bad.action == "REJECT"
+
+
+# --- second review round -------------------------------------------------------------------
+
+def changed(prices, k, bump=3.0):
+    out = dict(prices)
+    for i in range(k):
+        t = f"T{i:03d}"
+        out[t] = f"{float(out[t]) + bump:.2f}"
+    return out
+
+
+def test_stale_download_cannot_replace_valid_closes_even_if_few_tickers_differ():
+    fri = market()
+    mon = changed(fri, 35)                       # 35 of 146 = 23.97% differ from Friday: inside the refinement limit
+    hist = {"2026-11-27": fri, "2026-11-30": mon}
+    rec = {"2026-11-30": utc("2026-11-30 16:00")}
+    d = decide(utc("2026-11-30 19:00"), dict(fri), hist, CAL, recorded_at=rec)   # the website reverts to Friday's prices
+    assert d.action == "REJECT" and d.log is True and "stale" in d.reason
+    # a genuine small refinement still works
+    d = decide(utc("2026-11-30 19:00"), changed(mon, 10, 0.2), hist, CAL, recorded_at=rec)
+    assert d.action == "UPDATE"
+
+
+def test_stale_data_matching_an_older_session_is_also_caught():
+    a, b, c = market(base=100), market(base=300), market(base=500)
+    hist = {"2026-11-23": a, "2026-11-24": b, "2026-11-25": c}
+    d = decide(utc("2026-11-26 15:00"), dict(a), hist, CAL)
+    assert d.action == "REJECT" and "possible stale" in d.reason
+
+
+def test_a_session_the_source_confirms_is_not_rejected_for_being_unchanged():
+    prev = {"2026-11-26": market()}
+    d = decide(utc("2026-11-27 15:00"), dict(prev["2026-11-26"]), prev, CAL, source_session=date(2026, 11, 27))
+    assert d.action == "RECORD" and d.status == "VERIFIED"
+
+
+def test_completeness_is_relative_to_the_previous_session():
+    prev = {"2026-11-26": market()}
+    ok = {t: v for i, (t, v) in enumerate(changed(prev["2026-11-26"], 40).items()) if i < 139}     # 139 of 146 = 95.2%
+    assert decide(utc("2026-11-27 15:00"), ok, prev, CAL).action == "RECORD"
+    short = {t: v for i, (t, v) in enumerate(changed(prev["2026-11-26"], 40).items()) if i < 138}
+    d = decide(utc("2026-11-27 15:00"), short, prev, CAL)
+    assert d.action == "REJECT" and d.log and "incomplete" in d.reason
+    assert decide(utc("2026-11-27 15:00"), {t: v for i, (t, v) in enumerate(prev["2026-11-26"].items()) if i < 60}, prev, CAL).action == "REJECT"
+
+
+def test_without_history_a_download_needs_the_minimum_universe():
+    assert decide(utc("2026-11-27 15:00"), market(n=99), {}, CAL).action == "REJECT"
+    assert decide(utc("2026-11-27 15:00"), market(n=100), {}, CAL).action == "RECORD"
+
+
+def test_any_validation_problem_rejects_the_download():
+    d = decide(utc("2026-11-27 15:00"), market(), {}, CAL, problems=["ABC: non-finite price 'inf'"])
+    assert d.action == "REJECT" and d.log
+
+
+# the file-reading side and the explicit correction command
+import csv as _csv
+from collector import price_history as ph
+
+
+@pytest.fixture
+def feed(tmp_path, monkeypatch):
+    for name, rel in [("ROOT", ""), ("PRICES_CSV", "docs/prices.csv"), ("HISTORY_CSV", "docs/price_history.csv"), ("SPARK_CSV", "docs/price_sparkline.csv"),
+                      ("SESSIONS_CSV", "docs/price_sessions.csv"), ("FLAGS_CSV", "docs/price_flags.csv")]:
+        monkeypatch.setattr(ph, name, tmp_path / rel if rel else tmp_path)
+    (tmp_path / "docs").mkdir()
+    return tmp_path
+
+
+def write_prices(root, prices, stamp="2026-11-23 18:00 UTC", extra_rows=(), stamps=None):
+    with (root / "docs" / "prices.csv").open("w", newline="") as fh:
+        w = _csv.writer(fh); w.writerow(["ticker", "price", "updated_at"])
+        for i, (t, v) in enumerate(prices.items()):
+            w.writerow([t, v, (stamps[i] if stamps else stamp)])
+        for r in extra_rows:
+            w.writerow(r)
+
+
+def test_reader_rejects_infinite_duplicate_and_inconsistent_rows(feed):
+    write_prices(feed, market(), extra_rows=[["T000", "7.00", "2026-11-23 18:00 UTC"]])
+    assert any("more than once" in x for x in ph._read_prices()[2])
+    write_prices(feed, market(), extra_rows=[["BAD", "inf", "2026-11-23 18:00 UTC"]])
+    assert any("non-finite" in x for x in ph._read_prices()[2])
+    write_prices(feed, market(), extra_rows=[["BAD", "nan", "2026-11-23 18:00 UTC"]])
+    assert any("non-finite" in x for x in ph._read_prices()[2])
+    write_prices(feed, market(), stamps=["2026-11-23 18:00 UTC"] * 145 + ["2026-11-23 17:00 UTC"])
+    assert any("different download times" in x for x in ph._read_prices()[2])
+    write_prices(feed, market(), stamp="not a time")
+    assert any("cannot be read" in x for x in ph._read_prices()[2])
+    write_prices(feed, market())
+    stamp, prices, problems = ph._read_prices()
+    assert problems == [] and len(prices) == 146 and stamp == utc("2026-11-23 18:00")
+
+
+def fill_history(feed, sessions):
+    ph._write_history(sessions)
+
+
+def test_correction_cannot_bypass_intraday_exclusion(feed):
+    old = market(); fill_history(feed, {"2026-11-20": market(base=50), "2026-11-23": old})
+    write_prices(feed, changed(old, 80), stamp="2026-11-24 10:30 UTC")    # 11:30 Lagos on Tuesday: intraday
+    ph.main(["--correct", "2026-11-23", "--reason", "test"])
+    assert ph._read_history()["2026-11-23"] == old
+
+
+def test_correction_needs_a_reason_and_valid_data(feed):
+    old = market(); fill_history(feed, {"2026-11-20": market(base=50), "2026-11-23": old})
+    write_prices(feed, changed(old, 80), stamp="2026-11-23 18:00 UTC")
+    ph.main(["--correct", "2026-11-23"])                                      # no reason
+    assert ph._read_history()["2026-11-23"] == old
+    write_prices(feed, {t: v for i, (t, v) in enumerate(changed(old, 80).items()) if i < 90}, stamp="2026-11-23 18:00 UTC")
+    ph.main(["--correct", "2026-11-23", "--reason", "test"])                  # incomplete download
+    assert ph._read_history()["2026-11-23"] == old
+
+
+def test_valid_correction_replaces_keeps_the_original_and_logs_both_sides(feed):
+    old = market(); fill_history(feed, {"2026-11-20": market(base=50), "2026-11-23": old})
+    new = changed(old, 80)
+    write_prices(feed, new, stamp="2026-11-23 18:00 UTC")
+    ph.main(["--correct", "2026-11-23", "--reason", "source corrected the closes"])
+    assert ph._read_history()["2026-11-23"] == new
+    kept = list((feed / "audit" / "corrections").glob("2026-11-23-original-*.csv"))
+    assert len(kept) == 1 and len(kept[0].read_text().splitlines()) == 147
+    flag = ph.FLAGS_CSV.read_text()
+    assert "CORRECTED" in flag and "source corrected the closes" in flag and "Original:" in flag and "Replacement:" in flag and "sha256" in flag
+
+
+def test_full_run_files_a_session_and_repeats_are_harmless(feed):
+    fill_history(feed, {"2026-11-20": market(base=50)})
+    write_prices(feed, changed(market(base=50), 40), stamp="2026-11-24 01:30 UTC")    # overnight: Monday 23 Nov's close
+    ph.main([]); first = (ph.HISTORY_CSV.read_text(), ph.SESSIONS_CSV.read_text())
+    ph.main([]); assert (ph.HISTORY_CSV.read_text(), ph.SESSIONS_CSV.read_text()) == first
+    assert "2026-11-23" in ph._read_history() and "2026-11-24" not in ph._read_history()
+
+
+# --- calendar confidence -------------------------------------------------------------------
+
+def test_calendar_keeps_which_holidays_are_confirmed():
+    assert CAL.is_unconfirmed(date(2026, 10, 1)) and not CAL.is_unconfirmed(date(2026, 4, 3))
+    assert CAL.confirmed["2026-03-19"] is True
+
+
+def test_assignment_that_relies_on_an_unconfirmed_holiday_says_so():
+    a = assign_session(utc("2026-10-02 06:00"), CAL)          # Friday before the open: Wednesday's close, skipping 1 Oct
+    assert a.session == date(2026, 9, 30) and "2026-10-01" in a.uncertain
+    assert assign_session(utc("2026-04-07 06:00"), CAL).uncertain == ""   # Good Friday / Easter Monday are confirmed
+    d = decide(utc("2026-10-02 06:00"), market(base=100) | {}, {"2026-09-29": market(base=50)}, CAL)
+    assert d.action == "RECORD" and "unconfirmed" in d.note
+
+
+def test_prices_that_move_on_an_unconfirmed_holiday_are_held_for_a_calendar_check():
+    hist = {"2026-09-30": market()}
+    d = decide(utc("2026-10-01 15:00"), changed(hist["2026-09-30"], 60), hist, CAL)
+    assert d.action == "REJECT" and d.log and "unconfirmed holiday" in d.reason
+    # prices identical to the previous session are consistent with the closure
+    assert decide(utc("2026-10-01 15:00"), dict(hist["2026-09-30"]), hist, CAL).action == "NOOP"
+
+
+def test_calendar_covers_the_current_year_and_the_next_one_in_the_last_quarter():
+    today = datetime.now(timezone.utc).date()
+    assert str(today.year) in CAL.covers
+    if today.month >= 10:
+        assert str(today.year + 1) in CAL.covers, "add next year's holidays to data/ngx_calendar.json"

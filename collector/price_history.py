@@ -29,18 +29,20 @@ Files (existing columns are unchanged, so the Google Sheet keeps working):
 
 Usage:
     python -u -m collector.price_history
-    python -u -m collector.price_history --correct 2026-11-23   # replace a filed session with the current prices.csv, logged
+    python -u -m collector.price_history --correct 2026-11-23 --reason "why"   # replace a filed session with the current prices.csv; same checks, original kept, logged
 """
 
 from __future__ import annotations
 
 import csv
+import hashlib
+import math
 import sys
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from .sessions import Calendar, assign_session, parse_stamp
+from .sessions import LAGOS, Calendar, assign_session, parse_stamp
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,8 +58,12 @@ KEEP_DAYS = 400
 # How many closes each sparkline row carries, oldest first.
 SPARK_DAYS = 90
 
-# Below this many tickers the file is assumed broken and nothing is recorded.
-MIN_TICKERS = 50
+# With no earlier session to compare with, a download needs at least this many tickers (the feed normally has ~146).
+MIN_TICKERS = 100
+
+# Otherwise it must contain at least this share of the previous session's tickers. A session with a third of the
+# market missing is a broken download, not a close.
+COMPLETENESS = 0.95
 
 # The source settles its closing prices some hours after 14:30 (a first download at 16:18 Lagos differed from the final
 # one in up to 23% of tickers). Later downloads in the same window (until the next open) therefore refine the session,
@@ -65,35 +71,53 @@ MIN_TICKERS = 50
 # assigned to the session any more, so it is frozen.
 REFINE_MAX_CHANGED = 0.40
 
-# A trading-day download this similar to the previous session is treated as stale upstream data.
+# A download this similar to a recent session is EVIDENCE of stale source data (a real session leaves 50-75% of
+# tickers unchanged), not proof: it is held out and logged unless the source itself confirms the session date.
+# It is checked before anything is filed, refined or replaced.
 STALE_RATIO = 0.995
+STALE_LOOKBACK = 5
 
 SESSION_COLUMNS = ["session", "status", "downloaded_at_utc", "basis", "tickers", "changed_vs_previous", "note"]
 FLAG_COLUMNS = ["logged_at_utc", "session", "kind", "detail"]
 
 
 def _read_prices():
-    """Return (downloaded_at, {ticker: 'price string'}) from docs/prices.csv."""
+    """
+    Return (downloaded_at, {ticker: 'price string'}, problems) from docs/prices.csv.
+    `problems` lists anything that makes the whole download untrustworthy: non-finite prices, repeated tickers,
+    rows stamped with different download times, an unreadable time.
+    """
     if not PRICES_CSV.exists():
-        return None, {}
-    prices = {}
-    stamp = None
+        return None, {}, []
+    prices, problems, stamps, seen = {}, [], set(), set()
     with PRICES_CSV.open(encoding="utf-8-sig", newline="") as fh:
         for row in csv.DictReader(fh):
             ticker = (row.get("ticker") or "").strip().upper()
             raw = (row.get("price") or "").strip()
+            stamps.add((row.get("updated_at") or "").strip())
             if not ticker or not raw:
                 continue
             try:
                 value = float(raw.replace(",", ""))
             except ValueError:
+                problems.append(f"{ticker}: unreadable price {raw!r}")
                 continue
+            if not math.isfinite(value):
+                problems.append(f"{ticker}: non-finite price {raw!r}")
+                continue
+            if ticker in seen:
+                problems.append(f"{ticker}: listed more than once")
+            seen.add(ticker)
             if value <= 0:
                 continue
             prices[ticker] = f"{value:.2f}"
-            if stamp is None:
-                stamp = parse_stamp(row.get("updated_at") or "")
-    return stamp, prices
+    parsed = {x: parse_stamp(x) for x in stamps}
+    if len(stamps) > 1:
+        problems.append(f"rows carry {len(stamps)} different download times")
+    stamp = next(iter(parsed.values())) if len(parsed) == 1 else None
+    if stamps and stamp is None and len(stamps) == 1:
+        problems.append("download time cannot be read")
+    return stamp, prices, problems
 
 
 def _read_history():
@@ -170,26 +194,28 @@ def unchanged_ratio(a, b):
 
 @dataclass
 class Decision:
-    action: str            # 'RECORD' | 'UPDATE' (refines a session in its own window) | 'NOOP' | 'REJECT' | 'CONFLICT'
+    action: str            # 'RECORD' | 'UPDATE' (refines a session in its own window) | 'REPLACE' (explicit correction) | 'NOOP' | 'REJECT' | 'CONFLICT'
     session: date | None
     status: str = ""       # INFERRED (session worked out from time + calendar) | VERIFIED (source gave the session)
     reason: str = ""
     log: bool = False      # worth writing to price_flags.csv
     changed: int = 0
+    note: str = ""         # for price_sessions.csv, e.g. an unconfirmed holiday the assignment relied on
 
 
-def decide(downloaded_at, prices, history, cal, source_session=None, recorded_at=None):
+def decide(downloaded_at, prices, history, cal, source_session=None, recorded_at=None, problems=(), replace=False):
     """
     Pure decision: should these downloaded prices be filed, and under which session?
     history is {iso date: {ticker: close}}; recorded_at is {iso date: download time of the filed prices} (missing for old rows).
+    replace=True is an explicit correction: it may replace a filed session, but every validity check below still applies.
     """
+    if problems:
+        return Decision("REJECT", None, reason="download failed validation: " + "; ".join(list(problems)[:5]), log=True)
     if downloaded_at is None:
         return Decision("REJECT", None, reason="prices.csv has no readable download time: session cannot be established", log=True)
-    if len(prices) < MIN_TICKERS:
-        return Decision("REJECT", None, reason=f"only {len(prices)} tickers (need {MIN_TICKERS})")
     a = assign_session(downloaded_at, cal)
     if a.kind == "INTRADAY":
-        return Decision("REJECT", a.session, reason=a.reason)
+        return Decision("REJECT", a.session, reason=a.reason)           # normal, not logged
     session = a.session
     status = "INFERRED"
     if source_session is not None:
@@ -197,24 +223,49 @@ def decide(downloaded_at, prices, history, cal, source_session=None, recorded_at
             return Decision("REJECT", session, reason=f"source says session {source_session}, time rule says {session}", log=True)
         status = "VERIFIED"
     iso = session.isoformat()
+    note = f"calendar uncertain: {a.uncertain}" if a.uncertain else ""
     earlier = sorted(d for d in history if d < iso)
     prev = history.get(earlier[-1], {}) if earlier else {}
+
+    # 1. is the download itself complete and sane? (before any decision to file, refine or replace)
+    if prev:
+        need = math.ceil(COMPLETENESS * len(prev))
+        have = len(set(prices) & set(prev))
+        if have < need:
+            return Decision("REJECT", session, reason=f"incomplete: {have} of the previous session's {len(prev)} tickers present (need {need})", log=True, note=note)
+    elif len(prices) < MIN_TICKERS:
+        return Decision("REJECT", session, reason=f"only {len(prices)} tickers and no earlier session to compare with (need {MIN_TICKERS})", note=note)
+
     ratio, n = unchanged_ratio(prices, prev) if prev else (0.0, 0)
     changed = n - round(ratio * n) if n else 0
-    if iso in history:
-        same = set(history[iso]) == set(prices) and all(float(history[iso][t]) == float(prices[t]) for t in prices)
-        if same:
-            return Decision("NOOP", session, status, "already filed with identical prices", changed=changed)
-        filed_at = (recorded_at or {}).get(iso)
-        moved = sum(1 for t in set(history[iso]) | set(prices) if history[iso].get(t) != prices.get(t) and not (t in history[iso] and t in prices and float(history[iso][t]) == float(prices[t])))
-        share = moved / max(len(prices), 1)
-        if filed_at is not None and downloaded_at > filed_at and set(history[iso]) == set(prices) and share <= REFINE_MAX_CHANGED:
-            return Decision("UPDATE", session, status, f"closing prices settled after the earlier download: {moved} tickers refined", changed=changed)
-        why = "no download time on record for the filed session" if filed_at is None else ("older than the filed download" if downloaded_at <= filed_at else "changes too many tickers to be a refinement")
-        return Decision("CONFLICT", session, status, f"session is already filed with different prices ({why}); not overwritten", log=True, changed=changed)
-    if n >= MIN_TICKERS and ratio >= STALE_RATIO:
-        return Decision("REJECT", session, reason=f"{ratio:.1%} of prices equal the previous session: stale source data, not filed", log=True, changed=changed)
-    return Decision("RECORD", session, status, a.reason, changed=changed)
+
+    # 2. identical to what is already filed: nothing to do
+    if iso in history and set(history[iso]) == set(prices) and all(float(history[iso][t]) == float(prices[t]) for t in prices):
+        return Decision("NOOP", session, status, "already filed with identical prices", changed=changed, note=note)
+
+    # 3. stale-source evidence, BEFORE filing, refining or replacing: the page may be serving an older snapshot
+    if status != "VERIFIED":
+        for old in earlier[-STALE_LOOKBACK:]:
+            r_old, n_old = unchanged_ratio(prices, history[old])
+            if n_old >= MIN_TICKERS // 2 and r_old >= STALE_RATIO:
+                return Decision("REJECT", session, reason=f"{r_old:.1%} of prices equal session {old}: possible stale source data, held out", log=True, changed=changed, note=note)
+
+    # 4. downloaded on an unconfirmed holiday but prices moved: the calendar may be wrong, so do not guess
+    if a.on_unconfirmed_holiday and history and status != "VERIFIED":
+        return Decision("REJECT", session, reason=f"prices moved on {downloaded_at.astimezone(LAGOS):%Y-%m-%d}, an unconfirmed holiday: the market may have traded; confirm the date in data/ngx_calendar.json", log=True, changed=changed, note=note)
+
+    # 5. file, refine or (only when explicitly asked) replace
+    if iso not in history:
+        return Decision("RECORD", session, status, a.reason, changed=changed, note=note)
+    if replace:
+        return Decision("REPLACE", session, "CORRECTED", "explicit correction", changed=changed, note=note)
+    filed_at = (recorded_at or {}).get(iso)
+    moved = sum(1 for t in set(history[iso]) | set(prices) if not (t in history[iso] and t in prices and float(history[iso][t]) == float(prices[t])))
+    share = moved / max(len(prices), 1)
+    if filed_at is not None and downloaded_at > filed_at and set(history[iso]) == set(prices) and share <= REFINE_MAX_CHANGED:
+        return Decision("UPDATE", session, status, f"closing prices settled after the earlier download: {moved} tickers refined", changed=changed, note=note)
+    why = "no download time on record for the filed session" if filed_at is None else ("older than the filed download" if downloaded_at <= filed_at else "changes too many tickers to be a refinement")
+    return Decision("CONFLICT", session, status, f"session is already filed with different prices ({why}); not overwritten", log=True, changed=changed, note=note)
 
 
 def _read_sessions():
@@ -253,48 +304,67 @@ def _log_flag(session, kind, detail):
         w.writerow([datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"), session, kind, detail])
 
 
+def _arg(argv, name):
+    return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else None
+
+
 def main(argv=None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
-    correct = argv[argv.index("--correct") + 1] if "--correct" in argv else None
-    downloaded_at, prices = _read_prices()
+    correct, reason = _arg(argv, "--correct"), _arg(argv, "--reason")
+    downloaded_at, prices, problems = _read_prices()
     cal = Calendar.load()
 
     if not prices:
         print("[History] docs/prices.csv is missing or unreadable — nothing recorded", flush=True)
         return
+    if correct and not reason:
+        print('[History] --correct needs --reason "why this session is being replaced"; nothing changed', flush=True)
+        return
 
     history = _read_history()
     sessions = _read_sessions()
     recorded_at = {k: parse_stamp(v.get("downloaded_at_utc", "")) for k, v in sessions.items()}
-    d = decide(downloaded_at, prices, history, cal, recorded_at=recorded_at)
+    d = decide(downloaded_at, prices, history, cal, recorded_at=recorded_at, problems=problems, replace=bool(correct))
     stamp_txt = downloaded_at.strftime("%Y-%m-%d %H:%M") if downloaded_at else ""
+    if d.note:
+        print(f"::warning::[History] {d.note}", flush=True)
 
-    if correct:
-        # an explicit, logged replacement of a filed session (never automatic)
-        if not d.session or d.session.isoformat() != correct:
-            print(f"[History] --correct {correct}: current prices.csv belongs to session {d.session}, not {correct}; nothing changed", flush=True)
-            return
-        history[correct] = prices
-        _log_flag(correct, "CORRECTED", f"replaced by prices.csv downloaded {stamp_txt} UTC")
-        d = Decision("RECORD", d.session, "CORRECTED", "explicit correction", changed=d.changed)
-    elif d.action not in ("RECORD", "UPDATE"):
+    if d.action not in ("RECORD", "UPDATE", "REPLACE"):
         print(f"[History] {d.action}: {d.reason}", flush=True)
         if d.log:
             _log_flag(d.session.isoformat() if d.session else "", d.action, d.reason)
         return
-    else:
-        history[d.session.isoformat()] = prices
 
     iso = d.session.isoformat()
+    if d.action == "REPLACE":
+        # an explicit correction: same validity checks as any download, then replace, keeping the original and logging both sides
+        if iso != correct:
+            print(f"[History] --correct {correct}: the current prices.csv belongs to session {iso}, not {correct}; nothing changed", flush=True)
+            return
+        original, was = history[iso], sessions.get(iso, {})
+        keep = ROOT / "audit" / "corrections"
+        keep.mkdir(parents=True, exist_ok=True)
+        with (keep / f"{iso}-original-{datetime.now(timezone.utc):%Y%m%dT%H%M}.csv").open("w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh); w.writerow(["ticker", "close"])
+            for t in sorted(original):
+                w.writerow([t, original[t]])
+        moved = sum(1 for t in set(original) | set(prices) if original.get(t) != prices.get(t))
+        sha = hashlib.sha256(PRICES_CSV.read_bytes()).hexdigest()[:12]
+        _log_flag(iso, "CORRECTED", f"{reason}. Original: {was.get('status', 'unknown')}, download {was.get('downloaded_at_utc') or 'unknown'}, {len(original)} tickers, saved in audit/corrections. "
+                                    f"Replacement: download {stamp_txt} UTC, {len(prices)} tickers, prices.csv sha256 {sha}. {moved} tickers differ")
+    history[iso] = prices
     days_kept = _write_history(history)
     spark_tickers, spark_days = _write_sparkline(history)
     note = sessions.get(iso, {}).get("note", "") if d.action == "UPDATE" else ""
     if d.action == "UPDATE":
         note = (note + "; " if note else "") + f"{d.reason} (download {stamp_txt} UTC)"
-    sessions[iso] = {"session": iso, "status": d.status, "downloaded_at_utc": stamp_txt, "basis": d.reason if d.action == "RECORD" else sessions.get(iso, {}).get("basis", d.reason),
+    if d.note and d.note not in note:
+        note = (note + "; " if note else "") + d.note
+    sessions[iso] = {"session": iso, "status": d.status, "downloaded_at_utc": stamp_txt, "basis": d.reason if d.action != "UPDATE" else sessions.get(iso, {}).get("basis", d.reason),
                      "tickers": len(prices), "changed_vs_previous": d.changed, "note": note}
     _write_sessions(sessions)
-    print(f"[History] {'refined' if d.action == 'UPDATE' else 'recorded'} {len(prices)} closes for session {iso} ({d.status})", flush=True)
+    verb = {"UPDATE": "refined", "REPLACE": "corrected"}.get(d.action, "recorded")
+    print(f"[History] {verb} {len(prices)} closes for session {iso} ({d.status})", flush=True)
     print(f"[History] archive now holds {days_kept} trading sessions", flush=True)
     print(f"[History] sparkline file: {spark_tickers} tickers x {spark_days} days", flush=True)
 

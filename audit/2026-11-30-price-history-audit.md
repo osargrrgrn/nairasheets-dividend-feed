@@ -1,6 +1,6 @@
 # Price history: before and after (branch `collector-session-dates`, not merged)
 
-Backup of every feed file taken before any change: git tag `backup-before-session-dates-2026-11-30` (commit 055cb44) and a copy outside the repository.
+Backup of every feed file taken before any change: branch `backup/feed-before-session-dates-2026-11-30` and tag `backup-before-session-dates-2026-11-30` (both at commit 055cb44 on main), plus a copy outside the repository.
 
 ## Summary
 
@@ -10,7 +10,7 @@ Backup of every feed file taken before any change: git tag `backup-before-sessio
 | Recovered | | **2026-11-23** (lost: filed as 24 Nov, then overwritten), **2026-11-30** (not yet filed when checked) |
 | Removed as invalid | | **2026-10-01** (Independence Day, market closed; 97.3% of prices copy 30 Sep) |
 | Sessions changed | | none |
-| Sessions confirmed identical to the git download history | | 27 of the 27 that can be checked (from 23 Oct onward) |
+| Sessions consistent with the stored git downloads | | 27 of the 27 that can be checked (from 23 Oct onward). This shows the archive matches what the source served, not that the source matched official NGX closing prices |
 | Cannot be checked | | 22 Sep to 22 Oct (22 sessions): git holds no download before 23 Oct. Kept as they are, marked UNVERIFIABLE |
 | Unresolved gaps (weekday, no session, not a calendar holiday) | | none |
 
@@ -109,3 +109,18 @@ Sessions in the archive that fall on a calendar holiday: none.
 
 | Commit | Download (UTC) | Decision | Reason |
 |---|---|---|---|
+
+## Second review round (ChatGPT review of commit 69c5a23)
+
+| Finding | Fix | Test |
+|---|---|---|
+| Two workflows could write the archive at once; failed rebases were ignored | One shared concurrency group `price-archive`. `collector/commit_and_push.sh` never ignores a failed rebase: it discards our commit, resets to the latest main, regenerates the files and retries, and fails the job after four attempts. Tried locally against a bare repository with a racing push and a real conflict. | local script test |
+| A stale download could overwrite valid closes as a "refinement" | Stale-source evidence is checked first, before filing, refining or replacing, against the last 5 sessions (not only the previous one) | `test_stale_download_cannot_replace_valid_closes_even_if_few_tickers_differ` (the 146-ticker, 35-differ case), `..._matching_an_older_session...` |
+| Minimum ticker count of 50 | A download needs 95% of the previous session's tickers; with no history, at least 100. Non-finite prices, repeated tickers, mixed download times and unreadable times reject the whole download | completeness and reader tests |
+| `--correct` could bypass validation | It runs the same checks (intraday, completeness, stale, reader problems), needs `--reason`, keeps the original rows in `audit/corrections/`, and logs original and replacement (download time, ticker counts, prices.csv hash) | four correction tests |
+| Calendar loader dropped `confirmed`; uncovered years only warned | `confirmed` is kept. A session that relies on an unconfirmed holiday, or a year not in the calendar, is filed with a warning and a note in `price_sessions.csv`. Prices that move on an unconfirmed holiday are held for a calendar check instead of being filed under the day before. 2027 estimates added (all unconfirmed). A test fails from October each year until next year's holidays are added | calendar tests |
+| 99.5% rule was a fixed rejection | It is evidence only: ignored when the source supplies a session date (none does today) | `test_a_session_the_source_confirms_is_not_rejected_for_being_unchanged` |
+| Remote backup | Pushed as a branch (the tag push kept dropping) | `git ls-remote` |
+| Google Sheets import test | The sheet itself could not be opened from here. `tests/test_sheet_contract.py` pins what any IMPORTDATA formula can depend on (headers, order, one row per ticker and date, ISO dates, plain numbers, sparkline matches history). **Still to do by Osar: a copy-test in a copy of the sheet** | contract tests |
+
+Audit re-run after these changes: 27 sessions consistent, no unresolved gaps, no new differences.

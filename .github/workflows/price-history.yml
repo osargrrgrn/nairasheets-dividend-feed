@@ -15,8 +15,9 @@ on:
 permissions:
   contents: write
 
+# Shared with the price job: both write the price archive.
 concurrency:
-  group: price-history
+  group: price-archive
   cancel-in-progress: false
 
 jobs:
@@ -30,15 +31,11 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Record today's closes
+      - name: Record the most recently completed session
         run: python -u -m collector.price_history
 
       - name: Commit history
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/price_history.csv docs/price_sparkline.csv docs/price_sessions.csv docs/price_flags.csv
-          git diff --cached --quiet && echo "no new closes" && exit 0
-          git commit -m "Record NGX closing prices [skip ci]"
-          git pull --rebase --autostash origin main || true
-          git push
+          REBUILD='python -u -m collector.price_history' \
+            bash collector/commit_and_push.sh "Record NGX closing prices [skip ci]" \
+            docs/price_history.csv docs/price_sparkline.csv docs/price_sessions.csv docs/price_flags.csv
