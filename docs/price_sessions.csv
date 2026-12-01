@@ -1,0 +1,50 @@
+session,status,downloaded_at_utc,basis,tickers,changed_vs_previous,note
+2026-09-22,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-09-23,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-09-24,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-09-25,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-09-28,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-09-29,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-09-30,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-02,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-05,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-06,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-07,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-08,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-09,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-12,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-13,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-14,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-15,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-16,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-19,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-20,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-21,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-22,UNVERIFIABLE,,audit of the archive against git history,146,,UNVERIFIABLE (before the first stored download)
+2026-10-23,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-10-26,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-10-27,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-10-28,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-10-29,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-10-30,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-02,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-03,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-04,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-05,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-06,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-09,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-10,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-11,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-12,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-13,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-16,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-17,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-18,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-19,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-20,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-23,RECOVERED,2026-11-23 21:15,recovered from git commit aa50352,146,59,missing from the archive; rebuilt from the stored download
+2026-11-24,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-25,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-26,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-27,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
+2026-11-30,RECOVERED,2026-11-30 22:25,recovered from git commit 0c1fcd1,146,54,missing from the archive; rebuilt from the stored download

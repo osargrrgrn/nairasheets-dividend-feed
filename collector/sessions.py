@@ -1,0 +1,107 @@
+"""
+collector/sessions.py
+
+Which NGX trading session does a set of downloaded prices belong to?
+
+The price source (a scraped web page) gives no session date, only the moment
+we downloaded it. So the session is worked out from the download time and the
+NGX trading calendar, and it is never simply "the date of the download":
+
+  * NGX trades 10:00-14:30 Lagos time (WAT, UTC+1, no daylight saving).
+  * Closing prices count as published from 15:00 WAT.
+  * A download between 15:00 on a trading day and 10:00 on the next trading
+    day holds the closing prices of the most recently COMPLETED session. A
+    Tuesday 02:00 download is Monday's close; so is a Saturday download of
+    Friday's.
+  * A download during trading hours holds intraday prices. It is not a close.
+
+Three different dates are kept apart:
+  session date        the trading session the prices belong to (this module)
+  last price change   when a ticker's number last moved (derived from history)
+  last refresh        when the data was downloaded (prices.csv updated_at)
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+CALENDAR_JSON = ROOT / "data" / "ngx_calendar.json"
+
+LAGOS = ZoneInfo("Africa/Lagos")
+OPEN = time(10, 0)
+CLOSE = time(14, 30)
+CLOSE_PUBLISHED = time(15, 0)  # closing prices are treated as final from here
+
+
+class Calendar:
+    def __init__(self, closed: dict, covers=()):
+        self.closed = dict(closed)          # iso date -> name
+        self.covers = {str(y) for y in covers}
+
+    @classmethod
+    def load(cls, path: Path = CALENDAR_JSON) -> "Calendar":
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        return cls({r["date"]: r["name"] for r in raw.get("closed", [])}, raw.get("covers", []))
+
+    def covered(self, d: date) -> bool:
+        """False for a year the calendar does not list: only weekends are known there."""
+        return str(d.year) in self.covers
+
+    def is_trading_day(self, d: date) -> bool:
+        return d.weekday() < 5 and d.isoformat() not in self.closed
+
+    def previous_trading_day(self, d: date) -> date:
+        """The latest trading day strictly before d."""
+        d = d - timedelta(days=1)
+        while not self.is_trading_day(d):
+            d -= timedelta(days=1)
+        return d
+
+    def next_trading_day(self, d: date) -> date:
+        d = d + timedelta(days=1)
+        while not self.is_trading_day(d):
+            d += timedelta(days=1)
+        return d
+
+
+@dataclass(frozen=True)
+class Assignment:
+    kind: str                 # 'CLOSE' | 'INTRADAY'
+    session: date             # the session the prices belong to (for INTRADAY: the session in progress)
+    reason: str
+    calendar_gap: bool = False
+
+
+def assign_session(downloaded_at: datetime, cal: Calendar) -> Assignment:
+    """Work out which session a download belongs to from when it was made."""
+    if downloaded_at.tzinfo is None:
+        downloaded_at = downloaded_at.replace(tzinfo=timezone.utc)
+    local = downloaded_at.astimezone(LAGOS)
+    d, t = local.date(), local.time()
+    gap = not cal.covered(d)
+    if cal.is_trading_day(d):
+        if t < OPEN:
+            return Assignment("CLOSE", cal.previous_trading_day(d), f"before the {OPEN:%H:%M} open on a trading day: last completed session", gap)
+        if t < CLOSE_PUBLISHED:
+            return Assignment("INTRADAY", d, "during trading, or before closing prices are final: not a close", gap)
+        return Assignment("CLOSE", d, "after the close on a trading day", gap)
+    why = cal.closed.get(d.isoformat(), "weekend")
+    return Assignment("CLOSE", cal.previous_trading_day(d), f"market closed ({why}): last completed session", gap)
+
+
+def parse_stamp(text: str) -> datetime | None:
+    """'2026-11-30 22:25 UTC' -> aware datetime; None if it cannot be read."""
+    s = (text or "").strip()
+    if s.endswith("UTC"):
+        s = s[:-3].strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            return datetime.strptime(s, fmt).replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    return None

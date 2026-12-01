@@ -1,0 +1,18 @@
+{
+  "note": "NGX non-trading weekdays. The exchange is closed on federally declared public holidays; dates marked confirmed=false are the usual or estimated dates and must be checked against the NGX notice when it is published. Add any exceptional closure here as soon as it is announced.",
+  "covers": ["2026"],
+  "closed": [
+    {"date": "2026-01-01", "name": "New Year's Day", "confirmed": true, "source": "NGX weekly report, week ended 2 Jan 2026 (Mondo Visione)"},
+    {"date": "2026-03-19", "name": "Eid-el-Fitr", "confirmed": true, "source": "Federal Government declaration, reported by Legit.ng"},
+    {"date": "2026-03-20", "name": "Eid-el-Fitr", "confirmed": true, "source": "Federal Government declaration, reported by Legit.ng"},
+    {"date": "2026-04-03", "name": "Good Friday", "confirmed": true, "source": "NGX weekly report, week ended 3 Apr 2026 (Mondo Visione)"},
+    {"date": "2026-04-06", "name": "Easter Monday", "confirmed": true, "source": "NGX weekly report, week ended 3 Apr 2026 (Mondo Visione)"},
+    {"date": "2026-05-01", "name": "Workers' Day", "confirmed": false, "source": "usual date; tradinghours.com"},
+    {"date": "2026-05-27", "name": "Eid-el-Kabir", "confirmed": false, "source": "estimated; tradinghours.com"},
+    {"date": "2026-05-28", "name": "Eid-el-Kabir", "confirmed": false, "source": "estimated; tradinghours.com"},
+    {"date": "2026-06-12", "name": "Democracy Day", "confirmed": false, "source": "usual date; tradinghours.com"},
+    {"date": "2026-10-01", "name": "Independence Day", "confirmed": false, "source": "usual date; tradinghours.com"},
+    {"date": "2026-12-25", "name": "Christmas Day", "confirmed": false, "source": "usual date; tradinghours.com"},
+    {"date": "2026-12-28", "name": "Boxing Day (observed)", "confirmed": false, "source": "estimated; tradinghours.com"}
+  ]
+}
