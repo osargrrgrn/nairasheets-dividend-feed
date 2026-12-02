@@ -2,17 +2,17 @@
   "method": "patch_51_sharepoint_index",
   "abokiforex": {
     "status": 200,
-    "detail_pages_found": 70,
-    "detail_pages_completed": 70,
-    "new_pdfs": 0,
+    "detail_pages_found": 68,
+    "detail_pages_completed": 68,
+    "new_pdfs": 7,
     "errors": []
   },
   "sharepoint_index": {
     "since": "2025-01-01T00:00:00Z",
     "pages": 2,
-    "files_seen": 6270,
-    "dividend_like": 576,
-    "already_known": 575,
+    "files_seen": 6277,
+    "dividend_like": 578,
+    "already_known": 577,
     "irrelevant": 1,
     "new_pdfs": 0,
     "errors": []
@@ -30,14 +30,46 @@
     "filtered_before_parser": 261,
     "eligible_candidates": 0,
     "new_pdfs": 0,
-    "errors": [
-      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
-      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
-      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))"
-    ],
+    "errors": [],
     "benchmark_candidates": 0
   },
-  "total_new_pdfs": 0,
-  "elapsed_seconds": 49.09,
-  "results": []
+  "total_new_pdfs": 7,
+  "elapsed_seconds": 50.13,
+  "results": [
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48474_AIRTEL_AFRICA_PLC-TOTAL_VOTING_RIGHTS_ANNOUNCEMENT_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "AIRTEL AFRICA PLC-TOTAL VOTING RIGHTS ANNOUNCEMENT CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48475_GUARANTY_TRUST_HOLDING_COMPANY_PLC-TOTAL_VOTING_RIGHTS_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "GUARANTY TRUST HOLDING COMPANY PLC-TOTAL VOTING RIGHTS CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48476_SOVEREIGN_TRUST_INSURANCE_PLC-_NOTICES_OF_ANNUAL_GENERAL_MEETING_(AGM)_-__ANNUAL_GENERAL_MEETING_(AGM)_DECEMBER_2026.pdf",
+      "title": "SOVEREIGN TRUST INSURANCE PLC- NOTICES OF ANNUAL GENERAL MEETING (AGM) - ANNUAL GENERAL MEETING (AGM) DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48479_OANDO_PLC-OANDO_PRESS_RELEASE__CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "OANDO PLC-OANDO PRESS RELEASE CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_-_3RD_QUARTER_2026_UNAUDITED_FINANCIAL_STATEMENTS.pdf",
+      "title": "DPRP - 3RD QUARTER 2026 UNAUDITED FINANCIAL STATEMENTS",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_-_Corporate_Actions_Announcement.pdf",
+      "title": "DPRP - Corporate Actions Announcement",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_-_Corprate_Announcement.pdf",
+      "title": "DPRP - Corprate Announcement",
+      "source": "abokiforex_listing"
+    }
+  ]
 }
