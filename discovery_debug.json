@@ -4,19 +4,17 @@
     "status": 200,
     "detail_pages_found": 65,
     "detail_pages_completed": 65,
-    "new_pdfs": 6,
-    "errors": [
-      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='abokiforex.app', port=443): Read timed out. (read timeout=5)\"))"
-    ]
+    "new_pdfs": 4,
+    "errors": []
   },
   "sharepoint_index": {
     "since": "2025-01-01T00:00:00Z",
     "pages": 2,
-    "files_seen": 6284,
-    "dividend_like": 580,
-    "already_known": 578,
+    "files_seen": 6290,
+    "dividend_like": 582,
+    "already_known": 579,
     "irrelevant": 1,
-    "new_pdfs": 1,
+    "new_pdfs": 2,
     "errors": []
   },
   "trw_discovery": {
@@ -32,45 +30,42 @@
     "filtered_before_parser": 261,
     "eligible_candidates": 0,
     "new_pdfs": 0,
-    "errors": [],
+    "errors": [
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))"
+    ],
     "benchmark_candidates": 0
   },
-  "total_new_pdfs": 7,
-  "elapsed_seconds": 47.05,
+  "total_new_pdfs": 6,
+  "elapsed_seconds": 45.45,
   "results": [
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/247_INSIDER_DEALINGS_BUY_30-_ANCHORIA_SECURITIES_(1)_(1).pdf",
-      "title": "INSIDER DEALINGS BUY 30- ANCHORIA SECURITIES (1) (1)",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/247_INSIDER_DEALINGS_BUY_DEC_1-_NONSO.pdf",
+      "title": "INSIDER DEALINGS BUY DEC 1- NONSO",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48478_MCNICHOLS_CONSOLIDATED_PLC-_NOTICES_OF_COMPLETION_BOARD_MEETING_(CBM)_-__COMPLETION_BOARD_MEETING_(CBM)_DECEMBER_2026.pdf",
-      "title": "MCNICHOLS CONSOLIDATED PLC- NOTICES OF COMPLETION BOARD MEETING (CBM) - COMPLETION BOARD MEETING (CBM) DECEMBER 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/247_INSIDER_DEALINGS_SELL_DEC_1_OKPALA_CHIBUZO.pdf",
+      "title": "INSIDER DEALINGS SELL DEC 1 OKPALA CHIBUZO",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48480_SUNU_ASSURANCES_NIGERIA_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
-      "title": "SUNU ASSURANCES NIGERIA PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48484_PRESTIGE_ASSURANCE_PLC-OUTCOME_OF_BOARD_MEETING_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "PRESTIGE ASSURANCE PLC-OUTCOME OF BOARD MEETING CORPORATE ACTIONS DECEMBER 2026",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48482_TRIPPLE_GEE_AND_COMPANY_PLC.-_NOTICES_OF_ANNUAL_GENERAL_MEETING_(AGM)_-__ANNUAL_GENERAL_MEETING_(AGM)_DECEMBER_2026.pdf",
-      "title": "TRIPPLE GEE AND COMPANY PLC.- NOTICES OF ANNUAL GENERAL MEETING (AGM) - ANNUAL GENERAL MEETING (AGM) DECEMBER 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48485_BETA_GLASS_PLC-BETA_GLASS_PLC_-_PRESS_RELEASE_ON_CHANGES_TO_THE_BOARD_OF_DIRECTORS_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "BETA GLASS PLC-BETA GLASS PLC - PRESS RELEASE ON CHANGES TO THE BOARD OF DIRECTORS CORPORATE ACTIONS DECEMBER 2026",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/NREIT_-_Completion_of_Series_6_Offer.pdf",
-      "title": "NREIT - Completion of Series 6 Offer",
-      "source": "abokiforex_listing"
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_BOARD_PROFILE_ANNOUNCEMENT.pdf",
+      "title": "DPRP BOARD PROFILE ANNOUNCEMENT",
+      "source": "sharepoint_index"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/NREIT_Q3_2026_Distribution.pdf",
-      "title": "NREIT Q3 2026 Distribution",
-      "source": "abokiforex_listing"
-    },
-    {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_-_Corporate_Actions_Announcement_Q3_2026.pdf",
-      "title": "DPRP - Corporate Actions Announcement Q3 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48486_EUNISELL_INTERLINKED_PLC-2026_AGM_RESOLUTION_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "EUNISELL INTERLINKED PLC-2026 AGM RESOLUTION CORPORATE ACTIONS DECEMBER 2026",
       "source": "sharepoint_index"
     }
   ]
