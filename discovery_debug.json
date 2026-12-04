@@ -10,11 +10,11 @@
   "sharepoint_index": {
     "since": "2025-01-01T00:00:00Z",
     "pages": 2,
-    "files_seen": 6290,
+    "files_seen": 6295,
     "dividend_like": 582,
-    "already_known": 579,
+    "already_known": 581,
     "irrelevant": 1,
-    "new_pdfs": 2,
+    "new_pdfs": 0,
     "errors": []
   },
   "trw_discovery": {
@@ -30,43 +30,31 @@
     "filtered_before_parser": 261,
     "eligible_candidates": 0,
     "new_pdfs": 0,
-    "errors": [
-      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))"
-    ],
+    "errors": [],
     "benchmark_candidates": 0
   },
-  "total_new_pdfs": 6,
-  "elapsed_seconds": 45.45,
+  "total_new_pdfs": 4,
+  "elapsed_seconds": 43.39,
   "results": [
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/247_INSIDER_DEALINGS_BUY_DEC_1-_NONSO.pdf",
-      "title": "INSIDER DEALINGS BUY DEC 1- NONSO",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/103_Q1_2027_EARNINGS_FORECAST-_NGX-signed.pdf",
+      "title": "Q1 2027 EARNINGS FORECAST- NGX-signed",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/247_INSIDER_DEALINGS_SELL_DEC_1_OKPALA_CHIBUZO.pdf",
-      "title": "INSIDER DEALINGS SELL DEC 1 OKPALA CHIBUZO",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/158_PROFIT_FORCAST_FOR_THE_Q3_2026.pdf",
+      "title": "PROFIT FORCAST FOR THE Q3 2026",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48484_PRESTIGE_ASSURANCE_PLC-OUTCOME_OF_BOARD_MEETING_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
-      "title": "PRESTIGE ASSURANCE PLC-OUTCOME OF BOARD MEETING CORPORATE ACTIONS DECEMBER 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/158_PROFIT_FORECAST_FOR_THE_Q4_2026.pdf",
+      "title": "PROFIT FORECAST FOR THE Q4 2026",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48485_BETA_GLASS_PLC-BETA_GLASS_PLC_-_PRESS_RELEASE_ON_CHANGES_TO_THE_BOARD_OF_DIRECTORS_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
-      "title": "BETA GLASS PLC-BETA GLASS PLC - PRESS RELEASE ON CHANGES TO THE BOARD OF DIRECTORS CORPORATE ACTIONS DECEMBER 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/261_Insider_Share_Dealing_-_Omojaro_Oluwasegun_Yinka.pdf",
+      "title": "Insider Share Dealing - Omojaro Oluwasegun Yinka",
       "source": "abokiforex_listing"
-    },
-    {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_BOARD_PROFILE_ANNOUNCEMENT.pdf",
-      "title": "DPRP BOARD PROFILE ANNOUNCEMENT",
-      "source": "sharepoint_index"
-    },
-    {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48486_EUNISELL_INTERLINKED_PLC-2026_AGM_RESOLUTION_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
-      "title": "EUNISELL INTERLINKED PLC-2026 AGM RESOLUTION CORPORATE ACTIONS DECEMBER 2026",
-      "source": "sharepoint_index"
     }
   ]
 }

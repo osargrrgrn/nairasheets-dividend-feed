@@ -23,7 +23,7 @@
     "pdfs_seen": 474,
     "wrong_year": 64
   },
-  "historical_recheck_cursor": 8,
+  "historical_recheck_cursor": 48,
   "ngx_api_backfill_2024_candidates_added": 397,
   "ngx_api_backfill_2024_completed": true,
   "ngx_api_backfill_2024_stats": {
@@ -38,6 +38,7 @@
   },
   "processed": {
     "https://doclib.ngxgroup.com/Financial_NewsDocs/100_CERTIFICATION_FOR_EARNINGS_FORECAST_FOR_FOURTH_QUARTER_2026.pdf": "not_dividend",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/103_Q1_2027_EARNINGS_FORECAST-_NGX-signed.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/103_Q4_2026_EARNINGS_FORECAST-_NGX.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/105_INSIDER_DEALING_NOTIFICATION_ASENUGA_2026_.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/105_INSIDER_DEALING_NOTIFICATION_CHARLES_ENTERPRISES_2026_.pdf": "not_dividend",
@@ -59,6 +60,8 @@
     "https://doclib.ngxgroup.com/Financial_NewsDocs/146_3rd_QUARTER_FORECAST__2026-2027_(1).pdf": "non_actionable_noise",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/147_Regency-Q42026Forcast.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/151_REPLC_Q3_Earnings_Forecast.pdf": "not_dividend",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/158_PROFIT_FORCAST_FOR_THE_Q3_2026.pdf": "not_dividend",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/158_PROFIT_FORECAST_FOR_THE_Q4_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/15_FY_2026_Earnings_Forecast_IFRS_17_FINAL.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/168_Forecast_Oct_-_Dec_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/170_Insider_Dealing_Notification_-_Adeshola_Shittu.pdf": "not_dividend",
@@ -172,6 +175,7 @@
     "https://doclib.ngxgroup.com/Financial_NewsDocs/261_Insider_Share_Dealing_-_Funmilayo_Oyebola.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/261_Insider_Share_Dealing_-_Olusayo_David.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/261_Insider_Share_Dealing_-_Omiwole_Tayo_Femi.pdf": "not_dividend",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/261_Insider_Share_Dealing_-_Omojaro_Oluwasegun_Yinka.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/261_Insider_Share_Dealing_-_Oyindamola_Olajuwon.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/261_Insider_Share_Dealing_-_Rachael_Ayorinde.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/261_Insider_Share_Dealing_-_Samson_Fadahunsi.pdf": "not_dividend",
