@@ -51,4 +51,4 @@ session,status,downloaded_at_utc,basis,tickers,changed_vs_previous,note
 2026-11-27,CONFIRMED_BY_GIT,,audit of the archive against git history,146,,OK
 2026-11-30,RECOVERED,2026-11-30 22:25,recovered from git commit 0c1fcd1,146,54,missing from the archive; rebuilt from the stored download
 2026-12-01,INFERRED,2026-12-01 23:54,before the 10:00 open on a trading day: last completed session,147,46,
-2026-12-03,INFERRED,2026-12-03 15:56,after the close on a trading day,147,71,
+2026-12-03,INFERRED,2026-12-04 07:23,after the close on a trading day,147,72,closing prices settled after the earlier download: 8 tickers refined (download 2026-12-04 07:23 UTC)
