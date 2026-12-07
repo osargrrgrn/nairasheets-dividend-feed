@@ -53,3 +53,4 @@ session,status,downloaded_at_utc,basis,tickers,changed_vs_previous,note
 2026-12-01,INFERRED,2026-12-01 23:54,before the 10:00 open on a trading day: last completed session,147,46,
 2026-12-03,INFERRED,2026-12-04 07:23,after the close on a trading day,147,72,closing prices settled after the earlier download: 8 tickers refined (download 2026-12-04 07:23 UTC)
 2026-12-04,INFERRED,2026-12-04 17:53,after the close on a trading day,147,53,
+2026-12-07,INFERRED,2026-12-07 22:46,after the close on a trading day,147,50,
