@@ -2,17 +2,17 @@
   "method": "patch_51_sharepoint_index",
   "abokiforex": {
     "status": 200,
-    "detail_pages_found": 64,
-    "detail_pages_completed": 64,
-    "new_pdfs": 0,
+    "detail_pages_found": 65,
+    "detail_pages_completed": 65,
+    "new_pdfs": 4,
     "errors": []
   },
   "sharepoint_index": {
     "since": "2025-01-01T00:00:00Z",
     "pages": 2,
-    "files_seen": 6295,
-    "dividend_like": 582,
-    "already_known": 581,
+    "files_seen": 6300,
+    "dividend_like": 584,
+    "already_known": 583,
     "irrelevant": 1,
     "new_pdfs": 0,
     "errors": []
@@ -25,15 +25,38 @@
   "naijaticker": {
     "companies_targeted": 68,
     "companies_completed": 68,
-    "pdfs_seen": 883,
+    "pdfs_seen": 884,
     "already_known": 622,
-    "filtered_before_parser": 261,
+    "filtered_before_parser": 262,
     "eligible_candidates": 0,
     "new_pdfs": 0,
-    "errors": [],
+    "errors": [
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))"
+    ],
     "benchmark_candidates": 0
   },
-  "total_new_pdfs": 0,
-  "elapsed_seconds": 39.67,
-  "results": []
+  "total_new_pdfs": 4,
+  "elapsed_seconds": 48.03,
+  "results": [
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/100_CERTIFICATION_FOR_EARNINGS_FORECAST_FOR_FIRST_QUARTER_2027.pdf",
+      "title": "CERTIFICATION FOR EARNINGS FORECAST FOR FIRST QUARTER 2027",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48489_PZ_CUSSONS_NIGERIA_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
+      "title": "PZ CUSSONS NIGERIA PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48491_SEPLAT_ENERGY_PLC-CURRENCY_EXCHANGE_RATE_FOR_SPECIAL_TRANSACTION_DIVIDEND_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "SEPLAT ENERGY PLC-CURRENCY EXCHANGE RATE FOR SPECIAL TRANSACTION DIVIDEND CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48492_MORISON_INDUSTRIES_PLC.-RESOLUTIONS_PASSED_AT_71ST_AGM_OF_MORISON_PLC_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "MORISON INDUSTRIES PLC.-RESOLUTIONS PASSED AT 71ST AGM OF MORISON PLC CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    }
+  ]
 }
