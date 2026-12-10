@@ -2,15 +2,15 @@
   "method": "patch_51_sharepoint_index",
   "abokiforex": {
     "status": 200,
-    "detail_pages_found": 65,
-    "detail_pages_completed": 65,
-    "new_pdfs": 5,
+    "detail_pages_found": 72,
+    "detail_pages_completed": 72,
+    "new_pdfs": 15,
     "errors": []
   },
   "sharepoint_index": {
     "since": "2025-01-01T00:00:00Z",
     "pages": 2,
-    "files_seen": 6306,
+    "files_seen": 6320,
     "dividend_like": 584,
     "already_known": 583,
     "irrelevant": 1,
@@ -26,8 +26,8 @@
     "companies_targeted": 68,
     "companies_completed": 68,
     "pdfs_seen": 884,
-    "already_known": 623,
-    "filtered_before_parser": 261,
+    "already_known": 625,
+    "filtered_before_parser": 259,
     "eligible_candidates": 0,
     "new_pdfs": 0,
     "errors": [
@@ -35,32 +35,82 @@
     ],
     "benchmark_candidates": 0
   },
-  "total_new_pdfs": 5,
-  "elapsed_seconds": 46.01,
+  "total_new_pdfs": 15,
+  "elapsed_seconds": 48.76,
   "results": [
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/146_4th_QUARTER_PROJECTION_-2027_FY_(1).pdf",
-      "title": "4th QUARTER PROJECTION -2027 FY (1)",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/133_Forecast_Q1_2027.pdf",
+      "title": "Forecast Q1 2027",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/171_TRANEX_FIRST_QUARTER_FORECAST_.pdf",
-      "title": "TRANEX FIRST QUARTER FORECAST",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/143_20261209_235001.pdf",
+      "title": "20261209 235001",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48494_FIDELITY_BANK_PLC-_QUARTER_2_-_FINANCIAL_STATEMENT_FOR_2026_FINANCIAL_STATEMENTS_DECEMBER_2026.pdf",
-      "title": "FIDELITY BANK PLC- QUARTER 2 - FINANCIAL STATEMENT FOR 2026 FINANCIAL STATEMENTS DECEMBER 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/188_PROFIT_FORECAST_FOR_MARCH_2027.pdf",
+      "title": "PROFIT FORECAST FOR MARCH 2027",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/60_Earning_Forecasst_2027-First_Quarter.pdf",
-      "title": "Earning Forecasst 2027-First Quarter",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/209_NOTIFICATION_OF_SHARE_DEALING_BY_INSIDERS.pdf",
+      "title": "NOTIFICATION OF SHARE DEALING BY INSIDERS",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/66_FCMB_GROUP_PLC_1Q2027_EARNINGS_FORECAST.pdf",
-      "title": "FCMB GROUP PLC 1Q2027 EARNINGS FORECAST",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/215_Notification_of_Share_Dealing_by_Insiders_-_Njideka_Jack_.pdf",
+      "title": "Notification of Share Dealing by Insiders - Njideka Jack",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/215_Notification_of_Share_Dealing_by_Insiders_-_Obayomi_Adebayo.pdf",
+      "title": "Notification of Share Dealing by Insiders - Obayomi Adebayo",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/242_Earnings_Forecast_Q1_2027.pdf",
+      "title": "Earnings Forecast Q1 2027",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/249_CHH_Q1_2027_Earning_Forecast.pdf",
+      "title": "CHH Q1 2027 Earning Forecast",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/47_Custodian_Investment_Plc_-_Earnings_forecast_(Q1,_2027)_(NGX).pdf",
+      "title": "Custodian Investment Plc - Earnings forecast (Q1, 2027) (NGX)",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48495_MCNICHOLS_CONSOLIDATED_PLC-COMPLETION_BOARD_MEETING_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "MCNICHOLS CONSOLIDATED PLC-COMPLETION BOARD MEETING CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48497_GUARANTY_TRUST_HOLDING_COMPANY_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
+      "title": "GUARANTY TRUST HOLDING COMPANY PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48498_ELLAH_LAKES_PLC.-PRESS_RELEASE_-_BIG_PARTNERSHIP_STATEMENT__CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "ELLAH LAKES PLC.-PRESS RELEASE - BIG PARTNERSHIP STATEMENT CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/61_Eterna_PLC_Q1_2027_Earnings_Forecast.pdf",
+      "title": "Eterna PLC Q1 2027 Earnings Forecast",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/98_Learn_Africa_Plc_-_Q4_Earning_Forecast.pdf",
+      "title": "Learn Africa Plc - Q4 Earning Forecast",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/Tantalizers_-_N5B_NICP_Press_Release.pdf",
+      "title": "Tantalizers - N5B NICP Press Release",
       "source": "abokiforex_listing"
     }
   ]
