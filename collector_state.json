@@ -23,7 +23,7 @@
     "pdfs_seen": 474,
     "wrong_year": 64
   },
-  "historical_recheck_cursor": 224,
+  "historical_recheck_cursor": 264,
   "ngx_api_backfill_2024_candidates_added": 397,
   "ngx_api_backfill_2024_completed": true,
   "ngx_api_backfill_2024_stats": {
@@ -172,6 +172,7 @@
     "https://doclib.ngxgroup.com/Financial_NewsDocs/247_INSIDER_DEALING_OKPALA_AKANNAYA_OSINACHI_-Copy.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/247_INSIDER_DEALING_OKPALA_NNEOMA_CHIZARA_-_Copy.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/247_INSIDER_DEALING_OKPALA_OKUNWA_MARTHA-_Copy.pdf": "not_dividend",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/247_Q1_2027_Earnings_Forecast_-_VFD_Group_Plc_finalv22-signed_Signed.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/247_Q4_2026_Earnings_Forecast_-_VFD_Group_Plc_finalv2-signed.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/249_CHH_Q1_2027_Earning_Forecast.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/249_Earnings_Forecast_for_Q4_2026.pdf": "not_dividend",
