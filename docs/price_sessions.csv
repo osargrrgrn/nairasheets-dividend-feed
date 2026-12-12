@@ -57,3 +57,4 @@ session,status,downloaded_at_utc,basis,tickers,changed_vs_previous,note
 2026-12-08,INFERRED,2026-12-08 21:18,after the close on a trading day,147,53,
 2026-12-09,INFERRED,2026-12-10 00:00,before the 10:00 open on a trading day: last completed session,147,42,
 2026-12-10,INFERRED,2026-12-11 02:32,before the 10:00 open on a trading day: last completed session,147,40,
+2026-12-11,INFERRED,2026-12-12 02:23,market closed (weekend): last completed session,147,47,
