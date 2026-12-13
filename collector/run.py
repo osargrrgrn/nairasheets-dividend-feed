@@ -89,7 +89,7 @@ def is_high_value_unprocessed(item, processed):
 
 def select_priority_documents(archive, processed, already_selected_urls):
     priority = []
-    for item in archive:
+    for item in reversed(archive):
         url = item.get("url", "")
         if not url or url in already_selected_urls:
             continue
@@ -1064,6 +1064,20 @@ def main():
                 "classification": "error",
             })
             processed[url] = "error"
+
+    # Retain unresolved review items until a recheck changes their state.
+    seen_review_urls = {item.get("url", "") for item in review}
+    review_items_carried_over = 0
+    for item in prior_review_items:
+        if not isinstance(item, dict):
+            continue
+        url = item.get("url", "")
+        if url and url not in seen_review_urls and processed.get(url) in {"review", "error"}:
+            review.append(item)
+            seen_review_urls.add(url)
+            review_items_carried_over += 1
+    if review_items_carried_over:
+        print(f"Review items carried over from earlier runs: {review_items_carried_over}", flush=True)
 
     evidence_for_existing = (
         existing_pending + pending + accepted + prior_review_evidence
