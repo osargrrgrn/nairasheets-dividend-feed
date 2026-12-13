@@ -194,8 +194,23 @@ def extract_qualification_date(text: str)->str:
     return iso_date(first_match(wider_patterns,text))
 
 def extract_payment_date(text: str)->str:
-    patterns=[rf"\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be)\s+paid",rf"(?:payment|distribution)\s+date[^.]{{0,100}}?(?:will\s+be|shall\s+be|is)\s+{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+{DATE_TOKEN}"]
+    patterns=[rf"\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be)\s+paid",rf"(?:payment|distribution)\s+date[^.]{{0,100}}?(?:will\s+be|shall\s+be|is)\s+{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+{DATE_TOKEN}",
+        # Verb before date; do not cross register or qualification wording.
+        rf"(?:dividends?|distributions?)\s+(?:will|shall)\s+be\s+paid(?:(?!register|close\s+of\s+business)[^.]){{0,60}}?\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}"]
     return first_date(patterns,text)
+
+def extract_closure_date(text: str)->str:
+    """First day the register is closed, as an ISO date."""
+    labeled=extract_labeled_date(r"(?:closure\s+of\s+register|closure\s+date)",text)
+    if labeled:return labeled
+    m=re.search(rf"register\s+of\s+(?:members|shareholders|unit\s*holders)\s+(?:will|shall)\s+be\s+closed\s+(?:from\s+)?(?:{_WEEKDAY}\s*,?\s*)?(\d{{1,2}})(?:st|nd|rd|th)?\s*(?:({MONTHS})\s*,?\s*)?(?:((?:19|20)\d\d)\s*)?(?:to|and|-|–)\s*(?:{_WEEKDAY}\s*,?\s*)?\d{{1,2}}(?:st|nd|rd|th)?\s*({MONTHS})\s*,?\s*((?:19|20)\d\d)",text,re.I|re.S)
+    if not m:return ""
+    day,month,year,end_month,end_year=m.groups()
+    month=month or end_month
+    if not year:
+        year=end_year
+        if _MONTH_NUM[month.lower()]>_MONTH_NUM[end_month.lower()]:year=str(int(end_year)-1)
+    return iso_date(f"{day} {month} {year}")
 
 def extract_announcement_date(text: str)->str:
     head=text[:2500]; patterns=[rf"(?:^|\n)\s*(\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{MONTHS})\s+\d{{4}})\s*(?:\n|$)",rf"(?:^|\n)\s*((?:{MONTHS})\s+\d{{1,2}}(?:st|nd|rd|th)?[,]?\s+\d{{4}})\s*(?:\n|$)",r"(?:^|\n)\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4})\s*(?:\n|$)"]
@@ -232,7 +247,7 @@ def infer_status(text: str)->str:
 
 def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: str=""):
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); currency,dps=infer_currency_and_dps(text,doc_type)
-    qualification=extract_qualification_date(text); payment=extract_payment_date(text); closure=extract_labeled_date(r"(?:closure\s+of\s+register|closure\s+date)",text); announcement=extract_announcement_date(text)
+    qualification=extract_qualification_date(text); payment=extract_payment_date(text); closure=extract_closure_date(text); announcement=extract_announcement_date(text)
     company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(text); status=infer_status(text)
     confidence="high"
     if dps is None or not qualification or not payment:confidence="review"
