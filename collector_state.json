@@ -23,7 +23,7 @@
     "pdfs_seen": 474,
     "wrong_year": 64
   },
-  "historical_recheck_cursor": 264,
+  "historical_recheck_cursor": 304,
   "ngx_api_backfill_2024_candidates_added": 397,
   "ngx_api_backfill_2024_completed": true,
   "ngx_api_backfill_2024_stats": {
@@ -2059,8 +2059,8 @@
     "https://doclib.ngxgroup.com/Financial_NewsDocs/DANGOTE_CEMENT_PLC_-_CAPITAL_MARKETS_DAY_WEBCAST_INVITATION.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/DCP_-_DIVIDEND_ANNOUNCEMENT.pdf": "review",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_-_3RD_QUARTER_2026_UNAUDITED_FINANCIAL_STATEMENTS.pdf": "statement_noise",
-    "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_-_Corporate_Actions_Announcement.pdf": "review",
-    "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_-_Corporate_Actions_Announcement_Q3_2026.pdf": "review",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_-_Corporate_Actions_Announcement.pdf": "accepted",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_-_Corporate_Actions_Announcement_Q3_2026.pdf": "accepted",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_-_Corprate_Announcement.pdf": "non_actionable_noise",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/DPRP_BOARD_PROFILE_ANNOUNCEMENT.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/ETI_-_AGM_and_EGM_RESOLUTIONS.pdf": "not_dividend",

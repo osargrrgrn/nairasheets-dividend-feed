@@ -4,7 +4,7 @@
     "status": 200,
     "detail_pages_found": 69,
     "detail_pages_completed": 69,
-    "new_pdfs": 1,
+    "new_pdfs": 0,
     "errors": []
   },
   "sharepoint_index": {
@@ -23,23 +23,17 @@
     "errors": []
   },
   "naijaticker": {
-    "companies_targeted": 68,
-    "companies_completed": 68,
-    "pdfs_seen": 885,
-    "already_known": 626,
+    "companies_targeted": 69,
+    "companies_completed": 69,
+    "pdfs_seen": 889,
+    "already_known": 630,
     "filtered_before_parser": 259,
     "eligible_candidates": 0,
     "new_pdfs": 0,
     "errors": [],
     "benchmark_candidates": 0
   },
-  "total_new_pdfs": 1,
-  "elapsed_seconds": 44.37,
-  "results": [
-    {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/247_Q1_2027_Earnings_Forecast_-_VFD_Group_Plc_finalv22-signed_Signed.pdf",
-      "title": "Q1 2027 Earnings Forecast - VFD Group Plc finalv22-signed Signed",
-      "source": "abokiforex_listing"
-    }
-  ]
+  "total_new_pdfs": 0,
+  "elapsed_seconds": 39.6,
+  "results": []
 }
