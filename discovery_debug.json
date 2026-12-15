@@ -4,15 +4,15 @@
     "status": 200,
     "detail_pages_found": 69,
     "detail_pages_completed": 69,
-    "new_pdfs": 0,
+    "new_pdfs": 4,
     "errors": []
   },
   "sharepoint_index": {
     "since": "2025-01-01T00:00:00Z",
     "pages": 2,
-    "files_seen": 6329,
-    "dividend_like": 584,
-    "already_known": 583,
+    "files_seen": 6333,
+    "dividend_like": 585,
+    "already_known": 584,
     "irrelevant": 1,
     "new_pdfs": 0,
     "errors": []
@@ -25,15 +25,42 @@
   "naijaticker": {
     "companies_targeted": 69,
     "companies_completed": 69,
-    "pdfs_seen": 890,
-    "already_known": 630,
-    "filtered_before_parser": 260,
+    "pdfs_seen": 891,
+    "already_known": 632,
+    "filtered_before_parser": 259,
     "eligible_candidates": 0,
     "new_pdfs": 0,
-    "errors": [],
+    "errors": [
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))"
+    ],
     "benchmark_candidates": 0
   },
-  "total_new_pdfs": 0,
-  "elapsed_seconds": 39.61,
-  "results": []
+  "total_new_pdfs": 4,
+  "elapsed_seconds": 51.45,
+  "results": [
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/119_1ST_QTR_2027_FORECAST_mail.pdf",
+      "title": "1ST QTR 2027 FORECAST mail",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48504_ZENITH_BANK_PLC-ZENITH_BANK_PLC_ANNOUNCEMENT_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "ZENITH BANK PLC-ZENITH BANK PLC ANNOUNCEMENT CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48506_LINKAGE_ASSURANCE_PLC-NOTICE_OF_CHANGES_TO_THE_BOARD_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "LINKAGE ASSURANCE PLC-NOTICE OF CHANGES TO THE BOARD CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48510_MULTI-TREX_INTEGRATED_FOODS_PLC-_QUARTER_1_-_FINANCIAL_STATEMENT_FOR_2027_FINANCIAL_STATEMENTS_DECEMBER_2026.pdf",
+      "title": "MULTI-TREX INTEGRATED FOODS PLC- QUARTER 1 - FINANCIAL STATEMENT FOR 2027 FINANCIAL STATEMENTS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    }
+  ]
 }
