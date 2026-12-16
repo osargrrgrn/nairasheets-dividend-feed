@@ -7,12 +7,19 @@ The price source (a scraped web page) gives no session date, only the moment
 we downloaded it. So the session is worked out from the download time and the
 NGX trading calendar, and it is never simply "the date of the download":
 
-  * NGX trades 10:00-14:30 Lagos time (WAT, UTC+1, no daylight saving).
-  * Closing prices count as published from 15:00 WAT.
-  * A download between 15:00 on a trading day and 10:00 on the next trading
-    day holds the closing prices of the most recently COMPLETED session. A
-    Tuesday 02:00 download is Monday's close; so is a Saturday download of
-    Friday's.
+  * Trading hours depend on the date (see HOURS, Lagos time, WAT = UTC+1, no
+    daylight saving). From Monday 27 April 2026 NGX trades 09:00-16:00 (NGX
+    announcement "NGX expands trading window from 9:00 a.m. to 4:00 p.m.").
+    Before that the collector's schedule is kept exactly as it was, so earlier
+    sessions are assigned as they always were.
+  * Closing prices count as available from CLOSE_PUBLISHED, a PROVISIONAL
+    buffer after the close. It is our operating assumption, not an NGX
+    statement of when closing prices are final. (The price source itself keeps
+    refining a close for some hours: price_history.py REFINE_MAX_CHANGED.)
+  * A download between that time on a trading day and the open of the next
+    trading day holds the closing prices of the most recently COMPLETED
+    session. A Tuesday 02:00 download is Monday's close; so is a Saturday
+    download of Friday's.
   * A download during trading hours holds intraday prices. It is not a close.
 
 Three different dates are kept apart:
@@ -33,9 +40,38 @@ ROOT = Path(__file__).resolve().parents[1]
 CALENDAR_JSON = ROOT / "data" / "ngx_calendar.json"
 
 LAGOS = ZoneInfo("Africa/Lagos")
-OPEN = time(10, 0)
-CLOSE = time(14, 30)
-CLOSE_PUBLISHED = time(15, 0)  # closing prices are treated as final from here
+
+
+@dataclass(frozen=True)
+class Hours:
+    """Trading hours in force from `since` (Lagos time). `published` is a provisional buffer after `close`, not an NGX guarantee."""
+
+    since: date
+    open: time
+    close: time
+    published: time
+
+
+# Oldest first. The first row is the schedule this collector used before NGX extended the trading window; it is kept unchanged
+# for every earlier date. (NGX's own earlier opening time was reported as 09:30; the collector never ran between 09:30 and 10:00, so
+# keeping 10:00 changes no recorded session.)
+HOURS = (
+    Hours(date.min, time(10, 0), time(14, 30), time(15, 0)),
+    Hours(date(2026, 4, 27), time(9, 0), time(16, 0), time(16, 30)),
+)
+
+
+def hours_on(d: date) -> Hours:
+    """The trading hours that applied on trading day `d`."""
+    current = HOURS[0]
+    for h in HOURS:
+        if h.since <= d:
+            current = h
+    return current
+
+
+# The hours in force today, for messages and tools that only need "now".
+OPEN, CLOSE, CLOSE_PUBLISHED = (HOURS[-1].open, HOURS[-1].close, HOURS[-1].published)
 
 
 class Calendar:
@@ -115,10 +151,11 @@ def assign_session(downloaded_at: datetime, cal: Calendar) -> Assignment:
         return "; ".join(bits)
 
     if cal.is_trading_day(d):
-        if t < OPEN:
+        hrs = hours_on(d)
+        if t < hrs.open:
             prev, notes = previous()
-            return Assignment("CLOSE", prev, f"before the {OPEN:%H:%M} open on a trading day: last completed session", gap, uncertain(notes))
-        if t < CLOSE_PUBLISHED:
+            return Assignment("CLOSE", prev, f"before the {hrs.open:%H:%M} open on a trading day: last completed session", gap, uncertain(notes))
+        if t < hrs.published:
             return Assignment("INTRADAY", d, "during trading, or before closing prices are final: not a close", gap, uncertain())
         return Assignment("CLOSE", d, "after the close on a trading day", gap, uncertain())
     prev, notes = previous()

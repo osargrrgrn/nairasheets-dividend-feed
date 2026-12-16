@@ -34,11 +34,13 @@ def test_delayed_run_just_after_midnight_utc_is_still_the_previous_session():
 def test_download_during_trading_is_intraday_not_a_close():
     a = assign_session(utc("2026-11-30 09:11"), CAL)  # 10:11 Lagos
     assert a.kind == "INTRADAY"
-    assert assign_session(utc("2026-11-30 13:53"), CAL).kind == "INTRADAY"  # 14:53 Lagos, before 15:00
+    assert assign_session(utc("2026-11-30 13:53"), CAL).kind == "INTRADAY"  # 14:53 Lagos: still trading since 27 Apr 2026
+    assert assign_session(utc("2026-11-30 15:20"), CAL).kind == "INTRADAY"  # 16:20 Lagos: closed at 16:00 but before the 16:30 buffer
+    assert assign_session(utc("2026-11-30 07:59"), CAL).kind == "CLOSE"     # 08:59 Lagos: before the 09:00 open
 
 
 def test_download_after_close_is_that_days_session():
-    a = assign_session(utc("2026-11-30 14:11"), CAL)  # 15:11 Lagos
+    a = assign_session(utc("2026-11-30 15:30"), CAL)  # 16:30 Lagos
     assert (a.kind, a.session) == ("CLOSE", date(2026, 11, 30))
     assert assign_session(utc("2026-11-30 22:25"), CAL).session == date(2026, 11, 30)
 
@@ -46,7 +48,7 @@ def test_download_after_close_is_that_days_session():
 def test_weekend_download_is_fridays_close():
     assert assign_session(utc("2026-11-28 01:55"), CAL).session == date(2026, 11, 27)
     assert assign_session(utc("2026-11-29 12:00"), CAL).session == date(2026, 11, 27)
-    assert assign_session(utc("2026-11-30 07:00"), CAL).session == date(2026, 11, 27)  # Monday before 10:00 Lagos
+    assert assign_session(utc("2026-11-30 07:00"), CAL).session == date(2026, 11, 27)  # Monday before the open
 
 
 def test_holiday_download_is_the_last_completed_session():
@@ -122,14 +124,14 @@ def test_unchanged_prices_from_a_real_new_session_are_filed():
     prev = {"2026-11-26": market(change=0.0)}
     today = market(change=0.0); 
     for i in range(0, 14): today[f"T{i:03d}"] = f"{float(today[f'T{i:03d}']) + 0.5:.2f}"
-    d = decide(utc("2026-11-27 15:00"), today, prev, CAL)
+    d = decide(utc("2026-11-27 16:00"), today, prev, CAL)
     assert d.action == "RECORD"
     assert unchanged_ratio(today, prev["2026-11-26"])[0] > 0.9
 
 
 def test_identical_prices_on_a_trading_day_are_flagged_as_stale_source_data():
     prev = {"2026-11-26": market()}
-    d = decide(utc("2026-11-27 15:00"), dict(prev["2026-11-26"]), prev, CAL)
+    d = decide(utc("2026-11-27 16:00"), dict(prev["2026-11-26"]), prev, CAL)
     assert d.action == "REJECT" and d.log is True and "stale" in d.reason
 
 
@@ -146,13 +148,13 @@ def test_missing_download_time_is_flagged_not_guessed():
 
 
 def test_too_few_tickers():
-    assert decide(utc("2026-11-30 15:00"), {"A": "1.00"}, {}, CAL).action == "REJECT"
+    assert decide(utc("2026-11-30 16:00"), {"A": "1.00"}, {}, CAL).action == "REJECT"
 
 
 def test_source_session_if_available_must_agree():
-    ok = decide(utc("2026-11-30 15:00"), market(), {}, CAL, source_session=date(2026, 11, 30))
+    ok = decide(utc("2026-11-30 16:00"), market(), {}, CAL, source_session=date(2026, 11, 30))
     assert ok.action == "RECORD" and ok.status == "VERIFIED"
-    bad = decide(utc("2026-11-30 15:00"), market(), {}, CAL, source_session=date(2026, 11, 27))
+    bad = decide(utc("2026-11-30 16:00"), market(), {}, CAL, source_session=date(2026, 11, 27))
     assert bad.action == "REJECT"
 
 
@@ -181,33 +183,33 @@ def test_stale_download_cannot_replace_valid_closes_even_if_few_tickers_differ()
 def test_stale_data_matching_an_older_session_is_also_caught():
     a, b, c = market(base=100), market(base=300), market(base=500)
     hist = {"2026-11-23": a, "2026-11-24": b, "2026-11-25": c}
-    d = decide(utc("2026-11-26 15:00"), dict(a), hist, CAL)
+    d = decide(utc("2026-11-26 16:00"), dict(a), hist, CAL)
     assert d.action == "REJECT" and "possible stale" in d.reason
 
 
 def test_a_session_the_source_confirms_is_not_rejected_for_being_unchanged():
     prev = {"2026-11-26": market()}
-    d = decide(utc("2026-11-27 15:00"), dict(prev["2026-11-26"]), prev, CAL, source_session=date(2026, 11, 27))
+    d = decide(utc("2026-11-27 16:00"), dict(prev["2026-11-26"]), prev, CAL, source_session=date(2026, 11, 27))
     assert d.action == "RECORD" and d.status == "VERIFIED"
 
 
 def test_completeness_is_relative_to_the_previous_session():
     prev = {"2026-11-26": market()}
     ok = {t: v for i, (t, v) in enumerate(changed(prev["2026-11-26"], 40).items()) if i < 139}     # 139 of 146 = 95.2%
-    assert decide(utc("2026-11-27 15:00"), ok, prev, CAL).action == "RECORD"
+    assert decide(utc("2026-11-27 16:00"), ok, prev, CAL).action == "RECORD"
     short = {t: v for i, (t, v) in enumerate(changed(prev["2026-11-26"], 40).items()) if i < 138}
-    d = decide(utc("2026-11-27 15:00"), short, prev, CAL)
+    d = decide(utc("2026-11-27 16:00"), short, prev, CAL)
     assert d.action == "REJECT" and d.log and "incomplete" in d.reason
-    assert decide(utc("2026-11-27 15:00"), {t: v for i, (t, v) in enumerate(prev["2026-11-26"].items()) if i < 60}, prev, CAL).action == "REJECT"
+    assert decide(utc("2026-11-27 16:00"), {t: v for i, (t, v) in enumerate(prev["2026-11-26"].items()) if i < 60}, prev, CAL).action == "REJECT"
 
 
 def test_without_history_a_download_needs_the_minimum_universe():
-    assert decide(utc("2026-11-27 15:00"), market(n=99), {}, CAL).action == "REJECT"
-    assert decide(utc("2026-11-27 15:00"), market(n=100), {}, CAL).action == "RECORD"
+    assert decide(utc("2026-11-27 16:00"), market(n=99), {}, CAL).action == "REJECT"
+    assert decide(utc("2026-11-27 16:00"), market(n=100), {}, CAL).action == "RECORD"
 
 
 def test_any_validation_problem_rejects_the_download():
-    d = decide(utc("2026-11-27 15:00"), market(), {}, CAL, problems=["ABC: non-finite price 'inf'"])
+    d = decide(utc("2026-11-27 16:00"), market(), {}, CAL, problems=["ABC: non-finite price 'inf'"])
     assert d.action == "REJECT" and d.log
 
 
@@ -310,10 +312,10 @@ def test_assignment_that_relies_on_an_unconfirmed_holiday_says_so():
 
 def test_prices_that_move_on_an_unconfirmed_holiday_are_held_for_a_calendar_check():
     hist = {"2026-04-30": market()}
-    d = decide(utc("2026-05-01 15:00"), changed(hist["2026-04-30"], 60), hist, CAL)
+    d = decide(utc("2026-05-01 16:00"), changed(hist["2026-04-30"], 60), hist, CAL)
     assert d.action == "REJECT" and d.log and "unconfirmed holiday" in d.reason
     # prices identical to the previous session are consistent with the closure
-    assert decide(utc("2026-05-01 15:00"), dict(hist["2026-04-30"]), hist, CAL).action == "NOOP"
+    assert decide(utc("2026-05-01 16:00"), dict(hist["2026-04-30"]), hist, CAL).action == "NOOP"
 
 
 def test_prices_that_move_on_a_confirmed_holiday_are_not_attributed_to_the_previous_session():
@@ -357,3 +359,30 @@ def test_coverage_cannot_erode_a_little_each_day():
     else:
         raise AssertionError("gradual shrinking was never stopped")
     assert len(day) >= 0.90 * 146 - 6
+
+
+# --- trading hours depend on the date -----------------------------------------------------
+
+
+def test_hours_change_on_27_april_2026_and_earlier_dates_keep_the_old_schedule():
+    from collector.sessions import hours_on
+    from datetime import time
+
+    old, new = hours_on(date(2026, 4, 24)), hours_on(date(2026, 4, 27))
+    assert (old.open, old.close, old.published) == (time(10, 0), time(14, 30), time(15, 0))
+    assert (new.open, new.close, new.published) == (time(9, 0), time(16, 0), time(16, 30))
+    assert hours_on(date(2025, 1, 6)) == old and hours_on(date(2026, 12, 15)) == new
+
+
+def test_a_download_at_15_11_lagos_was_a_close_before_27_april_and_is_intraday_after():
+    assert assign_session(utc("2026-04-24 14:11"), CAL).kind == "CLOSE"      # Friday 24 April, old hours: 15:11 is after the 15:00 buffer
+    assert assign_session(utc("2026-04-27 14:11"), CAL).kind == "INTRADAY"   # Monday 27 April, new hours: market closes at 16:00
+    assert assign_session(utc("2026-04-27 15:30"), CAL).kind == "CLOSE"
+    assert assign_session(utc("2026-04-27 07:30"), CAL).session == date(2026, 4, 24)  # 08:30 Lagos Monday, before the 09:00 open
+
+
+def test_the_real_15_dec_download_is_intraday():
+    # the 13:51 UTC download of 15 December 2026 was taken at 14:51 Lagos, while the market was open
+    a = assign_session(utc("2026-12-15 13:51"), CAL)
+    assert (a.kind, a.session) == ("INTRADAY", date(2026, 12, 15))
+    assert assign_session(utc("2026-12-15 06:31"), CAL).session == date(2026, 12, 14)

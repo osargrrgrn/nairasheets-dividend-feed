@@ -2,15 +2,16 @@ name: Update NGX prices
 
 # Prices are published by the pipeline rather than scraped inside the
 # spreadsheet, so a source change never reaches a buyer's copy.
-# NGX trades 10:00-14:30 WAT (09:00-13:30 UTC); this runs through that
-# window and once after the close.
+# NGX trades 09:00-16:00 WAT (08:00-15:00 UTC) since 27 April 2026; this runs through that
+# window and several times after the close (closing prices are treated as available from
+# 16:30 WAT = 15:30 UTC, a provisional buffer).
 
 on:
   schedule:
     # Off-peak minutes: GitHub drops many runs scheduled at :00/:05/:30/:35.
     - cron: "11,41 9-20 * * 1-5"
-    # Extra attempts right after the 14:30 WAT (13:30 UTC) close.
-    - cron: "23,53 13-16 * * 1-5"
+    # Extra attempts after the 16:00 WAT (15:00 UTC) close: 15:53, 16:23, 16:53, 17:23, 17:53 UTC.
+    - cron: "23,53 15-17 * * 1-5"
   workflow_dispatch:
 
 permissions:

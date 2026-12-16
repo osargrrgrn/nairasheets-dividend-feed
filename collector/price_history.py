@@ -70,7 +70,7 @@ COMPLETENESS = 0.95
 UNIVERSE_SHARE = 0.90
 UNIVERSE_SESSIONS = 20
 
-# The source settles its closing prices some hours after 14:30 (a first download at 16:18 Lagos differed from the final
+# The source settles its closing prices some hours after the close (under the old 14:30 close, a first download at 16:18 Lagos differed from the final
 # one in up to 23% of tickers). Later downloads in the same window (until the next open) therefore refine the session,
 # as long as they are newer and do not rewrite more than this share of tickers. After the next open nothing is
 # assigned to the session any more, so it is frozen.

@@ -4,12 +4,13 @@ name: Record NGX closing prices
 # This is the backstop: it files the most recently completed session from whatever docs/prices.csv holds.
 # The price job now does the same after every download, and filing is repeat-safe.
 #
-# NGX trades 10:00-14:30 WAT (09:00-13:30 UTC). The price job's last run of
-# the day is 14:35 UTC, so 15:00 UTC is safely after both.
+# NGX trades 09:00-16:00 WAT (08:00-15:00 UTC) since 27 April 2026, and closing prices are
+# treated as available from 16:30 WAT (15:30 UTC). The price job keeps downloading until
+# about 20:41 UTC, so 21:00 UTC is after the last download of the day.
 
 on:
   schedule:
-    - cron: "0 15 * * 1-5"
+    - cron: "0 21 * * 1-5"
   workflow_dispatch:
 
 permissions:
