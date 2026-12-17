@@ -23,7 +23,7 @@
     "pdfs_seen": 474,
     "wrong_year": 64
   },
-  "historical_recheck_cursor": 241,
+  "historical_recheck_cursor": 281,
   "ngx_api_backfill_2024_candidates_added": 397,
   "ngx_api_backfill_2024_completed": true,
   "ngx_api_backfill_2024_stats": {
@@ -1785,7 +1785,7 @@
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48270_PRESCO_PLC-PRESCO_PLC_9M_FINANCIAL_PERFORMANCE_PRESS_RELEASE_CORPORATE_ACTIONS_OCTOBER_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48271_HONEYWELL_FLOUR_MILL_PLC-_QUARTER_2_-_FINANCIAL_STATEMENT_FOR_2027_FINANCIAL_STATEMENTS_OCTOBER_2026.pdf": "statement_noise",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48272_UAC__OF_NIGERIA_PLC-_QUARTER_3_-_FINANCIAL_STATEMENT_FOR_2026_FINANCIAL_STATEMENTS_OCTOBER_2026.pdf": "statement_noise",
-    "https://doclib.ngxgroup.com/Financial_NewsDocs/48273_UAC__OF_NIGERIA_PLC-EARNINGS_RELEASE_CORPORATE_ACTIONS_OCTOBER_2026.pdf": "pending",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/48273_UAC__OF_NIGERIA_PLC-EARNINGS_RELEASE_CORPORATE_ACTIONS_OCTOBER_2026.pdf": "accepted",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48274_SUNU_ASSURANCES_NIGERIA_PLC-_QUARTER_3_-_FINANCIAL_STATEMENT_FOR_2026_FINANCIAL_STATEMENTS_OCTOBER_2026.pdf": "statement_noise",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48275__UPDC_REAL_ESTATE_INVESTMENT_TRUST-_QUARTER_3_-_FINANCIAL_STATEMENT_FOR_2026_FINANCIAL_STATEMENTS_OCTOBER_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48276_REGENCY_ALLIANCE_INSURANCE_PLC-_QUARTER_3_-_FINANCIAL_STATEMENT_FOR_2026_FINANCIAL_STATEMENTS_OCTOBER_2026.pdf": "statement_noise",
