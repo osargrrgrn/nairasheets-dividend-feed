@@ -2,15 +2,15 @@
   "method": "patch_51_sharepoint_index",
   "abokiforex": {
     "status": 200,
-    "detail_pages_found": 73,
-    "detail_pages_completed": 73,
-    "new_pdfs": 0,
+    "detail_pages_found": 74,
+    "detail_pages_completed": 74,
+    "new_pdfs": 5,
     "errors": []
   },
   "sharepoint_index": {
     "since": "2025-01-01T00:00:00Z",
     "pages": 2,
-    "files_seen": 6342,
+    "files_seen": 6347,
     "dividend_like": 585,
     "already_known": 584,
     "irrelevant": 1,
@@ -30,10 +30,41 @@
     "filtered_before_parser": 262,
     "eligible_candidates": 0,
     "new_pdfs": 0,
-    "errors": [],
+    "errors": [
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))"
+    ],
     "benchmark_candidates": 0
   },
-  "total_new_pdfs": 0,
-  "elapsed_seconds": 39.25,
-  "results": []
+  "total_new_pdfs": 5,
+  "elapsed_seconds": 47.4,
+  "results": [
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48517_AFRICA_PLUS_PARTNERS_NIGERIA_LIMITED-QUARTERLY_FUND_VALUATION_REPORT_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "AFRICA PLUS PARTNERS NIGERIA LIMITED-QUARTERLY FUND VALUATION REPORT CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48520_ABBEY_BANK_PLC-RESOLUTION_APPROVING_2027_BUDGET_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "ABBEY BANK PLC-RESOLUTION APPROVING 2027 BUDGET CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48521_CRITICAL_MINERALS_FINANCING_CORP_PLC-PRESS_RELEASE_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "CRITICAL MINERALS FINANCING CORP PLC-PRESS RELEASE CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48522_CRITICAL_MINERALS_FINANCING_CORP_PLC-PRESS_RELEASE_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "CRITICAL MINERALS FINANCING CORP PLC-PRESS RELEASE CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48523_SOVEREIGN_TRUST_INSURANCE_PLC-STI_PLC_NOTICE_OF_AGM_POSTPONEMENT_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "SOVEREIGN TRUST INSURANCE PLC-STI PLC NOTICE OF AGM POSTPONEMENT CORPORATE ACTIONS DECEMBER 2026",
+      "source": "abokiforex_listing"
+    }
+  ]
 }
