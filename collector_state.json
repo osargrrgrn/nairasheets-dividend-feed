@@ -23,7 +23,7 @@
     "pdfs_seen": 474,
     "wrong_year": 64
   },
-  "historical_recheck_cursor": 68,
+  "historical_recheck_cursor": 108,
   "ngx_api_backfill_2024_candidates_added": 397,
   "ngx_api_backfill_2024_completed": true,
   "ngx_api_backfill_2024_stats": {
@@ -590,7 +590,7 @@
     "https://doclib.ngxgroup.com/Financial_NewsDocs/42179_TRANSNATIONAL_CORPORATION_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_SEPTEMBER_2024.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/42181_TRANSCORP_HOTELS_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_SEPTEMBER_2024.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/42187_SEPLAT_ENERGY_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_SEPTEMBER_2024.pdf": "not_dividend",
-    "https://doclib.ngxgroup.com/Financial_NewsDocs/42206_UNIVERSITY_PRESS_PLC.-2024_AGM_RESOLUTIONS_CORPORATE_ACTIONS_SEPTEMBER_2024.pdf": "pending",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/42206_UNIVERSITY_PRESS_PLC.-2024_AGM_RESOLUTIONS_CORPORATE_ACTIONS_SEPTEMBER_2024.pdf": "accepted",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/42208_GUINNESS_NIG_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_BOARD_RESOLUTION_BOARD_MEETING_(BM)_SEPTEMBER_2024.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/42214_AFRICA_PRUDENTIAL_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_SEPTEMBER_2024.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/42215_BUA_FOODS_PLC-RESOLUTIONS_PASSED_AT_THIRD_ANNUAL_GENERAL_MEETING_CORPORATE_ACTIONS_SEPTEMBER_2024.pdf": "accepted",
@@ -1960,6 +1960,7 @@
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48521_CRITICAL_MINERALS_FINANCING_CORP_PLC-PRESS_RELEASE_CORPORATE_ACTIONS_DECEMBER_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48522_CRITICAL_MINERALS_FINANCING_CORP_PLC-PRESS_RELEASE_CORPORATE_ACTIONS_DECEMBER_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48523_SOVEREIGN_TRUST_INSURANCE_PLC-STI_PLC_NOTICE_OF_AGM_POSTPONEMENT_CORPORATE_ACTIONS_DECEMBER_2026.pdf": "not_dividend",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/48524_VITAFOAM_NIGERIA_PLC-OUTCOME_OF_BOARD_MEETING_CORPORATE_ACTIONS_DECEMBER_2026.pdf": "pending",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48_Cutix_Plc_-_Notification_of_Share_Dealing_by_an_Insider.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48_Cutix_Plc_FY_2026_Third_Quarter_Forecast_-_NGX.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/4_NOTIFICATION_OF_SHAREDEALING_BY_DIRECTOR.pdf": "not_dividend",
