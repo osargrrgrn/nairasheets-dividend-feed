@@ -12,6 +12,12 @@ on:
     - cron: "11,41 9-20 * * 1-5"
     # Extra attempts after the 16:00 WAT (15:00 UTC) close: 15:53, 16:23, 16:53, 17:23, 17:53 UTC.
     - cron: "23,53 15-17 * * 1-5"
+    # Early-morning downloads, Monday to Saturday, 06:45 and 08:37 WAT (05:45 and 07:37 UTC). They are fresh downloads: the source keeps settling
+    # a close for hours, and a download before the next 09:00 open still belongs to the previous trading session (Saturday: Friday). This is how a
+    # late correction reaches the history. 08:37 rather than 08:35 because GitHub drops many runs at :05/:35. A run that GitHub delays past the
+    # 09:00 WAT open is an intraday download: it updates prices.csv for NairaSheets but is never filed as a close (collector/sessions.py).
+    - cron: "45 5 * * 1-6"
+    - cron: "37 7 * * 1-6"
   workflow_dispatch:
 
 permissions:
@@ -45,8 +51,12 @@ jobs:
         continue-on-error: true
         run: python -u -m collector.price_history
 
+      # Fingerprints of the history and session files, committed with them, so an app can prove it holds a matching pair.
+      - name: Write the price manifest
+        run: python -u -m collector.price_manifest
+
       - name: Commit prices
         run: |
-          REBUILD='python -u -m collector.publish_prices && python -u -m collector.price_history' \
+          REBUILD='python -u -m collector.publish_prices && python -u -m collector.price_history && python -u -m collector.price_manifest' \
             bash collector/commit_and_push.sh "Update NGX prices [skip ci]" \
-            docs/prices.csv docs/price_history.csv docs/price_sparkline.csv docs/price_sessions.csv docs/price_flags.csv
+            docs/prices.csv docs/price_history.csv docs/price_sparkline.csv docs/price_sessions.csv docs/price_flags.csv docs/price_manifest.json

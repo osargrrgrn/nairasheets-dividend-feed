@@ -35,8 +35,11 @@ jobs:
       - name: Record the most recently completed session
         run: python -u -m collector.price_history
 
+      - name: Write the price manifest
+        run: python -u -m collector.price_manifest
+
       - name: Commit history
         run: |
-          REBUILD='python -u -m collector.price_history' \
+          REBUILD='python -u -m collector.price_history && python -u -m collector.price_manifest' \
             bash collector/commit_and_push.sh "Record NGX closing prices [skip ci]" \
-            docs/price_history.csv docs/price_sparkline.csv docs/price_sessions.csv docs/price_flags.csv
+            docs/price_history.csv docs/price_sparkline.csv docs/price_sessions.csv docs/price_flags.csv docs/price_manifest.json

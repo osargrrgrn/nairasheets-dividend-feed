@@ -386,3 +386,75 @@ def test_the_real_15_dec_download_is_intraday():
     a = assign_session(utc("2026-12-15 13:51"), CAL)
     assert (a.kind, a.session) == ("INTRADAY", date(2026, 12, 15))
     assert assign_session(utc("2026-12-15 06:31"), CAL).session == date(2026, 12, 14)
+
+
+# --- early-morning downloads (06:45 and 08:37 WAT, Monday to Saturday) ---------------------------------------------
+
+def _filed(session_iso, filed_utc, base=100.0):
+    """A session already filed from an earlier download, plus the day before it."""
+    return {session_iso: market(base=base)}, {session_iso: utc(filed_utc)}
+
+
+def _refined(prices, k=8, by=0.3):
+    out = dict(prices)
+    for i in range(k):
+        out[f"T{i:03d}"] = f"{float(out[f'T{i:03d}']) + by:.2f}"
+    return out
+
+
+@pytest.mark.parametrize("when,session", [
+    ("2026-12-15 05:45", date(2026, 12, 14)),   # Tuesday 06:45 WAT -> Monday's close
+    ("2026-12-15 07:37", date(2026, 12, 14)),   # Tuesday 08:37 WAT -> Monday's close
+    ("2026-12-19 05:45", date(2026, 12, 18)),   # SATURDAY 06:45 WAT -> Friday's close
+    ("2026-12-19 07:37", date(2026, 12, 18)),   # Saturday 08:37 WAT -> Friday's close
+    ("2026-12-21 05:45", date(2026, 12, 18)),   # MONDAY 06:45 WAT -> still Friday's close (Monday has not opened)
+    ("2026-12-21 07:37", date(2026, 12, 18)),   # Monday 08:37 WAT -> still Friday's close
+])
+def test_morning_downloads_belong_to_the_previous_trading_session(when, session):
+    a = assign_session(utc(when), CAL)
+    assert (a.kind, a.session) == ("CLOSE", session)
+
+
+def test_overnight_correction_refines_the_previous_session():
+    hist, rec = _filed("2026-12-14", "2026-12-14 17:40")
+    d = decide(utc("2026-12-15 05:45"), _refined(hist["2026-12-14"]), hist, CAL, recorded_at=rec)
+    assert d.action == "UPDATE" and d.session == date(2026, 12, 14)
+
+
+def test_friday_correction_arriving_on_saturday_morning_is_filed_under_friday():
+    hist, rec = _filed("2026-12-18", "2026-12-18 18:12")
+    for t in ("2026-12-19 05:45", "2026-12-19 07:37"):
+        d = decide(utc(t), _refined(hist["2026-12-18"]), hist, CAL, recorded_at=rec)
+        assert d.action == "UPDATE" and d.session == date(2026, 12, 18), t
+
+
+def test_friday_correction_arriving_early_monday_is_still_fridays():
+    hist, rec = _filed("2026-12-18", "2026-12-18 18:12")
+    d = decide(utc("2026-12-21 05:45"), _refined(hist["2026-12-18"]), hist, CAL, recorded_at=rec)
+    assert d.action == "UPDATE" and d.session == date(2026, 12, 18)
+
+
+def test_a_morning_run_that_github_delays_past_the_open_is_intraday_and_never_filed():
+    hist, rec = _filed("2026-12-18", "2026-12-18 18:12")
+    moved = _refined(hist["2026-12-18"], k=40, by=1.0)       # trading has started: prices differ from Friday's close
+    for t in ("2026-12-21 08:00", "2026-12-21 08:40", "2026-12-21 12:30", "2026-12-21 15:20"):
+        a = assign_session(utc(t), CAL)
+        assert a.kind == "INTRADAY", t
+        d = decide(utc(t), moved, hist, CAL, recorded_at=rec)
+        assert d.action == "REJECT" and not d.log, t           # normal, quiet, nothing filed; prices.csv still updates for NairaSheets
+    assert assign_session(utc("2026-12-21 07:59"), CAL).kind == "CLOSE"   # one minute before the 09:00 WAT open
+
+
+def test_holiday_morning_does_not_attribute_a_move_to_the_previous_session():
+    # Good Friday 2026-04-03 (confirmed closed): prices that differ from Thursday's close are not filed
+    hist, rec = _filed("2026-04-02", "2026-04-02 15:30")
+    d = decide(utc("2026-04-03 05:45"), _refined(hist["2026-04-02"]), hist, CAL, recorded_at=rec)
+    assert d.action == "REJECT" and d.session == date(2026, 4, 2)
+    # unchanged prices on the holiday morning are simply "already filed"
+    assert decide(utc("2026-04-03 05:45"), dict(hist["2026-04-02"]), hist, CAL, recorded_at=rec).action == "NOOP"
+
+
+def test_an_older_morning_download_cannot_replace_a_newer_filed_correction():
+    hist, rec = _filed("2026-12-18", "2026-12-19 05:50")      # already refined by the 06:45 run
+    d = decide(utc("2026-12-19 05:45"), _refined(hist["2026-12-18"], by=0.5), hist, CAL, recorded_at=rec)
+    assert d.action == "CONFLICT"
