@@ -23,7 +23,7 @@
     "pdfs_seen": 474,
     "wrong_year": 64
   },
-  "historical_recheck_cursor": 148,
+  "historical_recheck_cursor": 188,
   "ngx_api_backfill_2024_candidates_added": 397,
   "ngx_api_backfill_2024_completed": true,
   "ngx_api_backfill_2024_stats": {
@@ -63,6 +63,7 @@
     "https://doclib.ngxgroup.com/Financial_NewsDocs/143_20261209_235001.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/146_3rd_QUARTER_FORECAST__2026-2027_(1).pdf": "non_actionable_noise",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/146_4th_QUARTER_PROJECTION_-2027_FY_(1).pdf": "non_actionable_noise",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/147_FORECASTQ12027.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/147_Regency-Q42026Forcast.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/151_REPLC_Q3_Earnings_Forecast.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/158_PROFIT_FORCAST_FOR_THE_Q3_2026.pdf": "not_dividend",
@@ -128,6 +129,7 @@
     "https://doclib.ngxgroup.com/Financial_NewsDocs/215_MTN_Nigeria_Communications_Plc_Share_Dealing_-_Saidat_Badru_.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/215_NGX_Insider_Notification-Chioma_Ike.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/215_NGX_Insider_Notification-Osebi_Joyce_Ufot.pdf": "not_dividend",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/215_Notification_of_Share_Dealing_by_Insider-_Ibe_Etea_-_18_December_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/215_Notification_of_Share_Dealing_by_Insider-_Johnson_Oyewo_.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/215_Notification_of_Share_Dealing_by_Insider-_Moses_Oyerinde.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/215_Notification_of_Share_Dealing_by_Insider-_Olayinka_Jimoh.pdf": "not_dividend",
