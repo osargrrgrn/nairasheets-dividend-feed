@@ -2,15 +2,22 @@ name: Update NGX prices
 
 # Prices are published by the pipeline rather than scraped inside the
 # spreadsheet, so a source change never reaches a buyer's copy.
-# NGX trades 10:00-14:30 WAT (09:00-13:30 UTC); this runs through that
-# window and once after the close.
+# NGX trades 09:00-16:00 WAT (08:00-15:00 UTC) since 27 April 2026; this runs through that
+# window and several times after the close (closing prices are treated as available from
+# 16:30 WAT = 15:30 UTC, a provisional buffer).
 
 on:
   schedule:
     # Off-peak minutes: GitHub drops many runs scheduled at :00/:05/:30/:35.
     - cron: "11,41 9-20 * * 1-5"
-    # Extra attempts right after the 14:30 WAT (13:30 UTC) close.
-    - cron: "23,53 13-16 * * 1-5"
+    # Extra attempts after the 16:00 WAT (15:00 UTC) close: 15:53, 16:23, 16:53, 17:23, 17:53 UTC.
+    - cron: "23,53 15-17 * * 1-5"
+    # Early-morning downloads, Monday to Saturday, 06:45 and 08:37 WAT (05:45 and 07:37 UTC). They are fresh downloads: the source keeps settling
+    # a close for hours, and a download before the next 09:00 open still belongs to the previous trading session (Saturday: Friday). This is how a
+    # late correction reaches the history. 08:37 rather than 08:35 because GitHub drops many runs at :05/:35. A run that GitHub delays past the
+    # 09:00 WAT open is an intraday download: it updates prices.csv for NairaSheets but is never filed as a close (collector/sessions.py).
+    - cron: "45 5 * * 1-6"
+    - cron: "37 7 * * 1-6"
   workflow_dispatch:
 
 permissions:
@@ -44,8 +51,12 @@ jobs:
         continue-on-error: true
         run: python -u -m collector.price_history
 
+      # Fingerprints of the history and session files, committed with them, so an app can prove it holds a matching pair.
+      - name: Write the price manifest
+        run: python -u -m collector.price_manifest
+
       - name: Commit prices
         run: |
-          REBUILD='python -u -m collector.publish_prices && python -u -m collector.price_history' \
+          REBUILD='python -u -m collector.publish_prices && python -u -m collector.price_history && python -u -m collector.price_manifest' \
             bash collector/commit_and_push.sh "Update NGX prices [skip ci]" \
-            docs/prices.csv docs/price_history.csv docs/price_sparkline.csv docs/price_sessions.csv docs/price_flags.csv
+            docs/prices.csv docs/price_history.csv docs/price_sparkline.csv docs/price_sessions.csv docs/price_flags.csv docs/price_manifest.json

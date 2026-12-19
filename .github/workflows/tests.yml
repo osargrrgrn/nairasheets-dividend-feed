@@ -1,0 +1,21 @@
+name: Collector tests
+
+# Runs the collector's unit tests on pull requests and on changes to the collector. Read-only: it never writes to the repository or the price files.
+on:
+  pull_request:
+    paths: ["collector/**", "tests/**", "data/**", ".github/workflows/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pytest $( [ -f requirements.txt ] && echo "-r requirements.txt" )
+      - run: python -m pytest -q tests
