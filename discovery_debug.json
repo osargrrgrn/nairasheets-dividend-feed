@@ -10,7 +10,7 @@
   "sharepoint_index": {
     "since": "2025-01-01T00:00:00Z",
     "pages": 2,
-    "files_seen": 6354,
+    "files_seen": 6357,
     "dividend_like": 585,
     "already_known": 584,
     "irrelevant": 1,
@@ -30,19 +30,15 @@
     "filtered_before_parser": 262,
     "eligible_candidates": 0,
     "new_pdfs": 0,
-    "errors": [
-      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
-      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))",
-      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))"
-    ],
+    "errors": [],
     "benchmark_candidates": 0
   },
   "total_new_pdfs": 1,
-  "elapsed_seconds": 47.43,
+  "elapsed_seconds": 41.64,
   "results": [
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48529_GUINNESS_NIGERIA_PLC-GUINNESS_NIGERIA_PLC._-_NOTICE_OF_CHANGE_OF_EXECUTIVE_DIRECTOR_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
-      "title": "GUINNESS NIGERIA PLC-GUINNESS NIGERIA PLC. - NOTICE OF CHANGE OF EXECUTIVE DIRECTOR CORPORATE ACTIONS DECEMBER 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48533_PZ_CUSSONS_NIGERIA_PLC-PZCN-_POST_BOARD_MEETING_NOTIFICATION_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "PZ CUSSONS NIGERIA PLC-PZCN- POST BOARD MEETING NOTIFICATION CORPORATE ACTIONS DECEMBER 2026",
       "source": "abokiforex_listing"
     }
   ]
