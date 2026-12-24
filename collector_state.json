@@ -23,7 +23,7 @@
     "pdfs_seen": 474,
     "wrong_year": 64
   },
-  "historical_recheck_cursor": 222,
+  "historical_recheck_cursor": 262,
   "ngx_api_backfill_2024_candidates_added": 397,
   "ngx_api_backfill_2024_completed": true,
   "ngx_api_backfill_2024_stats": {
@@ -69,6 +69,8 @@
     "https://doclib.ngxgroup.com/Financial_NewsDocs/151_REPLC_Q3_Earnings_Forecast.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/158_PROFIT_FORCAST_FOR_THE_Q3_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/158_PROFIT_FORECAST_FOR_THE_Q4_2026.pdf": "not_dividend",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/158_RANDWAVES_LIMITED.pdf": "not_dividend",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/158_TRIPPLE_TEE_ENDOWMENT_LIMITED.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/15_FY_2026_Earnings_Forecast_IFRS_17_FINAL.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/15_Q1_2027_Earnings_Forecast_IFRS_17_FINAL.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/168_Forecast_Jan_-_Mar_2027_v2.pdf": "not_dividend",
