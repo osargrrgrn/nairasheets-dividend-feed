@@ -117,3 +117,32 @@ def published_before_close(sightings: list, prices: dict, session: date):
     if first is not None and first < close_cutoff(session):
         return first
     return None
+
+
+def lagged_previous_session(sightings: list, history: dict, session: date, cal):
+    """
+    Evidence that the source page was a whole session behind on the trading day before `session`:
+    that day's close was never filed, and the page was still showing the older close after that day's market had closed.
+    Returns a short text for the log, or None. A set of prices first seen after this kind of lag cannot be dated by timing alone.
+    """
+    p = cal.previous_trading_day(session)
+    if p.isoformat() in history:
+        return None
+    older = sorted(d for d in history if d < p.isoformat())
+    if not older:
+        return None
+    base = history[older[-1]]
+    closed_at = close_cutoff(p) + EARLY_MARGIN
+    base_fp = fingerprint(base)
+    for s in sightings:
+        if s["last_seen"] < closed_at:
+            continue
+        if s["fp"] == base_fp or (s.get("prices") and same_share(s["prices"], base) >= SAME_SHARE):
+            return f"on {p.isoformat()} the page still showed the {older[-1]} close after the market closed, and {p.isoformat()} was never filed"
+    return None
+
+
+def confidence(status: str) -> str:
+    """How far a session's date can be trusted, by status. Documented in audit/2026-12-25-session-confidence.md."""
+    return {"VERIFIED": "HIGH (the source states the date)", "CORRECTED": "HIGH (independent published figures)", "DELAYED": "HIGH (independent published figures)",
+            "RECOVERED": "MEDIUM (rebuilt from a stored download; timing only)", "INFERRED": "MEDIUM (timing only)", "UNRESOLVED": "NONE (quarantined, not published)"}.get(status, "UNKNOWN")

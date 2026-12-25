@@ -85,6 +85,8 @@ STALE_LOOKBACK = 5
 
 QUARANTINE_CSV = ROOT / "docs" / "price_quarantine.csv"
 QUARANTINE_DIR = ROOT / "docs" / "quarantine"
+STATUS_CSV = ROOT / "docs" / "price_status.csv"
+STATUS_COLUMNS = ["latest_download_utc", "latest_download_result", "result_detail", "last_validated_session", "last_validated_status", "last_validated_confidence"]
 QUARANTINE_COLUMNS = ["id", "first_held_utc", "last_held_utc", "candidate_session", "state", "tickers", "reason"]
 
 SESSION_COLUMNS = ["session", "status", "downloaded_at_utc", "basis", "tickers", "changed_vs_previous", "note"]
@@ -213,7 +215,7 @@ class Decision:
     note: str = ""         # for price_sessions.csv, e.g. an unconfirmed holiday the assignment relied on
 
 
-def decide(downloaded_at, prices, history, cal, source_session=None, recorded_at=None, problems=(), replace=False, first_seen_at=None):
+def decide(downloaded_at, prices, history, cal, source_session=None, recorded_at=None, problems=(), replace=False, first_seen_at=None, lag_evidence=None):
     """
     Pure decision: should these downloaded prices be filed, and under which session?
     history is {iso date: {ticker: close}}; recorded_at is {iso date: download time of the filed prices} (missing for old rows).
@@ -275,6 +277,12 @@ def decide(downloaded_at, prices, history, cal, source_session=None, recorded_at
                             f"these prices were already on the source page at {seen} Lagos, before session {iso} closed: they cannot be its close "
                             f"(probably an earlier close published late). Held in quarantine, nothing filed", log=True, changed=changed, note=note)
 
+    # 3c. the source was already a session behind on the previous trading day: a set first seen after the close cannot be dated by timing alone
+    if status != "VERIFIED" and lag_evidence:
+        return Decision("QUARANTINE", session, "UNRESOLVED",
+                        f"the source page lags: {lag_evidence}. These prices cannot be dated by timing alone for session {iso}. "
+                        f"Held in quarantine until independent figures confirm them (collector.session_correction)", log=True, changed=changed, note=note)
+
     # 4. downloaded on a market holiday but prices moved: nothing traded, so the move is not attributed to any session
     #    (an unconfirmed holiday may also mean the calendar is wrong, so the message says which)
     if a.on_holiday and history and status != "VERIFIED":
@@ -313,6 +321,21 @@ def _write_sessions(rows):
         w.writeheader()
         for k in sorted(rows):
             w.writerow({c: rows[k].get(c, "") for c in SESSION_COLUMNS})
+
+
+def _write_status(downloaded_at, result, detail):
+    """
+    One row for spreadsheet users. docs/prices.csv is simply the newest download and carries no trading date; this file says whether that download was
+    filed as a session, and which session is the last one that passed every check. Additive: no existing file or column changes.
+    """
+    sessions = _read_sessions()
+    last = sorted(sessions)[-1] if sessions else ""
+    row = sessions.get(last, {})
+    STATUS_CSV.parent.mkdir(parents=True, exist_ok=True)
+    with STATUS_CSV.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=STATUS_COLUMNS); w.writeheader()
+        w.writerow({"latest_download_utc": downloaded_at.strftime("%Y-%m-%d %H:%M") if downloaded_at else "", "latest_download_result": result, "result_detail": (detail or "")[:200],
+                    "last_validated_session": last, "last_validated_status": row.get("status", ""), "last_validated_confidence": session_guard.confidence(row.get("status", ""))})
 
 
 def _log_flag(session, kind, detail):
@@ -391,7 +414,12 @@ def main(argv=None) -> None:
         sightings = session_guard.record(sightings, prices, downloaded_at)
         first_seen = session_guard.earliest_sighting(sightings, prices)
         session_guard.save(sightings)
-    d = decide(downloaded_at, prices, history, cal, recorded_at=recorded_at, problems=problems, replace=bool(correct), first_seen_at=first_seen)
+    lag = None
+    if downloaded_at is not None and prices and not problems:
+        a_ = assign_session(downloaded_at, cal)
+        if a_.kind != "INTRADAY":
+            lag = session_guard.lagged_previous_session(sightings, history, a_.session, cal)
+    d = decide(downloaded_at, prices, history, cal, recorded_at=recorded_at, problems=problems, replace=bool(correct), first_seen_at=first_seen, lag_evidence=lag)
     stamp_txt = downloaded_at.strftime("%Y-%m-%d %H:%M") if downloaded_at else ""
     if d.note:
         print(f"::warning::[History] {d.note}", flush=True)
@@ -404,11 +432,13 @@ def main(argv=None) -> None:
         qid = _hold(prices, downloaded_at, d)
         print(f"::warning::[History] QUARANTINE {qid}: {d.reason}", flush=True)
         _log_flag(d.session.isoformat(), "QUARANTINE", f"{d.reason} (held as {qid})")
+        _write_status(downloaded_at, "QUARANTINED", "prices held back: their date cannot be established; do not treat as a session close")
         return
     if d.action not in ("RECORD", "UPDATE", "REPLACE"):
         print(f"[History] {d.action}: {d.reason}", flush=True)
         if d.log:
             _log_flag(d.session.isoformat() if d.session else "", d.action, d.reason)
+        _write_status(downloaded_at, "NOT_FILED" if d.action != "NOOP" else "FILED", d.reason)
         return
 
     iso = d.session.isoformat()
@@ -440,6 +470,7 @@ def main(argv=None) -> None:
     print(f"[History] {verb} {len(prices)} closes for session {iso} ({d.status})", flush=True)
     print(f"[History] archive now holds {days_kept} trading sessions", flush=True)
     print(f"[History] sparkline file: {spark_tickers} tickers x {spark_days} days", flush=True)
+    _write_status(downloaded_at, "FILED", f"filed as session {iso}")
 
 
 if __name__ == "__main__":

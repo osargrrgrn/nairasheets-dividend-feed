@@ -269,3 +269,71 @@ def test_pair_correction_refuses_identical_prices_and_missing_tickers(archive, m
     short = {k: v for k, v in list(D24.items())[:-1]}
     raw = _pair_setup(archive, monkeypatch, prices=short)
     assert sc.correct_pair("2026-12-24", "2026-12-23", str(raw), "x", "lag", apply=True) == 1
+
+
+# --- a lagging source: prices first seen AFTER the close, the day after a lagging day ---------------------------------
+
+def _lag_world():
+    hist = {"2026-12-21": market(99), "2026-12-22": D22}                       # 23 Dec was never filed
+    s = []
+    s = sg.record(s, D22, utc("2026-12-22 16:39"))
+    s = sg.record(s, D22, utc("2026-12-23 21:31"))                              # still the 22 Dec close, long after 23 Dec closed
+    return hist, s
+
+
+def test_lag_evidence_is_found_when_the_page_was_a_session_behind_after_the_close():
+    hist, s = _lag_world()
+    assert "never filed" in sg.lagged_previous_session(s, hist, date(2026, 12, 24), CAL)
+
+
+def test_no_lag_evidence_when_the_previous_day_was_filed_or_the_page_was_current():
+    hist, s = _lag_world()
+    hist2 = dict(hist); hist2["2026-12-23"] = D23
+    assert sg.lagged_previous_session(s, hist2, date(2026, 12, 24), CAL) is None
+    s2 = sg.record([], D22, utc("2026-12-23 12:00"))                           # only seen before the close
+    assert sg.lagged_previous_session(s2, hist, date(2026, 12, 24), CAL) is None
+
+
+def test_a_set_first_seen_after_the_close_is_quarantined_after_a_lagging_day():
+    hist, s = _lag_world()
+    ev = sg.lagged_previous_session(s, hist, date(2026, 12, 24), CAL)
+    d = ph.decide(utc("2026-12-24 17:30"), D23, hist, CAL, first_seen_at=utc("2026-12-24 17:30"), lag_evidence=ev)
+    assert d.action == "QUARANTINE" and d.status == "UNRESOLVED" and "lags" in d.reason
+
+
+def test_the_same_download_is_filed_normally_when_there_is_no_lag_evidence():
+    hist, _ = _lag_world(); hist["2026-12-23"] = D23
+    d = ph.decide(utc("2026-12-24 17:30"), market(100, {i: 3.0 for i in range(0, 40)}), hist, CAL, first_seen_at=utc("2026-12-24 17:30"), lag_evidence=None)
+    assert d.action == "RECORD"
+
+
+def test_a_source_dated_session_skips_the_lag_rule():
+    hist, s = _lag_world()
+    ev = sg.lagged_previous_session(s, hist, date(2026, 12, 24), CAL)
+    d = ph.decide(utc("2026-12-24 17:30"), D23, hist, CAL, source_session=date(2026, 12, 24), first_seen_at=utc("2026-12-24 17:30"), lag_evidence=ev)
+    assert d.action != "QUARANTINE"
+
+
+def test_every_status_has_a_confidence_level():
+    for st in ("VERIFIED", "CORRECTED", "DELAYED", "RECOVERED", "INFERRED", "UNRESOLVED"):
+        assert not sg.confidence(st).startswith("UNKNOWN")
+
+
+# --- spreadsheet consumers -------------------------------------------------------------------------------------------
+
+def test_status_file_says_the_latest_download_was_not_filed_and_names_the_last_validated_session(archive, monkeypatch):
+    monkeypatch.setattr(ph, "STATUS_CSV", archive / "docs" / "price_status.csv")
+    ph._write_status(utc("2026-12-24 16:24"), "QUARANTINED", "held")
+    row = list(csv.DictReader((archive / "docs" / "price_status.csv").open()))[0]
+    assert list(row) == ph.STATUS_COLUMNS
+    assert row["latest_download_result"] == "QUARANTINED" and row["last_validated_session"] == "2026-12-24" and row["last_validated_status"] == "INFERRED"
+    assert row["last_validated_confidence"].startswith("MEDIUM")
+
+
+def test_every_filed_session_has_prices_and_every_price_date_is_a_filed_session():
+    """Spreadsheet consumers read dates from price_history.csv: each must be a session the checks accepted (sessions file), and the other way round."""
+    import pathlib
+    docs = pathlib.Path(ph.__file__).resolve().parents[1] / "docs"
+    sessions = {r["session"] for r in csv.DictReader((docs / "price_sessions.csv").open(encoding="utf-8-sig"))}
+    dates = {r["date"] for r in csv.DictReader((docs / "price_history.csv").open(encoding="utf-8-sig"))}
+    assert dates == sessions
