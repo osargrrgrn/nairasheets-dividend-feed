@@ -1,0 +1,29 @@
+session,kind,ticker,value,source
+2026-12-22,BREADTH,,33/24,TheWill NGX report 22 Dec 2026 (33 gainers against 24 decliners)
+2026-12-22,CLOSE,TRANSCOHOT,319.50,Mansa Markets NGX summary 22 Dec 2026
+2026-12-22,CLOSE,PRESCO,1620.70,Mansa Markets NGX summary 22 Dec 2026
+2026-12-23,BREADTH,,33/15,TheWill and Vanguard NGX reports 23 Dec 2026 (33 gainers and 15 losers)
+2026-12-23,MOVE,SUNUASSUR,10.00,Proshare ASI report 23 Dec 2026
+2026-12-23,MOVE,FIDSON,10.00,Proshare ASI report 23 Dec 2026
+2026-12-23,MOVE,ETI,4.41,Proshare and InvestData 23 Dec 2026
+2026-12-23,MOVE,NGXGROUP,4.35,Proshare ASI report 23 Dec 2026
+2026-12-23,MOVE,HMCALL,-7.41,Okay News NGX close 23 Dec 2026 (Haldane McCall to 2.50)
+2026-12-23,MOVE,UCAP,1.22,InvestData NGX indices 23 Dec 2026
+2026-12-23,MOVE,ROYALEX,1.05,InvestData NGX indices 23 Dec 2026
+2026-12-23,MOVE,FIDELITYBK,-1.25,InvestData NGX indices 23 Dec 2026
+2026-12-23,MOVE,GTCO,-1.12,InvestData NGX indices 23 Dec 2026
+2026-12-23,MOVE,ZENITHBANK,0.87,InvestData NGX indices 23 Dec 2026
+2026-12-23,MOVE,ACCESSCORP,0.85,InvestData NGX indices 23 Dec 2026
+2026-12-24,BREADTH,,36/8,"TheWill, Vanguard and GTI NGX reports 24 Dec 2026 (36 gainers and 8 losers)"
+2026-12-24,CLOSE,UNILEVER,124.30,"Nairametrics, TheWill, NAN 24 Dec 2026 (up 10.00% from 113.00)"
+2026-12-24,CLOSE,DANGCEM,1309.70,"Nairametrics, TheWill 24 Dec 2026 (up 9.99% from 1190.70)"
+2026-12-24,CLOSE,OANDO,52.00,Nairametrics 24 Dec 2026 (up 8.79% from 47.80)
+2026-12-21,CLOSE,PRESCO,1800.70,Daily Trust 21 Dec 2026 (up 8.69%)
+2026-12-18,CLOSE,ARADEL,1043.50,Mansa Markets NGX summary 18 Dec 2026
+2026-12-18,CLOSE,ACADEMY,4.50,Mansa Markets NGX summary 18 Dec 2026
+2026-12-17,CLOSE,JAIZBANK,8.10,Nairametrics 17 Dec 2026
+2026-12-15,CLOSE,INTBREW,9.10,Legit.ng and Nairametrics 15 Dec 2026
+2026-12-15,CLOSE,CUSTODIAN,61.20,Legit.ng 15 Dec 2026
+2026-12-15,CLOSE,CWG,17.95,Legit.ng 15 Dec 2026
+2026-12-14,CLOSE,ETRANZACT,14.00,Mansa Markets NGX summary 14 Dec 2026
+2026-12-14,CLOSE,DAARCOMM,1.21,Mansa Markets NGX summary 14 Dec 2026

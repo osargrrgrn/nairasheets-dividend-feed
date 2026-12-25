@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from . import session_guard
 from .sessions import LAGOS, Calendar, assign_session, parse_stamp
 
 
@@ -81,6 +82,10 @@ REFINE_MAX_CHANGED = 0.40
 # It is checked before anything is filed, refined or replaced.
 STALE_RATIO = 0.995
 STALE_LOOKBACK = 5
+
+QUARANTINE_CSV = ROOT / "docs" / "price_quarantine.csv"
+QUARANTINE_DIR = ROOT / "docs" / "quarantine"
+QUARANTINE_COLUMNS = ["id", "first_held_utc", "last_held_utc", "candidate_session", "state", "tickers", "reason"]
 
 SESSION_COLUMNS = ["session", "status", "downloaded_at_utc", "basis", "tickers", "changed_vs_previous", "note"]
 FLAG_COLUMNS = ["logged_at_utc", "session", "kind", "detail"]
@@ -199,20 +204,21 @@ def unchanged_ratio(a, b):
 
 @dataclass
 class Decision:
-    action: str            # 'RECORD' | 'UPDATE' (refines a session in its own window) | 'REPLACE' (explicit correction) | 'NOOP' | 'REJECT' | 'CONFLICT'
+    action: str            # 'RECORD' | 'UPDATE' (refines a session in its own window) | 'REPLACE' (explicit correction) | 'NOOP' | 'REJECT' | 'CONFLICT' | 'QUARANTINE'
     session: date | None
-    status: str = ""       # INFERRED (session worked out from time + calendar) | VERIFIED (source gave the session)
+    status: str = ""       # INFERRED (time + calendar, all checks passed) | VERIFIED (source or independent figures gave the session) | DELAYED | UNRESOLVED (see session_guard)
     reason: str = ""
     log: bool = False      # worth writing to price_flags.csv
     changed: int = 0
     note: str = ""         # for price_sessions.csv, e.g. an unconfirmed holiday the assignment relied on
 
 
-def decide(downloaded_at, prices, history, cal, source_session=None, recorded_at=None, problems=(), replace=False):
+def decide(downloaded_at, prices, history, cal, source_session=None, recorded_at=None, problems=(), replace=False, first_seen_at=None):
     """
     Pure decision: should these downloaded prices be filed, and under which session?
     history is {iso date: {ticker: close}}; recorded_at is {iso date: download time of the filed prices} (missing for old rows).
     replace=True is an explicit correction: it may replace a filed session, but every validity check below still applies.
+    first_seen_at is when prices essentially identical to these were first seen on the source page (collector.session_guard), or None when unknown.
     """
     if problems:
         return Decision("REJECT", None, reason="download failed validation: " + "; ".join(list(problems)[:5]), log=True)
@@ -259,6 +265,15 @@ def decide(downloaded_at, prices, history, cal, source_session=None, recorded_at
             r_old, n_old = unchanged_ratio(prices, history[old])
             if n_old >= MIN_TICKERS // 2 and r_old >= STALE_RATIO:
                 return Decision("REJECT", session, reason=f"{r_old:.1%} of prices equal session {old}: possible stale source data, held out", log=True, changed=changed, note=note)
+
+    # 3b. prices that were already on the page long before the session closed cannot be that session's close (a lagging source). Quarantine, never file.
+    if status != "VERIFIED" and first_seen_at is not None:
+        cutoff = session_guard.close_cutoff(session)
+        if first_seen_at < cutoff:
+            seen = first_seen_at.astimezone(LAGOS).strftime("%Y-%m-%d %H:%M")
+            return Decision("QUARANTINE", session, "UNRESOLVED",
+                            f"these prices were already on the source page at {seen} Lagos, before session {iso} closed: they cannot be its close "
+                            f"(probably an earlier close published late). Held in quarantine, nothing filed", log=True, changed=changed, note=note)
 
     # 4. downloaded on a market holiday but prices moved: nothing traded, so the move is not attributed to any session
     #    (an unconfirmed holiday may also mean the calendar is wrong, so the message says which)
@@ -318,6 +333,38 @@ def _log_flag(session, kind, detail):
         w.writerow([datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"), session, kind, detail])
 
 
+def _read_quarantine():
+    rows = {}
+    if QUARANTINE_CSV.exists():
+        with QUARANTINE_CSV.open(encoding="utf-8-sig", newline="") as fh:
+            for r in csv.DictReader(fh):
+                rows[r["id"]] = r
+    return rows
+
+
+def _hold(prices, downloaded_at, d):
+    """Put a download in quarantine: a copy of the prices and one row saying why. Nothing in the archive changes. Repeat-safe."""
+    qid = session_guard.fingerprint(prices)
+    stamp = downloaded_at.strftime("%Y-%m-%d %H:%M")
+    rows = _read_quarantine()
+    QUARANTINE_DIR.mkdir(parents=True, exist_ok=True)
+    f = QUARANTINE_DIR / f"{qid}.csv"
+    if not f.exists():
+        with f.open("w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh); w.writerow(["ticker", "price"])
+            for t in sorted(prices):
+                w.writerow([t, prices[t]])
+    row = rows.get(qid) or {"id": qid, "first_held_utc": stamp, "state": "OPEN"}
+    row.update({"last_held_utc": stamp, "candidate_session": d.session.isoformat() if d.session else "", "tickers": len(prices), "reason": d.reason})
+    rows[qid] = row
+    with QUARANTINE_CSV.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=QUARANTINE_COLUMNS)
+        w.writeheader()
+        for k in sorted(rows, key=lambda k: rows[k]["first_held_utc"]):
+            w.writerow({c: rows[k].get(c, "") for c in QUARANTINE_COLUMNS})
+    return qid
+
+
 def _arg(argv, name):
     return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else None
 
@@ -338,7 +385,13 @@ def main(argv=None) -> None:
     history = _read_history()
     sessions = _read_sessions()
     recorded_at = {k: parse_stamp(v.get("downloaded_at_utc", "")) for k, v in sessions.items()}
-    d = decide(downloaded_at, prices, history, cal, recorded_at=recorded_at, problems=problems, replace=bool(correct))
+    sightings = session_guard.load()
+    first_seen = None
+    if downloaded_at is not None and prices and not problems:
+        sightings = session_guard.record(sightings, prices, downloaded_at)
+        first_seen = session_guard.earliest_sighting(sightings, prices)
+        session_guard.save(sightings)
+    d = decide(downloaded_at, prices, history, cal, recorded_at=recorded_at, problems=problems, replace=bool(correct), first_seen_at=first_seen)
     stamp_txt = downloaded_at.strftime("%Y-%m-%d %H:%M") if downloaded_at else ""
     if d.note:
         print(f"::warning::[History] {d.note}", flush=True)
@@ -346,6 +399,11 @@ def main(argv=None) -> None:
     if correct and d.action in ("RECORD", "UPDATE", "REPLACE") and (d.session is None or d.session.isoformat() != correct):
         # a correction touches only the session it names, whatever else the current download would have filed
         print(f"[History] --correct {correct}: the current prices.csv belongs to session {d.session}, not {correct}; nothing changed", flush=True)
+        return
+    if d.action == "QUARANTINE":
+        qid = _hold(prices, downloaded_at, d)
+        print(f"::warning::[History] QUARANTINE {qid}: {d.reason}", flush=True)
+        _log_flag(d.session.isoformat(), "QUARANTINE", f"{d.reason} (held as {qid})")
         return
     if d.action not in ("RECORD", "UPDATE", "REPLACE"):
         print(f"[History] {d.action}: {d.reason}", flush=True)
