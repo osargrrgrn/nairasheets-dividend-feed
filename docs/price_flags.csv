@@ -8,3 +8,4 @@ logged_at_utc,session,kind,detail
 2026-12-01 23:41,2026-10-01,DISPUTED,kept: Independence Day is an unconfirmed holiday in the calendar and 4 prices differ from 2026-09-30 in the only download made that day; earlier REMOVED entry is superseded until the NGX notice is checked
 2026-12-01 23:51,2026-10-01,CONFIRMED_HOLIDAY,"NGX weekly report for the week ended 2 Oct 2026 confirms the market was closed; session removed (original rows in audit/removed/2026-10-01-closes.csv, original download in git commit 783c495). Four prices in that download differ from 30 Sep (ACCESSCORP, FIDELITYBK, RTBRISCOE, UBA) and are NOT applied to 30 Sep; still to check against NGX's official 30 Sep closes"
 2026-12-23 16:30,2026-12-23,REJECT,"100.0% of prices equal session 2026-12-22: possible stale source data, held out"
+2026-12-25 12:37,2026-12-24,REJECT,"prices moved on 2026-12-25, an unconfirmed holiday: the market may have traded; confirm the date in data/ngx_calendar.json"
