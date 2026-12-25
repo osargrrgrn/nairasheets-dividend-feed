@@ -65,4 +65,5 @@ session,status,downloaded_at_utc,basis,tickers,changed_vs_previous,note
 2026-12-18,INFERRED,2026-12-18 18:12,after the close on a trading day,147,47,closing prices settled after the earlier download: 4 tickers refined (download 2026-12-18 18:12 UTC)
 2026-12-21,INFERRED,2026-12-21 17:07,after the close on a trading day,147,57,
 2026-12-22,INFERRED,2026-12-22 16:39,after the close on a trading day,146,57,
-2026-12-24,INFERRED,2026-12-24 16:24,after the close on a trading day,146,48,
+2026-12-23,DELAYED,2026-12-24 16:24,"published late; filed as 2026-12-24 by mistake, placed by corroboration with independent figures (11 of 11 named prices, breadth 33/15)",146,48,relabelled from 2026-12-24; 24 Dec close published after the Christmas holiday; the earlier 24 Dec filing was the 23 Dec close
+2026-12-24,CORRECTED,2026-12-25 12:37,"true close published after the holiday; corroborated by independent figures (10 of 10 named prices, breadth 36/8)",146,44,replaces the earlier 2026-12-24 filing (that was the 2026-12-23 close); 24 Dec close published after the Christmas holiday; the earlier 24 Dec filing was the 23 Dec close

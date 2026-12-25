@@ -6,6 +6,8 @@ Safe correction of mis-dated sessions. Nothing here runs by itself and nothing c
   python -m collector.session_correction relabel --from 2026-12-24 --to 2026-12-23 --reason "..."          # dry run: writes a proposal only
   python -m collector.session_correction relabel --from 2026-12-24 --to 2026-12-23 --reason "..." --apply  # after review
   python -m collector.session_correction resolve --id <quarantine id> --to 2026-12-23 --reason "..." [--apply]
+  python -m collector.session_correction correct-pair --from 2026-12-24 --to 2026-12-23 --prices <raw download csv> --downloaded-at "2026-12-25 12:37" --reason "..." [--apply]
+      one atomic step: the wrongly dated session moves to --to, and the true prices are filed as --from (the same date), both corroborated
 
 Rules, all enforced in code:
   * the target session must be a trading day and must not already hold prices (an existing session is never overwritten here);
@@ -194,13 +196,84 @@ def resolve(qid: str, to: str, reason: str, apply: bool = False) -> int:
     return 0
 
 
+def correct_pair(frm: str, to: str, prices_file: str, downloaded_at: str, reason: str, apply: bool = False) -> int:
+    """Atomic: the session filed as `frm` really holds the close of `to`; `prices_file` holds the true close of `frm`.
+    Both must pass independent corroboration. Either both are written or nothing is."""
+    history, sessions = ph._read_history(), ph._read_sessions()
+    cal, checks = Calendar.load(), load_checks()
+    if frm not in history:
+        print(f"session {frm} is not filed"); return 2
+    with Path(prices_file).open(encoding="utf-8-sig", newline="") as fh:
+        true_prices = {r["ticker"]: r["price"] for r in csv.DictReader(fh)}
+    old = dict(history[frm])
+    # 1. the old session, as `to`, against the session before it
+    plan_to = _plan(old, to, history, cal, checks)
+    # 2. the true prices, as `frm`, against `to` (as it will be after the move)
+    after = {d: v for d, v in history.items() if d != frm}
+    after[to] = old
+    d = date.fromisoformat(frm)
+    problems = list(plan_to["problems"])
+    if not cal.is_trading_day(d):
+        problems.append(f"{frm} is not a trading day in the calendar")
+    c_frm = corroborate(frm, true_prices, old, checks)
+    if not c_frm["ok"]:
+        problems.append(f"independent corroboration failed for the true {frm} prices: " + "; ".join(c_frm["mismatches"] + c_frm["notes"]))
+    if sorted(true_prices) != sorted(old):
+        problems.append(f"ticker sets differ: only in new {sorted(set(true_prices) - set(old))}, only in old {sorted(set(old) - set(true_prices))}")
+    if true_prices == {t: str(v) for t, v in old.items()} or all(float(true_prices[t]) == float(old[t]) for t in true_prices if t in old):
+        problems.append("the new prices are identical to the old session; nothing to correct")
+    c_to = plan_to["corroboration"]
+    PROPOSED.mkdir(parents=True, exist_ok=True)
+    lines = [f"# Proposed atomic correction: {frm} -> {to}, true {frm} recorded", "", f"Reason: {reason}", "", "Status: " + ("APPLIED" if apply and not problems else "PROPOSAL ONLY. Nothing has been changed."), "",
+             f"## Session {to} (the old {frm} prices)", f"- Tickers: {len(old)}", f"- Breadth against {sorted(d_ for d_ in history if d_ < to)[-1] if any(d_ < to for d_ in history) else 'n/a'}: {c_to['feed_breadth'][0]} up, {c_to['feed_breadth'][1]} down, {c_to['feed_breadth'][2]} unchanged",
+             f"- Independent figures matched: {c_to['matched']} of {c_to['anchors']}; breadth {'matches' if c_to['breadth'] else 'DOES NOT match'}", "",
+             f"## Session {frm} (the true close, downloaded {downloaded_at} UTC)", f"- Tickers: {len(true_prices)} (all {len(old)} reconciled)" if sorted(true_prices) == sorted(old) else f"- Tickers: {len(true_prices)}",
+             f"- Breadth against {to}: {c_frm['feed_breadth'][0]} up, {c_frm['feed_breadth'][1]} down, {c_frm['feed_breadth'][2]} unchanged",
+             f"- Independent figures matched: {c_frm['matched']} of {c_frm['anchors']}; breadth {'matches' if c_frm['breadth'] else 'DOES NOT match'}", ""]
+    lines += (["Blocked by:"] + [f"- {p}" for p in problems]) if problems else ["All checks passed."]
+    text = "\n".join(lines) + "\n"
+    (PROPOSED / f"{frm}-pair-correction.md").write_text(text, encoding="utf-8")
+    print(text)
+    if problems:
+        return 1
+    if not apply:
+        print("Dry run: no data changed (add --apply after review).")
+        return 0
+    keep = ROOT / "audit" / "corrections"
+    keep.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M")
+    with (keep / f"{frm}-relabelled-to-{to}-{stamp}.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh); w.writerow(["ticker", "close"])
+        for t in sorted(old):
+            w.writerow([t, old[t]])
+    was = sessions.get(frm, {})
+    history[to] = old
+    history[frm] = {t: true_prices[t] for t in true_prices}
+    sessions[to] = {"session": to, "status": "DELAYED", "downloaded_at_utc": was.get("downloaded_at_utc", ""),
+                    "basis": f"published late; filed as {frm} by mistake, placed by corroboration with independent figures ({c_to['matched']} of {c_to['anchors']} named prices, breadth {c_to['feed_breadth'][0]}/{c_to['feed_breadth'][1]})",
+                    "tickers": len(old), "changed_vs_previous": c_to["feed_breadth"][0] + c_to["feed_breadth"][1], "note": f"relabelled from {frm}; {reason}"}
+    sessions[frm] = {"session": frm, "status": "CORRECTED", "downloaded_at_utc": downloaded_at,
+                     "basis": f"true close published after the holiday; corroborated by independent figures ({c_frm['matched']} of {c_frm['anchors']} named prices, breadth {c_frm['feed_breadth'][0]}/{c_frm['feed_breadth'][1]})",
+                     "tickers": len(true_prices), "changed_vs_previous": c_frm["feed_breadth"][0] + c_frm["feed_breadth"][1], "note": f"replaces the earlier {frm} filing (that was the {to} close); {reason}"}
+    ph._write_history(history)
+    ph._write_sparkline(history)
+    ph._write_sessions(sessions)
+    ph._log_flag(to, "PLACED", f"relabelled from {frm}: {reason}. Corroborated by {c_to['matched']} of {c_to['anchors']} figures. Original in audit/corrections/")
+    ph._log_flag(frm, "CORRECTED", f"true close filed ({downloaded_at} UTC): {reason}. Corroborated by {c_frm['matched']} of {c_frm['anchors']} figures and breadth {c_frm['feed_breadth'][0]}/{c_frm['feed_breadth'][1]}.")
+    price_manifest.write(ph.HISTORY_CSV.parent)
+    print(f"Applied: {frm} -> {to}, true {frm} filed")
+    return 0
+
+
 def main(argv=None) -> int:
     a = list(sys.argv[1:] if argv is None else argv)
     def arg(n):
         return a[a.index(n) + 1] if n in a and a.index(n) + 1 < len(a) else None
     reason = arg("--reason")
-    if len(a) < 1 or a[0] not in ("relabel", "resolve") or not reason:
+    if len(a) < 1 or a[0] not in ("relabel", "resolve", "correct-pair") or not reason:
         print(__doc__); return 2
+    if a[0] == "correct-pair":
+        return correct_pair(arg("--from"), arg("--to"), arg("--prices"), arg("--downloaded-at") or "", reason, "--apply" in a)
     if a[0] == "relabel":
         return relabel(arg("--from"), arg("--to"), reason, "--apply" in a)
     return resolve(arg("--id"), arg("--to"), reason, "--apply" in a)

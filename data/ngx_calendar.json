@@ -68,14 +68,14 @@
     {
       "date": "2026-12-25",
       "name": "Christmas Day",
-      "confirmed": false,
-      "source": "usual date; tradinghours.com"
+      "confirmed": true,
+      "source": "NGX trading calendar as reported by CrispNG (crispng.com, NGX settlement dates 2026) and FMDQ 2026 market holidays list (fmdqgroup.com); no NGX notice read directly"
     },
     {
       "date": "2026-12-28",
       "name": "Boxing Day (observed)",
-      "confirmed": false,
-      "source": "estimated; tradinghours.com"
+      "confirmed": true,
+      "source": "NGX trading calendar as reported by CrispNG (crispng.com, NGX settlement dates 2026) and FMDQ 2026 market holidays list (fmdqgroup.com); no NGX notice read directly"
     },
     {
       "date": "2027-01-01",

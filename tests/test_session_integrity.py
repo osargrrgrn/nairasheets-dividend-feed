@@ -219,3 +219,53 @@ def test_workflows_commit_the_new_files():
     for wf in ("update-prices.yml", "price-history.yml"):
         text = (root / ".github" / "workflows" / wf).read_text()
         assert "docs/price_quarantine.csv" in text and "docs/quarantine" in text and "data/price_sightings.json" in text
+
+
+# --- atomic correction: the wrongly filed session moves AND the true close is filed -----------------------------------
+
+D24 = market(100, {i: 3.0 for i in range(0, 40)})   # the true 24 Dec: 40 stocks up on the 23 Dec close, 20 down
+CHECKS_PAIR = CHECKS + ([{"session": "2026-12-24", "kind": "BREADTH", "ticker": "", "value": "40/20", "source": "t"}] +
+                        [{"session": "2026-12-24", "kind": "CLOSE", "ticker": f"T{i:03d}", "value": D24[f"T{i:03d}"], "source": "t"} for i in range(0, 6)])
+
+
+def _pair_setup(archive, monkeypatch, checks=CHECKS_PAIR, prices=D24):
+    f = archive / "checks.csv"; _write_checks(f, checks); monkeypatch.setattr(sc, "CHECKS_CSV", f)
+    raw = archive / "raw.csv"
+    with raw.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh); w.writerow(["ticker", "company", "price", "updated_at"])
+        for t, p in prices.items():
+            w.writerow([t, "", p, "2026-12-25 12:37 UTC"])
+    return raw
+
+
+def test_pair_correction_dry_run_changes_nothing(archive, monkeypatch):
+    raw = _pair_setup(archive, monkeypatch)
+    before = ph.HISTORY_CSV.read_bytes(), ph.SESSIONS_CSV.read_bytes()
+    assert sc.correct_pair("2026-12-24", "2026-12-23", str(raw), "2026-12-25 12:37", "lag", apply=False) == 0
+    assert (ph.HISTORY_CSV.read_bytes(), ph.SESSIONS_CSV.read_bytes()) == before
+
+
+def test_pair_correction_moves_and_records_in_one_step(archive, monkeypatch):
+    raw = _pair_setup(archive, monkeypatch)
+    assert sc.correct_pair("2026-12-24", "2026-12-23", str(raw), "2026-12-25 12:37", "lag", apply=True) == 0
+    h, s = ph._read_history(), ph._read_sessions()
+    assert h["2026-12-23"] == D23 and {t: float(p) for t, p in h["2026-12-24"].items()} == {t: float(p) for t, p in D24.items()}
+    assert s["2026-12-23"]["status"] == "DELAYED" and s["2026-12-24"]["status"] == "CORRECTED" and s["2026-12-24"]["downloaded_at_utc"] == "2026-12-25 12:37"
+    assert list((archive / "audit" / "corrections").glob("2026-12-24-relabelled-to-2026-12-23-*.csv"))
+    assert (archive / "docs" / "price_manifest.json").exists()
+
+
+def test_pair_correction_refuses_if_the_new_prices_fail_corroboration(archive, monkeypatch):
+    bad = [dict(x) for x in CHECKS_PAIR]; bad[-1]["value"] = "1.00"
+    raw = _pair_setup(archive, monkeypatch, checks=bad)
+    before = ph.HISTORY_CSV.read_bytes()
+    assert sc.correct_pair("2026-12-24", "2026-12-23", str(raw), "2026-12-25 12:37", "lag", apply=True) == 1
+    assert ph.HISTORY_CSV.read_bytes() == before
+
+
+def test_pair_correction_refuses_identical_prices_and_missing_tickers(archive, monkeypatch):
+    raw = _pair_setup(archive, monkeypatch, prices=D23)
+    assert sc.correct_pair("2026-12-24", "2026-12-23", str(raw), "x", "lag", apply=True) == 1
+    short = {k: v for k, v in list(D24.items())[:-1]}
+    raw = _pair_setup(archive, monkeypatch, prices=short)
+    assert sc.correct_pair("2026-12-24", "2026-12-23", str(raw), "x", "lag", apply=True) == 1

@@ -27,3 +27,10 @@ session,kind,ticker,value,source
 2026-12-15,CLOSE,CWG,17.95,Legit.ng 15 Dec 2026
 2026-12-14,CLOSE,ETRANZACT,14.00,Mansa Markets NGX summary 14 Dec 2026
 2026-12-14,CLOSE,DAARCOMM,1.21,Mansa Markets NGX summary 14 Dec 2026
+2026-12-24,CLOSE,GTCO,115.50,"Nairametrics, Vanguard, Rio Times 24 Dec 2026 (up 8.65% from 106.30)"
+2026-12-24,CLOSE,ZENITHBANK,107.70,Vanguard and Daily Trust 24 Dec 2026 (up 3.66%)
+2026-12-24,CLOSE,BUACEMENT,270.00,"Nairametrics, Vanguard, Gazette 24 Dec 2026 (down 3.57% from 280.00)"
+2026-12-24,CLOSE,REDSTAREX,9.50,"Nairametrics, Vanguard, Daily Trust, Gazette 24 Dec 2026 (down 9.95% from 10.55)"
+2026-12-24,CLOSE,ELLAHLAKES,7.10,"Nairametrics, Daily Trust, Gazette 24 Dec 2026 (up 8.40% from 6.55)"
+2026-12-24,MOVE,LEGENDINT,-6.41,Daily Trust 24 Dec 2026 (down 6.41% to 3.65)
+2026-12-24,MOVE,DANGREF,6.34,Daily Trust 24 Dec 2026 (Dangote Petroleum Refinery up 6.34%)
