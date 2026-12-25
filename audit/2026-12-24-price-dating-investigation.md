@@ -73,7 +73,7 @@ This is the same family as the 1 Dec 2026 fault (`price_flags.csv`: "MISDATED: h
 * `collector/session_correction.py`: dry-run-by-default `relabel` and `resolve`, with corroboration. Never overwrites a filed session.
 * `collector/audit_dating.py`: the history audit and sighting seed.
 * Both workflows now commit the new files. No new workflow, no secret, no deployment.
-* `tests/test_session_integrity.py`: 24 tests, including the incident, the 90-minute margin, a source-confirmed session, corroboration, dry run, refusal and quarantine. A replay of the real downloads from 14 to 24 Dec reproduces every correctly filed session exactly and quarantines the 24 Dec download.
+* `tests/test_session_integrity.py`: 23 tests, including the incident, the 90-minute margin, a source-confirmed session, corroboration, dry run, refusal and quarantine. A replay of the real downloads from 14 to 24 Dec reproduces every correctly filed session exactly and quarantines the 24 Dec download.
 
 ## Residual risks and next steps
 
