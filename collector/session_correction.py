@@ -9,6 +9,11 @@ Safe correction of mis-dated sessions. Nothing here runs by itself and nothing c
   python -m collector.session_correction correct-pair --from 2026-12-24 --to 2026-12-23 --prices <raw download csv> --downloaded-at "2026-12-25 12:37" --reason "..." [--apply]
       one atomic step: the wrongly dated session moves to --to, and the true prices are filed as --from (the same date), both corroborated
 
+  python -m collector.session_correction correct-session --session 2026-12-24 --prices <verified close csv> --downloaded-at "2026-12-26 10:00" --reason "..." [--apply]
+      FORWARD correction of one session already filed (and possibly already accepted by apps): the new close must be corroborated and carry a
+      download time LATER than the filed one that still belongs to that session's close, so apps that accepted the earlier filing take it.
+      Never roll back to an older time: apps refuse an older (session, download time).
+
 Rules, all enforced in code:
   * the target session must be a trading day and must not already hold prices (an existing session is never overwritten here);
   * the prices must pass independent corroboration (data/independent_checks.csv): breadth within one stock AND at least MIN_ANCHORS
@@ -265,15 +270,87 @@ def correct_pair(frm: str, to: str, prices_file: str, downloaded_at: str, reason
     return 0
 
 
+def correct_session(session: str, prices_file: str, downloaded_at: str, reason: str, apply: bool = False) -> int:
+    """Forward correction of ONE filed session. Apps keep the newest (session, download time) they have accepted and refuse anything older,
+    so a correction must carry a LATER download time than the filing it replaces, and that time must still be the session's own close."""
+    history, sessions = ph._read_history(), ph._read_sessions()
+    cal, checks = Calendar.load(), load_checks()
+    problems: list[str] = []
+    if session not in history:
+        print(f"session {session} is not filed"); return 2
+    with Path(prices_file).open(encoding="utf-8-sig", newline="") as fh:
+        new = {r["ticker"]: r["price"] for r in csv.DictReader(fh)}
+    old = dict(history[session])
+    try:
+        when = datetime.strptime(downloaded_at, "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+    except ValueError:
+        when = None; problems.append(f"--downloaded-at must look like 2026-12-26 10:00 (UTC), got {downloaded_at!r}")
+    if when is not None:
+        filed = sessions.get(session, {}).get("downloaded_at_utc", "")
+        try:
+            filed_at = datetime.strptime(filed, "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc) if filed else None
+        except ValueError:
+            filed_at = None
+        if filed_at is not None and when <= filed_at:
+            problems.append(f"the download time {downloaded_at} is not later than the filed one ({filed}): apps that accepted the filing would refuse it")
+        a = ph.assign_session(when, cal)
+        if a.kind != "CLOSE" or a.session.isoformat() != session:
+            problems.append(f"a download at {downloaded_at} UTC is not the close of {session} ({a.kind} {a.session.isoformat()})")
+        if when > datetime.now(timezone.utc):
+            problems.append("the download time is in the future")
+    if sorted(new) != sorted(old):
+        problems.append(f"ticker sets differ: only in new {sorted(set(new) - set(old))}, only in old {sorted(set(old) - set(new))}")
+    elif all(float(new[t]) == float(old[t]) for t in new):
+        problems.append("the new prices are identical to the filed session; nothing to correct")
+    earlier = sorted(d for d in history if d < session)
+    c = corroborate(session, new, history[earlier[-1]] if earlier else {}, checks)
+    if not c["ok"]:
+        problems.append(f"independent corroboration failed for the new {session} prices: " + "; ".join(c["mismatches"] + c["notes"]))
+    diff = sorted(t for t in new if t in old and float(new[t]) != float(old[t]))
+    lines = [f"# Proposed forward correction of session {session}", "", f"Reason: {reason}", "",
+             "Status: " + ("APPLIED" if apply and not problems else "PROPOSAL ONLY. Nothing has been changed."), "",
+             f"- Download time: {downloaded_at} UTC (filed: {sessions.get(session, {}).get('downloaded_at_utc', '')})",
+             f"- Prices that change: {len(diff)} of {len(old)}" + (f" ({', '.join(diff[:12])}{'...' if len(diff) > 12 else ''})" if diff else ""),
+             f"- Independent figures matched: {c['matched']} of {c['anchors']}; breadth {'matches' if c['breadth'] else 'DOES NOT match'}", ""]
+    lines += (["Blocked by:"] + [f"- {p}" for p in problems]) if problems else ["All checks passed."]
+    text = "\n".join(lines) + "\n"
+    PROPOSED.mkdir(parents=True, exist_ok=True)
+    (PROPOSED / f"{session}-session-correction.md").write_text(text, encoding="utf-8")
+    print(text)
+    if problems:
+        return 1
+    if not apply:
+        print("Dry run: no data changed (add --apply after review)."); return 0
+    keep = ROOT / "audit" / "corrections"; keep.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M")
+    with (keep / f"{session}-replaced-{stamp}.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh); w.writerow(["ticker", "close"])
+        for t in sorted(old):
+            w.writerow([t, old[t]])
+    was = sessions.get(session, {})
+    history[session] = {t: new[t] for t in new}
+    g, l, u = c["feed_breadth"]
+    sessions[session] = {"session": session, "status": "CORRECTED", "downloaded_at_utc": downloaded_at,
+                         "basis": f"forward correction, corroborated by independent figures ({c['matched']} of {c['anchors']} named prices, breadth {g}/{l})",
+                         "tickers": len(new), "changed_vs_previous": g + l, "note": f"replaces the filing downloaded {was.get('downloaded_at_utc', '')}; {reason}"}
+    ph._write_history(history); ph._write_sparkline(history); ph._write_sessions(sessions)
+    ph._log_flag(session, "CORRECTED", f"forward correction ({downloaded_at} UTC): {reason}. {len(diff)} prices changed. Original in audit/corrections/")
+    price_manifest.write(ph.HISTORY_CSV.parent)
+    print(f"Applied: session {session} corrected forward")
+    return 0
+
+
 def main(argv=None) -> int:
     a = list(sys.argv[1:] if argv is None else argv)
     def arg(n):
         return a[a.index(n) + 1] if n in a and a.index(n) + 1 < len(a) else None
     reason = arg("--reason")
-    if len(a) < 1 or a[0] not in ("relabel", "resolve", "correct-pair") or not reason:
+    if len(a) < 1 or a[0] not in ("relabel", "resolve", "correct-pair", "correct-session") or not reason:
         print(__doc__); return 2
     if a[0] == "correct-pair":
         return correct_pair(arg("--from"), arg("--to"), arg("--prices"), arg("--downloaded-at") or "", reason, "--apply" in a)
+    if a[0] == "correct-session":
+        return correct_session(arg("--session"), arg("--prices"), arg("--downloaded-at") or "", reason, "--apply" in a)
     if a[0] == "relabel":
         return relabel(arg("--from"), arg("--to"), reason, "--apply" in a)
     return resolve(arg("--id"), arg("--to"), reason, "--apply" in a)

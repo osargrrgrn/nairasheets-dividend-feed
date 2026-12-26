@@ -353,3 +353,59 @@ def test_official_calendar_end_of_december_2026():
     from pathlib import Path
     src = {r["date"]: r["source"] for r in json.loads(Path("data/ngx_calendar.json").read_text())["closed"]}
     assert "ngxgroup.com/exchange/trade/becoming-an-investor/trading-holidays" in src["2026-12-25"] and "ngxgroup.com" in src["2026-12-28"]
+
+
+# --- forward correction of one session that apps may already have accepted ----------------------------------------------
+
+def _forward_setup(archive, monkeypatch, change=None, name="fixed.csv", first=True):
+    if first:
+        raw = _pair_setup(archive, monkeypatch)
+        assert sc.correct_pair("2026-12-24", "2026-12-23", str(raw), "2026-12-25 12:37", "lag", apply=True) == 0
+    fixed = dict(D24); fixed.update(change if change is not None else {"T030": f"{float(D24['T030']) + 0.2:.2f}"})
+    f2 = archive / name
+    with f2.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh); w.writerow(["ticker", "company", "price", "updated_at"])
+        for t, p in fixed.items():
+            w.writerow([t, "", p, "2025-12-25 15:00 UTC"])
+    return f2
+
+
+def test_forward_correction_needs_a_later_download_time_and_changes_one_session(archive, monkeypatch):
+    f2 = _forward_setup(archive, monkeypatch)
+    before_23 = ph._read_history()["2026-12-23"]
+    assert sc.correct_session("2026-12-24", str(f2), "2026-12-25 15:00", "one price was mistyped at the source", apply=True) == 0
+    h, s = ph._read_history(), ph._read_sessions()
+    assert float(h["2026-12-24"]["T030"]) == pytest.approx(float(D24["T030"]) + 0.2)
+    assert h["2026-12-23"] == before_23                                   # nothing else moves
+    assert s["2026-12-24"]["status"] == "CORRECTED" and s["2026-12-24"]["downloaded_at_utc"] == "2026-12-25 15:00"
+    assert list((archive / "audit" / "corrections").glob("2026-12-24-replaced-*.csv"))          # the replaced filing is kept
+    assert (archive / "docs" / "price_manifest.json").exists()
+
+
+def test_forward_correction_refuses_an_older_or_equal_time_so_apps_never_see_a_rollback(archive, monkeypatch):
+    f2 = _forward_setup(archive, monkeypatch)
+    before = ph.HISTORY_CSV.read_bytes(), ph.SESSIONS_CSV.read_bytes()
+    for t in ("2026-12-25 12:37", "2026-12-25 12:00", "2026-12-24 21:00"):
+        assert sc.correct_session("2026-12-24", str(f2), t, "x", apply=True) == 1
+    assert (ph.HISTORY_CSV.read_bytes(), ph.SESSIONS_CSV.read_bytes()) == before
+
+
+def test_forward_correction_refuses_a_time_that_is_not_that_sessions_close(archive, monkeypatch):
+    f2 = _forward_setup(archive, monkeypatch)
+    assert sc.correct_session("2026-12-24", str(f2), "2026-12-24 12:00", "x", apply=True) == 1      # intraday of the session
+    assert sc.correct_session("2026-12-24", str(f2), "2026-12-29 20:00", "x", apply=True) == 1      # the close of the next session
+
+
+def test_forward_correction_needs_corroboration_identical_prices_and_the_same_tickers(archive, monkeypatch):
+    f2 = _forward_setup(archive, monkeypatch, change={"T000": 99.0})                                  # contradicts an independent figure
+    assert sc.correct_session("2026-12-24", str(f2), "2026-12-25 15:00", "x", apply=True) == 1
+    f3 = _forward_setup(archive, monkeypatch, change={}, name="same.csv", first=False)
+    assert sc.correct_session("2026-12-24", str(f3), "2026-12-25 15:00", "x", apply=True) == 1      # identical: nothing to correct
+    assert sc.correct_session("2026-12-31", str(f3), "2026-12-25 15:00", "x", apply=True) == 2      # not a filed session
+
+
+def test_forward_correction_dry_run_changes_nothing(archive, monkeypatch):
+    f2 = _forward_setup(archive, monkeypatch)
+    before = ph.HISTORY_CSV.read_bytes(), ph.SESSIONS_CSV.read_bytes()
+    assert sc.correct_session("2026-12-24", str(f2), "2026-12-25 15:00", "x", apply=False) == 0
+    assert (ph.HISTORY_CSV.read_bytes(), ph.SESSIONS_CSV.read_bytes()) == before
