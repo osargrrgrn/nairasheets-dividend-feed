@@ -42,4 +42,4 @@ jobs:
         run: |
           REBUILD='python -u -m collector.price_history && python -u -m collector.price_manifest' \
             bash collector/commit_and_push.sh "Record NGX closing prices [skip ci]" \
-            docs/price_history.csv docs/price_sparkline.csv docs/price_sessions.csv docs/price_flags.csv docs/price_manifest.json
+            docs/price_history.csv docs/price_sparkline.csv docs/price_sessions.csv docs/price_flags.csv docs/price_manifest.json docs/price_status.csv docs/price_quarantine.csv docs/quarantine data/price_sightings.json
