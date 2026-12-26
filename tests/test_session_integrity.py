@@ -337,3 +337,19 @@ def test_every_filed_session_has_prices_and_every_price_date_is_a_filed_session(
     sessions = {r["session"] for r in csv.DictReader((docs / "price_sessions.csv").open(encoding="utf-8-sig"))}
     dates = {r["date"] for r in csv.DictReader((docs / "price_history.csv").open(encoding="utf-8-sig"))}
     assert dates == sessions
+
+
+def test_official_calendar_end_of_december_2026():
+    """25 and 28 Dec 2026 are confirmed closed against the official NGX holidays page; 29 Dec is the next session."""
+    from datetime import date
+    from collector.sessions import Calendar
+    cal = Calendar.load()
+    for d in (date(2026, 12, 25), date(2026, 12, 28)):
+        assert not cal.is_trading_day(d) and not cal.is_unconfirmed(d)
+    assert not cal.is_trading_day(date(2026, 12, 26)) and not cal.is_trading_day(date(2026, 12, 27))
+    assert cal.next_trading_day(date(2026, 12, 24)) == date(2026, 12, 29)
+    assert cal.previous_trading_day(date(2026, 12, 29)) == date(2026, 12, 24)
+    import json
+    from pathlib import Path
+    src = {r["date"]: r["source"] for r in json.loads(Path("data/ngx_calendar.json").read_text())["closed"]}
+    assert "ngxgroup.com/exchange/trade/becoming-an-investor/trading-holidays" in src["2026-12-25"] and "ngxgroup.com" in src["2026-12-28"]

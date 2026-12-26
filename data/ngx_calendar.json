@@ -69,13 +69,13 @@
       "date": "2026-12-25",
       "name": "Christmas Day",
       "confirmed": true,
-      "source": "NGX trading calendar as reported by CrispNG (crispng.com, NGX settlement dates 2026) and FMDQ 2026 market holidays list (fmdqgroup.com); no NGX notice read directly"
+      "source": "Official NGX trading holidays page (https://ngxgroup.com/exchange/trade/becoming-an-investor/trading-holidays/), read 25 Dec 2026: Christmas Day Friday 25 Dec 2026; Boxing Day Monday 28 Dec 2026. Next scheduled session Tuesday 29 Dec 2026."
     },
     {
       "date": "2026-12-28",
       "name": "Boxing Day (observed)",
       "confirmed": true,
-      "source": "NGX trading calendar as reported by CrispNG (crispng.com, NGX settlement dates 2026) and FMDQ 2026 market holidays list (fmdqgroup.com); no NGX notice read directly"
+      "source": "Official NGX trading holidays page (https://ngxgroup.com/exchange/trade/becoming-an-investor/trading-holidays/), read 25 Dec 2026: Christmas Day Friday 25 Dec 2026; Boxing Day Monday 28 Dec 2026. Next scheduled session Tuesday 29 Dec 2026."
     },
     {
       "date": "2027-01-01",

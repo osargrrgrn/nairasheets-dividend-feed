@@ -1,0 +1,28 @@
+PASS 22, 23 and 24 Dec each hold 146 tickers
+PASS the three sessions hold the same 146 tickers
+PASS three raw downloads preserved, 146 prices each (prices-20261225T1237Z-1adaedd.csv, prices-20261225T1351Z-57cf5a4.csv, prices-20261225T1504Z-462c86c.csv)
+PASS all three raw downloads (12:37, 13:51, 15:04 UTC on 25 Dec) hold identical prices
+PASS 24 Dec in the history equals the 25 Dec 12:37 UTC download for all 146 tickers
+PASS 23 Dec equals the archived original filing (the prices that had been filed as 24 Dec) for all 146 tickers
+PASS 23 Dec and 24 Dec prices differ
+PASS every session before 23 Dec is identical to origin/main
+PASS no session on origin/main after 22 Dec has been dropped ([])
+PASS 24 Dec breadth vs 23 Dec is 36 up, 8 down, 102 unchanged (published: 36 gainers, 8 losers)
+PASS 23 Dec breadth vs 22 Dec is 33 up, 15 down (corroborated: 33/15)
+PASS sessions: 23 Dec is DELAYED, 24 Dec is CORRECTED
+PASS sessions: download times are the real ones (12:37 on 25 Dec; 16:24 on 24 Dec)
+PASS sessions before 23 Dec are identical to main
+PASS manifest history hash and size match the file
+PASS manifest sessions hash and size match the file
+PASS manifest points at session 2026-12-24, downloaded 2026-12-25 12:37
+PASS sparkline carries both 23 and 24 Dec
+PASS sparkline GTCO: 106.30 on 23 Dec, 115.50 on 24 Dec
+PASS 2026-12-23: 11 named independent anchors (needs 5)
+PASS 2026-12-23: every anchor names a source
+PASS 2026-12-24: 10 named independent anchors (needs 5)
+PASS 2026-12-24: every anchor names a source
+PASS 25 and 28 Dec are confirmed closed against the official NGX page
+PASS the next scheduled session after 24 Dec is 2026-12-29
+
+files changed against origin/main : 18
+FAILS 0
