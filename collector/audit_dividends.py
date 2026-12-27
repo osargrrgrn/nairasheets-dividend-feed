@@ -31,6 +31,11 @@ def audit(rows):
         t = title.upper()
         if "INTERIM" in t and r["dividend_type"] == "final": add("type_conflicts_with_title", r, "title says interim, type says final")
         if "FINAL" in t and r["dividend_type"] == "interim": add("type_conflicts_with_title", r, "title says final, type says interim")
+        from types import SimpleNamespace
+        from .reconcile import document_date
+        dd = document_date(SimpleNamespace(announcement_date="", source_title=title))
+        if dd and p and ((p - dd).days < -150 or (p - dd).days > 400 or (q and (q - dd).days < -150)):
+            add("source_period_mismatch", r, f"source titled {title[-18:]} (about {dd:%b %Y}) but payment is {r['payment_date']}: the notice may belong to another financial year")
         a = float(r["dividend_per_share"] or 0)
         if a >= 100 or (0 < a < 0.005): add("implausible_amount", r, f"amount {a}")
     for t, rs in by_t.items():
