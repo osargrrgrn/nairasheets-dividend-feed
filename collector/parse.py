@@ -171,7 +171,7 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None):
     if not windows: return "",None
     recipient=(r"(?:per\s+(?:(?:\d+(?:\.\d+)?)\s*kobo\s+)?(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|for\s+every\s+(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|per\s+unit|for\s+every\s+unit)")
     payout=r"(?:dividend|distribution)"; candidates=[]
-    def add(currency,value,score,window):
+    def add(currency,value,score,window,matched=""):
         try: value=float(value)
         except Exception: return
         if value<=0 or value>500: return
@@ -183,22 +183,22 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None):
         if "interim dividend" in low or "final dividend" in low: score+=18
         if "per ordinary share" in low or "per share" in low or "per unit" in low: score+=15
         candidates.append((score,currency,value))
-        if trace is not None: trace.append({'score':score,'currency':currency,'value':value,'window':re.sub(r'\s+',' ',window)[:400]})
+        if trace is not None: trace.append({'score':score,'currency':currency,'value':value,'window':re.sub(r'\s+',' ',window)[:400],'match':re.sub(r'\s+',' ',matched)[:300]})
     naira_patterns=[(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\([^)]*\)\s*)?{recipient}"),(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:of|at|being|equivalent\s+to|amounting\s+to)?\s*(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\([^)]*\)\s*)?{recipient}"),(95,rf"(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\([^)]*\)\s*)?{recipient}[^.\n]{{0,180}}?{payout}")]
     kobo_patterns=[(130,rf"(?:dividend|distribution)[^.\n]{{0,180}}?([0-9](?:\s+[0-9])+)\s*kobo"),(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(120,rf"(?:approved|resolved|recommended|declared|proposed)[^.\n]{{0,180}}?{payout}[^.\n]{{0,180}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(115,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(100,rf"([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}[^.\n]{{0,180}}?{payout}"),(90,rf"{payout}[^.\n]{{0,240}}?([0-9]+(?:\.[0-9]+)?)\s*kobo[^.\n]{{0,100}}?{recipient}")]
     usd_patterns=[(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:USD|US\$|US\s*)?([0-9]+(?:\.[0-9]+)?)\s*(?:US\s*)?cents?\s*(?:\([^)]*\)\s*)?{recipient}")]
     for window in windows:
         for score,pattern in naira_patterns:
-            for m in re.finditer(pattern,window,re.I|re.S): add("NGN",m.group(1),score,window)
+            for m in re.finditer(pattern,window,re.I|re.S): add("NGN",m.group(1),score,window,m.group(0))
         for score,pattern in kobo_patterns:
             for m in re.finditer(pattern,window,re.I|re.S):
                 raw_value=m.group(1)
                 if re.search(r"\s",raw_value): raw_value=re.sub(r"\s+","",raw_value)
                 raw_kobo=float(raw_value)
                 if raw_kobo<1: continue
-                add("NGN",raw_kobo/100.0,score,window)
+                add("NGN",raw_kobo/100.0,score,window,m.group(0))
         for score,pattern in usd_patterns:
-            for m in re.finditer(pattern,window,re.I|re.S): add("USD",float(m.group(1))/100.0,score,window)
+            for m in re.finditer(pattern,window,re.I|re.S): add("USD",float(m.group(1))/100.0,score,window,m.group(0))
     if not candidates: return "",None
     candidates.sort(key=lambda item:item[0],reverse=True); _,currency,value=candidates[0]
     return currency,value

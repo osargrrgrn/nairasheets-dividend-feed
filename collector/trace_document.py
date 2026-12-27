@@ -56,7 +56,7 @@ def trace(url, title=""):
     hr("6 windows"); print("total", len(ws), "kept after current-evidence filter", len(keep))
     tr = []; cur, dps = infer_currency_and_dps(norm, doc_type, tr)
     hr("7 candidate amounts (score, currency, value, window start)")
-    for c in sorted(tr, key=lambda x: -x["score"])[:25]: print(f"  {c['score']:>4} {c['currency']} {c['value']:<8} | {c['window'][:200]}")
+    for c in sorted(tr, key=lambda x: -x["score"])[:25]: print(f"  {c['score']:>4} {c['currency']} {c['value']:<8} \n        matched text: {c.get('match','')}")
     hr("8 selected amount"); print(cur, dps)
     hr("9 dates"); print("qualification:", extract_qualification_date(norm), "| payment:", extract_payment_date(norm), "| closure:", extract_closure_date(norm))
     around(norm, r"payment|credited|register\s+(?:of\s+\w+\s+)?will|closure|qualif", 200, 10)
