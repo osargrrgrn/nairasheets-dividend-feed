@@ -14,8 +14,9 @@ a stronger, non-AGM official source.
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Iterable, Mapping, Optional
+import re
+from datetime import date
 
 
 DATE_FIELDS = (
@@ -126,6 +127,38 @@ def _iso_date(value: str) -> Optional[date]:
         return None
 
 
+_MONTHS_ALL=("january","february","march","april","may","june","july","august","september","october","november","december")
+def document_date(candidate):
+    """The date the source document belongs to: its own announcement date, else the 'MONTH YEAR' ending its title. None when unknown."""
+    d=_iso_date(getattr(candidate,"announcement_date","") or "")
+    if d: return d
+    t=(getattr(candidate,"source_title","") or "").lower()
+    m=re.search(r"(%s)\s*,?\s*((?:19|20)\d\d)\s*$"%"|".join(_MONTHS_ALL),t.strip())
+    if m: return date(int(m.group(2)),_MONTHS_ALL.index(m.group(1))+1,15)
+    return None
+
+def period_compatible(candidate, row: Mapping, before: int = 75, after: int = 300) -> bool:
+    if isinstance(candidate, Mapping):
+        from types import SimpleNamespace
+        candidate = SimpleNamespace(**{k: candidate.get(k, "") for k in (*DATE_FIELDS, "source_title")})
+    """Reject a donor row from another financial year.
+    Both sides dated: the nearest dates must be close. Candidate undated: the donor's dates must fall just after the candidate document's own date.
+    If the document date cannot be established, an undated candidate may not borrow from a dated row."""
+    cand=[_iso_date(getattr(candidate,f,"") or "") for f in DATE_FIELDS]; cand=[d for d in cand if d]
+    donor=[_iso_date(row.get(f,"") or "") for f in DATE_FIELDS]; donor=[d for d in donor if d]
+    if not donor: return True
+    if cand: return min(abs((a-b).days) for a in cand for b in donor)<=180
+    doc=document_date(candidate)
+    if doc is None: return False
+    return any(-before<=(d-doc).days<=after for d in donor)
+
+def mark_unverified(candidate, field, why):
+    """Field-level provenance that survives every later confidence recalculation. An unverified field blocks automatic publication."""
+    lst=list(getattr(candidate,"unverified",None) or [])
+    lst.append(f"{field}: {why}")
+    candidate.unverified=lst
+    candidate.confidence="review"
+
 def amounts_match(a, b) -> bool:
     a = _float(a)
     b = _float(b)
@@ -179,6 +212,9 @@ def event_match_score(candidate, row: Mapping) -> int:
         getattr(candidate, "dividend_type", ""),
         row.get("dividend_type", ""),
     ):
+        return -1
+
+    if not period_compatible(candidate, row):
         return -1
 
     candidate_dict = {
@@ -274,8 +310,7 @@ def reconcile_evidence(
         amount = _float(best.get("dividend_per_share"))
         if amount > 0:
             candidate.dividend_per_share = amount
-            # a borrowed amount was never read from this document, so a person must check it before it is trusted
-            candidate.confidence = "review"
+            mark_unverified(candidate, "dividend_per_share", "borrowed from " + str(best.get("event_id", "")))
 
     if not getattr(candidate, "currency", ""):
         candidate.currency = best.get("currency") or "NGN"
@@ -494,6 +529,10 @@ def fill_missing_dates_from_archive(pending_rows, all_evidence_rows):
                 continue
 
             if not amounts_match(amount, other_amount):
+                continue
+
+            # a donor from another financial year must never lend its dates
+            if not period_compatible(row, other):
                 continue
 
             changed = False

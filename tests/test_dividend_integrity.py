@@ -37,8 +37,13 @@ def test_revised_date_is_a_new_revision_of_the_same_series():
 def test_amended_amount_keeps_the_series():
     r = Registry()
     a, _ = r.record(ev("e1", "UNILEVER", "0.0125", "final", "2025-05-12"))
-    b, rev = r.record(ev("e2", "UNILEVER", "1.25", "final", "2025-05-12"))
+    b, rev = r.record(ev("e2", "UNILEVER", "1.25", "final", "2025-05-12"), series_id=a)   # a reviewed correction names its series
     assert a == b and rev == 2
+    c, _ = r.record(ev("e3", "UNILEVER", "3.0", "final", "2025-05-12"))                   # nearness alone is not enough
+    assert c != a
+    d_ev = ev("e4", "UNILEVER", "1.5", "final", "2025-05-12"); d_ev["source_title"] = "UNILEVER AMENDED NOTICE"
+    d, _ = r.record(d_ev)                                                                  # the filing says it is an amendment
+    assert d in (a, c)
 
 def test_ticker_change_keeps_the_series():
     r = Registry(renames={"WAPCO": "HBMNG"})
@@ -93,3 +98,111 @@ def test_amount_in_naira_beats_a_comparative_kobo_figure():
     from collector.parse import infer_currency_and_dps
     t = "The Board recommends a final dividend of N5.30 per ordinary share. Qualification date 12 February 2027. Payment date 4 March 2027. Dividend per share (kobo) 130"
     assert infer_currency_and_dps(t, "financial_statement")[1] == 5.3
+
+
+# ---- Pass 3.8.4: provenance and period guard through the whole chain ----
+from collector.schema import DividendEvent
+
+def cand(**k):
+    base = dict(event_id="", ticker="GTCO", company="GTCO", dividend_per_share=0.0, currency="NGN", dividend_type="final", qualification_date="", payment_date="",
+                closure_date="", announcement_date="", registrar="", status="declared", source_url="u", source_title="", last_verified="", confidence="high")
+    base.update(k); return DividendEvent(**base)
+
+def row(**k):
+    base = {"event_id": "p1", "ticker": "GTCO", "dividend_per_share": "7.03", "dividend_type": "final", "qualification_date": "2025-04-15", "payment_date": "2025-04-24",
+            "closure_date": "", "announcement_date": "", "status": "declared", "source_title": "GTCO CORPORATE ACTIONS ANNOUNCEMENT APRIL 2025", "source_url": "d"}
+    base.update(k); return base
+
+def decide(c, errors=()):
+    from collector.run import refresh_confidence
+    c = refresh_confidence(c)
+    return c.confidence == "high" and not errors and not getattr(c, "unverified", None)
+
+def test_borrowed_amount_cannot_reach_publication():
+    from collector.run import find_pending_match, enrich_from_pending
+    from collector.reconcile import reconcile_evidence
+    c = cand(dividend_per_share=0.0, qualification_date="2025-04-15", payment_date="2025-04-24", source_title="GTCO NOTICE APRIL 2025")
+    m = find_pending_match(c, [row()])
+    assert m is not None
+    c = enrich_from_pending(c, m)
+    assert c.dividend_per_share == 7.03 and c.unverified
+    c, _, corroborated = reconcile_evidence(c, [row(event_id="p2", source_title="GTCO CORPORATE ACTIONS ANNOUNCEMENT APRIL 2025", source_url="other")], c.source_title, "u")
+    assert not decide(c)                      # complete, corroborated, still unverified: not publishable
+
+def test_a_2026_notice_cannot_borrow_from_a_2025_row():
+    from collector.run import find_pending_match
+    from collector.reconcile import event_match_score
+    c = cand(dividend_per_share=8.1176, source_title="GTCO - NOTIFICATION OF EXCHANGE RATE CORPORATE ACTIONS APRIL 2026")
+    assert find_pending_match(c, [row(dividend_per_share="0")]) is None
+    assert event_match_score(c, row(dividend_per_share="0")) == -1
+
+def test_same_year_notice_may_still_borrow_dates():
+    from collector.reconcile import event_match_score
+    c = cand(dividend_per_share=7.03, source_title="GTCO AGM RESOLUTIONS CORPORATE ACTIONS MAY 2025")
+    assert event_match_score(c, row()) >= 0
+
+def test_undated_candidate_with_unknown_document_date_cannot_borrow_dates():
+    from collector.reconcile import period_compatible
+    assert not period_compatible(cand(dividend_per_share=7.03, source_title="NOTICE"), row())
+
+def test_competing_amounts_stay_unverified():
+    from collector.parse import parse_dividend_pdf
+    t = ("A final dividend of N5.30 per ordinary share is recommended. Another dividend of N4.00 per share is recommended. "
+         "Qualification date 12 February 2027. Payment date 4 March 2027.")
+    e = parse_dividend_pdf(t, "u", "ACME PLC- QUARTER 5 - FINANCIAL STATEMENT FOR 2026", "VITAFOAM")
+    assert e.confidence == "review" and e.unverified and not decide(e)
+
+def test_subsidiary_dividend_is_ignored():
+    from collector.parse import infer_currency_and_dps
+    t = ("The Board has recommended a dividend payment of N5.30 per ordinary share. Qualification date 12 February 2027. Payment date 4 March 2027. approved recommended. "
+         "A dividend of N1.30 per share amounting to N270 million is proposed by Vitavisco Nigeria Limited, a dividend of N1.35 per share is proposed by Vitablom Nigeria Limited.")
+    info = {}
+    assert infer_currency_and_dps(t, "financial_statement", None, info)[1] == 5.3 and not info
+
+def test_archive_date_fill_respects_financial_year():
+    from collector.reconcile import fill_missing_dates_from_archive
+    pend = [{"ticker": "BUAFOODS", "dividend_per_share": "13", "source_title": "BUA FOODS PLC- CORPORATE ANNOUNCEMENT (DIVIDEND PAYMENT) UPDATE CORPORATE ACTIONS MAY 2025", "qualification_date": "", "payment_date": ""}]
+    ev = [{"ticker": "BUAFOODS", "dividend_per_share": "13", "qualification_date": "2026-06-04", "payment_date": "2026-07-15", "source_title": "BUA FOODS PLC-DIVIDEND ANNOUNCEMENT CORPORATE ACTIONS MARCH 2026"}]
+    rows, n = fill_missing_dates_from_archive(pend, ev)
+    assert n == 0 and not rows[0]["payment_date"]
+    ev[0].update(qualification_date="2025-08-21", payment_date="2025-09-11")
+    rows, n = fill_missing_dates_from_archive(pend, ev)
+    assert n == 1 and rows[0]["payment_date"] == "2025-09-11"
+
+def test_pending_provenance_survives_csv_roundtrip(tmp_path):
+    from collector.publish import write_csv, read_csv
+    from collector.run import enrich_from_pending, refresh_confidence
+    p = tmp_path / "p.csv"
+    write_csv(p, [dict(row(), unverified="dividend_per_share: borrowed from x")], with_provenance=True)
+    pend = read_csv(p)[0]
+    c = cand(dividend_per_share=7.03, qualification_date="2025-04-15", payment_date="2025-04-24", source_title="GTCO NOTICE APRIL 2025")
+    c = enrich_from_pending(c, pend)
+    assert not decide(c)
+    # published file never gains the column
+    q = tmp_path / "d.csv"; write_csv(q, [row()])
+    assert "unverified" not in q.read_text(encoding="utf-8-sig").splitlines()[0]
+
+
+def test_series_gate_keeps_one_active_revision_and_separate_years(tmp_path):
+    from collector.series_gate import enforce
+    def ev(eid, amt, q, pay, url, title="X"):
+        return {"event_id": eid, "ticker": "AIICO", "dividend_per_share": amt, "dividend_type": "final", "status": "declared", "qualification_date": q,
+                "payment_date": pay, "announcement_date": "", "source_url": url, "source_title": title}
+    fy24 = ev("a" * 16, "0.07", "2025-05-21", "2025-06-05", "https://x/44170_a.pdf")
+    fy25 = ev("b" * 16, "0.12", "2026-05-27", "2026-06-05", "https://x/47139_b.pdf")
+    redate = ev("c" * 16, "0.12", "2026-05-27", "2026-06-12", "https://x/47200_c.pdf")
+    reg = tmp_path / "s.csv"
+    kept, dropped, _ = enforce([fy24, fy25], reg, "2026-12-27")
+    assert len(kept) == 2                                   # two financial years stay separate
+    kept, dropped, _ = enforce([fy24, fy25, redate], reg, "2026-12-28")
+    assert {r["event_id"] for r in kept} == {fy24["event_id"], redate["event_id"]} and len(dropped) == 1   # revised date: newest only
+    again, d2, _ = enforce(kept, reg, "2026-12-29")         # repeated run changes nothing
+    assert len(again) == 2 and not d2
+
+def test_different_amount_nearby_is_a_collision_not_a_revision(tmp_path):
+    from collector.series_gate import enforce
+    a = {"event_id": "a" * 16, "ticker": "BUAFOODS", "dividend_per_share": "13", "dividend_type": "final", "status": "declared", "qualification_date": "2026-06-04", "payment_date": "2026-07-15", "announcement_date": "", "source_url": "u/1_a.pdf", "source_title": ""}
+    b = dict(a, event_id="b" * 16, dividend_per_share="28", source_url="u/2_b.pdf")
+    kept, dropped, pairs = enforce([a, b], tmp_path / "s.csv", "2026-12-27", collisions_path=tmp_path / "c.csv")
+    assert len(kept) == 2 and not dropped and len(pairs) == 1
+    assert (tmp_path / "c.csv").exists()

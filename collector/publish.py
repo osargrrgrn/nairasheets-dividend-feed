@@ -1,6 +1,6 @@
 import csv
 from pathlib import Path
-from .schema import CSV_FIELDS
+from .schema import CSV_FIELDS, PENDING_FIELDS_EXTRA
 
 def merge_events(existing, incoming):
     by_id = {e["event_id"]: e for e in existing}
@@ -17,13 +17,18 @@ def read_csv(path: Path):
     with path.open("r", encoding="utf-8-sig", newline="") as f:
         return list(csv.DictReader(f))
 
-def write_csv(path: Path, rows):
+def _flat(v):
+    return "; ".join(v) if isinstance(v, (list, tuple)) else (v or "")
+
+def write_csv(path: Path, rows, with_provenance: bool = False):
+    """The published feed keeps its exact columns. The pending queue also carries `unverified`, so a borrowed or conflicting field stays flagged across runs."""
+    fields = CSV_FIELDS + (PENDING_FIELDS_EXTRA if with_provenance else [])
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+        writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
         for row in rows:
-            writer.writerow({k: row.get(k, "") for k in CSV_FIELDS})
+            writer.writerow({k: (_flat(row.get(k)) if k == "unverified" else row.get(k, "")) for k in fields})
 
 def write_html(path: Path, rows):
     headers = [

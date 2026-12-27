@@ -1,4 +1,4 @@
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 from typing import Optional
 
 @dataclass
@@ -19,9 +19,12 @@ class DividendEvent:
     source_title: str = ""
     last_verified: str = ""
     confidence: str = "high"
+    unverified: list = field(default_factory=list)  # field-level provenance: fields not read from this document or in conflict
 
     def to_dict(self):
         return asdict(self)
+
+PENDING_FIELDS_EXTRA = ["unverified"]
 
 CSV_FIELDS = [
     "event_id",

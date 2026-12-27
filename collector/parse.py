@@ -164,14 +164,24 @@ def first_match(patterns,text,flags=re.I|re.S):
         if m: return m.group(1).strip()
     return ""
 
-def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None):
+_OTHER_ENTITY_AFTER=re.compile(r"^(?:(?!\.\s+[A-Z])(?!\bdividend\b).){0,160}?\b(?:is|are|was|were)\s+(?:proposed|declared|recommended|approved|payable)\s+by\s+(?:[A-Z][\w&.\-]*\s+){1,5}(?:Limited|Ltd|Company)\b",re.S)
+_OTHER_ENTITY_BEFORE=re.compile(r"\b(?:proposed|declared|recommended|approved)\s+by\s+(?:[A-Z][\w&.\-]*\s+){1,5}(?:Limited|Ltd)\s*,?\s*(?:while\s+)?(?:a|an|the)?\s*(?:final\s+|interim\s+)?dividend\s+(?:of\s+)?$",re.S)
+def is_other_entity_dividend(window: str, start: int, end: int) -> bool:
+    """True when the amount belongs to a subsidiary or another named company ("a dividend of N1.35 per share ... is proposed by Vitablom Nigeria Limited")."""
+    return bool(_OTHER_ENTITY_AFTER.match(window[end:end+200]) or _OTHER_ENTITY_BEFORE.search(window[max(0,start-160):start+40]))
+
+CONFLICT_MARGIN=20
+def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=None):
     text=normalize_number_words(text or "")
     windows=dividend_context_windows(text)
     if doc_type in ("financial_statement","agm"): windows=[w for w in windows if window_has_current_dividend_evidence(w)]
     if not windows: return "",None
     recipient=(r"(?:per\s+(?:(?:\d+(?:\.\d+)?)\s*kobo\s+)?(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|for\s+every\s+(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|per\s+unit|for\s+every\s+unit)")
     payout=r"(?:dividend|distribution)"; candidates=[]
-    def add(currency,value,score,window,matched=""):
+    def add(currency,value,score,window,matched="",pos=None):
+        if pos is not None and is_other_entity_dividend(window,pos[0],pos[1]):
+            if trace is not None: trace.append({'score':score,'currency':currency,'value':float(value),'window':'','match':'EXCLUDED, another company\'s dividend: '+re.sub(r'\s+',' ',matched)[:200]})
+            return
         try: value=float(value)
         except Exception: return
         if value<=0 or value>500: return
@@ -189,18 +199,21 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None):
     usd_patterns=[(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:USD|US\$|US\s*)?([0-9]+(?:\.[0-9]+)?)\s*(?:US\s*)?cents?\s*(?:\([^)]*\)\s*)?{recipient}")]
     for window in windows:
         for score,pattern in naira_patterns:
-            for m in re.finditer(pattern,window,re.I|re.S): add("NGN",m.group(1),score,window,m.group(0))
+            for m in re.finditer(pattern,window,re.I|re.S): add("NGN",m.group(1),score,window,m.group(0),m.span())
         for score,pattern in kobo_patterns:
             for m in re.finditer(pattern,window,re.I|re.S):
                 raw_value=m.group(1)
                 if re.search(r"\s",raw_value): raw_value=re.sub(r"\s+","",raw_value)
                 raw_kobo=float(raw_value)
                 if raw_kobo<1: continue
-                add("NGN",raw_kobo/100.0,score,window,m.group(0))
+                add("NGN",raw_kobo/100.0,score,window,m.group(0),m.span())
         for score,pattern in usd_patterns:
-            for m in re.finditer(pattern,window,re.I|re.S): add("USD",float(m.group(1))/100.0,score,window,m.group(0))
+            for m in re.finditer(pattern,window,re.I|re.S): add("USD",float(m.group(1))/100.0,score,window,m.group(0),m.span())
     if not candidates: return "",None
-    candidates.sort(key=lambda item:item[0],reverse=True); _,currency,value=candidates[0]
+    candidates.sort(key=lambda item:item[0],reverse=True); top,currency,value=candidates[0]
+    if info is not None:
+        rivals=sorted({round(v,6) for sc,cu,v in candidates if sc>=top-CONFLICT_MARGIN and cu==currency and abs(v-value)>0.01*max(value,1e-9)})
+        if rivals: info['conflict']=[value]+rivals
     return currency,value
 
 def infer_dividend_type(text: str)->str:
@@ -286,12 +299,14 @@ def infer_status(text: str)->str:
 def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: str=""):
     from .tickers import guard_ticker
     ticker=guard_ticker(ticker,source_title,_TICKER_TO_COMPANY.get((ticker or "").upper().strip(),""))
-    text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); currency,dps=infer_currency_and_dps(text,doc_type)
+    text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); info={}; currency,dps=infer_currency_and_dps(text,doc_type,None,info)
     qualification=extract_qualification_date(text); payment=extract_payment_date(text); closure=extract_closure_date(text); announcement=extract_announcement_date(text)
     company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(text); status=infer_status(text)
     confidence="high"
-    if dps is None or not qualification or not payment:confidence="review"
+    if dps is None or not qualification or not payment or info.get("conflict"):confidence="review"
     elif doc_type in ("financial_statement","agm"):confidence="source_review"
     elif doc_type=="mixed":confidence="medium"
     event_id=make_event_id(ticker,company,qualification,payment,dps or 0.0,dtype)
-    return DividendEvent(event_id=event_id,ticker=ticker.upper().strip(),company=company,dividend_per_share=float(dps or 0.0),currency=currency or "NGN",dividend_type=dtype,qualification_date=qualification,payment_date=payment,closure_date=closure,announcement_date=announcement,status=status,source_url=source_url,source_title=source_title,last_verified=datetime.now(timezone.utc).date().isoformat(),confidence=confidence)
+    event=DividendEvent(event_id=event_id,ticker=ticker.upper().strip(),company=company,dividend_per_share=float(dps or 0.0),currency=currency or "NGN",dividend_type=dtype,qualification_date=qualification,payment_date=payment,closure_date=closure,announcement_date=announcement,status=status,source_url=source_url,source_title=source_title,last_verified=datetime.now(timezone.utc).date().isoformat(),confidence=confidence)
+    if info.get('conflict'): event.unverified=[f"dividend_per_share: competing amounts {info['conflict']}"]
+    return event

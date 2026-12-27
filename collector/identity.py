@@ -6,11 +6,13 @@ It is assigned once, stored in docs/dividend_series.csv and never recomputed fro
 Rules
 - A ticker that was renamed (WAPCO to HBMNG) maps to one canonical instrument, so a rename does not split a series.
 - A new event joins an existing series when it has the same event_id, or the same canonical instrument and compatible type and its payment or
-  qualification date is within WINDOW_DAYS of the series' latest revision (a revised date or an amended amount).
+  qualification date is within WINDOW_DAYS of the series' latest revision AND either the amount is the same (a revised date) or the filing
+  says it is amended/revised/corrected (an amended amount). Nearness alone is never enough: two different amounts close in time stay separate
+  series and are listed as collisions for review.
 - Otherwise it starts a new series. Two interims in one year are two series, because their payments are far apart.
 - Revisions are appended, never edited. An older revision records superseded_by and the reason.
 """
-import csv, hashlib, os
+import csv, hashlib, os, re
 from datetime import date
 
 WINDOW_DAYS = 45
@@ -36,6 +38,16 @@ def _compatible(a, b):
 def _near(a, b):
     da, db = _d(a), _d(b)
     return bool(da and db and abs((da - db).days) <= WINDOW_DAYS)
+
+AMEND_WORDS = re.compile(r"\b(amended|revised|corrected|correction|supersed\w*|replac\w*)\b", re.I)
+
+def _same_amount(a, b):
+    try: a, b = float(a), float(b)
+    except Exception: return False
+    return a > 0 and b > 0 and abs(a - b) <= max(0.0001, 0.001 * max(a, b))
+
+def _amends(ev):
+    return bool(AMEND_WORDS.search((ev.get("source_title") or "") + " " + (ev.get("source_url") or "").rsplit("/", 1)[-1].replace("_", " ")))
 
 def _new_id(canon, ordinal_key):
     return "S" + hashlib.sha1(f"{canon}|{ordinal_key}".encode()).hexdigest()[:12]
@@ -68,7 +80,7 @@ class Registry:
         for sid in dict.fromkeys(r["series_id"] for r in self.rows if r["canonical_ticker"] == c):
             last = self._latest(sid)
             if last["superseded_by"] == "withdrawn": continue
-            if _compatible(last["dividend_type"], ev.get("dividend_type")) and (_near(last["payment_date"], ev["payment_date"]) or _near(last["qualification_date"], ev.get("qualification_date", ""))):
+            if _compatible(last["dividend_type"], ev.get("dividend_type")) and (_same_amount(last["dividend_per_share"], ev["dividend_per_share"]) or _amends(ev)) and (_near(last["payment_date"], ev["payment_date"]) or _near(last["qualification_date"], ev.get("qualification_date", ""))):
                 return sid
         return None
 

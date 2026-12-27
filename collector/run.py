@@ -1,5 +1,5 @@
 from pathlib import Path
-from datetime import date
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 import json
 import re
@@ -21,6 +21,8 @@ from .reconcile import (
     suspicious_tiny_ngn,
     has_strong_corroboration,
     fill_missing_dates_from_archive,
+    period_compatible,
+    mark_unverified,
 )
 
 from .pending_resolver import resolve_pending_events
@@ -280,6 +282,9 @@ def pending_match_score(candidate, pending):
     if not candidate.ticker or candidate.ticker.upper() != (pending.get("ticker") or "").upper():
         return -1
 
+    if not period_compatible(candidate, pending):
+        return -1   # a different financial year must never lend its dates or amount
+
     if not same_dividend_type(candidate.dividend_type, pending.get("dividend_type")):
         return -1
 
@@ -330,10 +335,14 @@ def enrich_from_pending(candidate, pending):
 
     if float(candidate.dividend_per_share or 0) <= 0:
         candidate.dividend_per_share = float(pending.get("dividend_per_share") or 0)
-        if candidate.dividend_per_share > 0: candidate.confidence = "review"  # borrowed, not read from this document
+        if candidate.dividend_per_share > 0: mark_unverified(candidate, "dividend_per_share", "borrowed from " + str(pending.get("event_id", "")))
 
     if not candidate.currency:
         candidate.currency = pending.get("currency") or "NGN"
+
+    if pending.get("unverified"):
+        candidate.unverified = list(getattr(candidate, "unverified", None) or []) + [str(pending["unverified"])]
+        candidate.confidence = "review"
 
     if normalise_type(candidate.dividend_type) == "":
         candidate.dividend_type = pending.get("dividend_type") or candidate.dividend_type
@@ -466,8 +475,8 @@ def refresh_confidence(candidate):
         and bool(candidate.payment_date)
     )
 
-    if not complete:
-        candidate.confidence = "review"
+    if not complete or getattr(candidate, "unverified", None):
+        candidate.confidence = "review"   # an unverified field is never promoted by completeness alone
         return candidate
 
     if original == "source_review":
@@ -971,7 +980,7 @@ def main():
             # A lower-quality AGM/financial-statement source can become
             # publishable only when independently corroborated by stronger
             # official evidence.
-            if corroborated and provisional.confidence in {
+            if corroborated and not getattr(provisional, "unverified", None) and provisional.confidence in {
                 "source_review",
                 "medium",
                 "review",
@@ -1020,7 +1029,7 @@ def main():
                 provisional.confidence = "review"
                 gap_suspect_rows_held += 1
 
-            if provisional.confidence == "high" and not errors:
+            if provisional.confidence == "high" and not errors and not getattr(provisional, "unverified", None):
                 accepted.append(provisional.to_dict())
                 processed[url] = "accepted"
 
@@ -1239,6 +1248,13 @@ def main():
     for warning in feed_warnings:
         print(f"[Patch 34] WARNING: {warning}", flush=True)
     
+    # Identity gate: one active revision per dividend series, ambiguous pairs listed for review
+    from .series_gate import enforce
+    merged, series_dropped, series_pairs = enforce(
+        merged, DOCS / "dividend_series.csv", today=datetime.now(timezone.utc).date().isoformat(),
+        collisions_path=DOCS / "dividend_collisions.csv", superseded_path=DOCS / "dividend_superseded.csv")
+    print(f"[Series] one active revision per series: superseded_rows_removed={len(series_dropped)} collisions_for_review={len(series_pairs)}", flush=True)
+
     write_csv(FEED, merged)
     write_html(DOCS / "index.html", merged)
 
@@ -1247,7 +1263,7 @@ def main():
         unresolved_pending,
         promoted_keys=promoted_pending_keys,
     )
-    write_csv(PENDING_FEED, merged_pending)
+    write_csv(PENDING_FEED, merged_pending, with_provenance=True)
 
     (ROOT / "review_queue.json").write_text(
         json.dumps(review, indent=2, ensure_ascii=False),
