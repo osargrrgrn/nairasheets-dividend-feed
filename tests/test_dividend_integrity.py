@@ -206,3 +206,21 @@ def test_different_amount_nearby_is_a_collision_not_a_revision(tmp_path):
     kept, dropped, pairs = enforce([a, b], tmp_path / "s.csv", "2026-12-27", collisions_path=tmp_path / "c.csv")
     assert len(kept) == 2 and not dropped and len(pairs) == 1
     assert (tmp_path / "c.csv").exists()
+
+
+def test_split_ordinals_and_old_year_notice():
+    from collector.parse import parse_dividend_pdf
+    t = ("Corporate Actions Announcement Update BUA FOODS PLC wishes to inform its shareholders of the change in the proposed dividend payment date from 25 th September 2025 to 11 th September 2025. "
+         "Proposed Final Dividend N13.00 per share. Closure of Register The Register of Shareholders will be closed from 22 nd August 2025 to 29 th August 2025 "
+         "Qualification Date 21 st August 2025 Payment Date On 11 th September 2025")
+    e = parse_dividend_pdf(t, "u", "BUA FOODS PLC-CORPORATE ANNOUNCEMENT (DIVIDEND PAYMENT) UPDATE CORPORATE ACTIONS MAY 2025", "BUAFOODS")
+    assert e.dividend_per_share == 13.0 and e.qualification_date == "2025-08-21" and e.payment_date == "2025-09-11"
+
+
+def test_naira_with_kobo_suffix_is_read_as_naira_but_flagged():
+    from collector.parse import parse_dividend_pdf
+    t = ("NOTES: (a) Dividend Payment The Board of Directors has recommended a dividend payment of N1.56kobo per ordinary share of 50kobo each for approval by shareholders. "
+         "If approved at the meeting, the dividend will be credited on Thursday, 7 March, 2024 to shareholders whose names appear in the Register of Members at the close of business on Monday, 12 February, 2024.")
+    e = parse_dividend_pdf(t, "u", "VITAFOAM NIG PLC.- NOTICES OF ANNUAL GENERAL MEETING (AGM)", "VITAFOAM")
+    assert e.dividend_per_share == 1.56 and e.confidence != "high" and any("kobo" in u for u in e.unverified)
+    assert e.payment_date == "2024-03-07"

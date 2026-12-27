@@ -45,7 +45,7 @@ def trace(url, title=""):
     around(raw, r"dividend|per\s+share|kobo|5\.30|1\.30|530|130", 160, 40)
     text = raw
     if len(raw.strip()) < pdf_extract.MIN_TEXT_CHARS:
-        hr("3 OCR (text layer too short)"); text = pdf_extract._ocr_pdf_bytes(r.content); print("ocr chars", len(text))
+        hr("3 OCR (text layer too short)"); text = pdf_extract._ocr_pdf_bytes(r.content); print("ocr chars", len(text)); print("--- OCR lines mentioning dividend, share, kobo or an amount ---"); around(text, r"dividend|per\s+share|kobo|\bN\s?\d|₦|qualif|payment", 140, 30)
     else:
         hr("3 OCR"); print("not used: text layer has", len(raw.strip()), "chars")
     text = compact(text); doc_type = classify_document(title, text)

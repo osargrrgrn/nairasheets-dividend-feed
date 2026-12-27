@@ -105,9 +105,15 @@ def normalize_number_words(text: str) -> str:
         n=words_to_int(m.group("n")); return f"{n} kobo" if n is not None else m.group(0)
     return re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+kobo\b",kobo_only,text)
 
+NAIRA_WITH_KOBO_SUFFIX=re.compile(r"(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})\s*kobo\b(?=\s+per\b)",re.I)
+
 def normalize_ngx_dividend_text(text: str) -> str:
     """Normalize common NGX/PDF extraction and OCR quirks."""
+    # "N1.56kobo per ordinary share": the N sign and a decimal point make this naira (a stray "kobo" suffix), not 1.56 kobo
+    text=NAIRA_WITH_KOBO_SUFFIX.sub(lambda m:"N"+m.group(1),text or "")
     text=normalize_number_words(text or "")
+    # PDF text often splits ordinals from their number: "21 st August 2025", "11 th September"
+    text=re.sub(r"(?i)\b(\d{1,2})\s+(st|nd|rd|th)\b(?=\s+(?:day\s+of\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December))",r"\1\2",text)
     text=re.sub(r'(\d{1,2})[\u201c\u201d\u2018\u2019"\']+\s*(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)',lambda m:m.group(1)+"th "+m.group(2),text,flags=re.I)
     text=re.sub(r'(\d{1,2})[\u201c\u201d\u2018\u2019"\']+\s+day\s+of',lambda m:m.group(1)+"th day of",text,flags=re.I)
     text=re.sub(r"(?i)\b(\d)\s+(\d)\s+(kobo|kobos|k)\b",lambda m:f"{m.group(1)}{m.group(2)} {m.group(3)}",text)
@@ -172,6 +178,9 @@ def is_other_entity_dividend(window: str, start: int, end: int) -> bool:
 
 CONFLICT_MARGIN=20
 def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=None):
+    if info is not None:
+        m0=NAIRA_WITH_KOBO_SUFFIX.search(text or "")
+        if m0: info['kobo_suffix']=m0.group(0)
     text=normalize_number_words(text or "")
     windows=dividend_context_windows(text)
     if doc_type in ("financial_statement","agm"): windows=[w for w in windows if window_has_current_dividend_evidence(w)]
@@ -299,7 +308,9 @@ def infer_status(text: str)->str:
 def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: str=""):
     from .tickers import guard_ticker
     ticker=guard_ticker(ticker,source_title,_TICKER_TO_COMPANY.get((ticker or "").upper().strip(),""))
+    _ks=NAIRA_WITH_KOBO_SUFFIX.search(text or "")
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); info={}; currency,dps=infer_currency_and_dps(text,doc_type,None,info)
+    if _ks: info['kobo_suffix']=_ks.group(0)
     qualification=extract_qualification_date(text); payment=extract_payment_date(text); closure=extract_closure_date(text); announcement=extract_announcement_date(text)
     company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(text); status=infer_status(text)
     confidence="high"
@@ -309,4 +320,5 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     event_id=make_event_id(ticker,company,qualification,payment,dps or 0.0,dtype)
     event=DividendEvent(event_id=event_id,ticker=ticker.upper().strip(),company=company,dividend_per_share=float(dps or 0.0),currency=currency or "NGN",dividend_type=dtype,qualification_date=qualification,payment_date=payment,closure_date=closure,announcement_date=announcement,status=status,source_url=source_url,source_title=source_title,last_verified=datetime.now(timezone.utc).date().isoformat(),confidence=confidence)
     if info.get('conflict'): event.unverified=[f"dividend_per_share: competing amounts {info['conflict']}"]
+    if info.get('kobo_suffix'): event.unverified=list(event.unverified)+[f"dividend_per_share: wording '{info['kobo_suffix']}' read as naira, not kobo"]
     return event
