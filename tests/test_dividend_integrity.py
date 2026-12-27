@@ -234,3 +234,16 @@ def test_ocr_naira_sign_read_as_eight_gives_gtco_7_03_but_stays_unverified():
     e = parse_dividend_pdf(t, "u", "GUARANTY TRUST HOLDING COMPANY PLC-GTCO- CORPORATE ACTIONS ANNOUNCEMENT  CORPORATE ACTIONS APRIL 2025", "GTCO")
     assert e.dividend_per_share == 7.03 and e.qualification_date == "2025-04-15" and e.payment_date == "2025-04-24"
     assert e.unverified and e.confidence != "high"
+
+
+def test_feed_health_runs_without_network_and_ages_items(tmp_path):
+    from datetime import datetime, timezone, timedelta
+    from collector.feed_health import build, render
+    t0 = datetime(2026, 12, 25, tzinfo=timezone.utc)
+    state = {}
+    items, counts = build(t0, state)
+    assert counts["published_events"] > 0 and any(i["kind"] == "pending" for i in items)
+    items2, _ = build(t0 + timedelta(hours=50), state)       # same state, 50 hours later
+    assert any(i["age_hours"] >= 48 for i in items2)
+    md = render(items2, counts, t0 + timedelta(hours=50), {"GTCO"})
+    assert "Older Than 48 Hours" in md and "Pending Or Quarantined For Your Holdings" in md
