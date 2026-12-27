@@ -82,3 +82,14 @@ def test_borrowed_amount_is_marked_for_review():
         qualification_date = payment_date = closure_date = announcement_date = registrar = status = ticker = company = event_id = ""
     c = enrich_from_pending(C(), {"dividend_per_share": 2.0, "currency": "NGN"})
     assert c.dividend_per_share == 2.0 and c.confidence == "review"
+
+def test_credited_payment_wording_and_closure_range():
+    from collector.parse import extract_payment_date, extract_closure_date
+    assert extract_payment_date("On Thursday, 4th March 2027, the dividend will be credited electronically to shareholders") == "2027-03-04"
+    assert extract_payment_date("Payment date: the dividend shall be credited on 4 March 2027") == "2027-03-04"
+    assert extract_closure_date("The Register of Members will be closed from 15 - 19 February 2027 (both dates inclusive)") == "2027-02-15"
+
+def test_amount_in_naira_beats_a_comparative_kobo_figure():
+    from collector.parse import infer_currency_and_dps
+    t = "The Board recommends a final dividend of N5.30 per ordinary share. Qualification date 12 February 2027. Payment date 4 March 2027. Dividend per share (kobo) 130"
+    assert infer_currency_and_dps(t, "financial_statement")[1] == 5.3

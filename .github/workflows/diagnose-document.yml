@@ -1,0 +1,30 @@
+name: Diagnose documents (read-only)
+
+# Runs the collector's own extraction on the documents listed in data/diagnose_urls.txt and prints every stage.
+# Read-only: no secrets, no commits, no schedule. It runs only when this file, the trace tool or the URL list changes in a pull request, or by hand.
+on:
+  pull_request:
+    paths: ["data/diagnose_urls.txt", "collector/trace_document.py", ".github/workflows/diagnose-document.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
+      - run: pip install -r requirements.txt
+      - name: Trace each listed document
+        run: |
+          while IFS=$'\t' read -r url title; do
+            [ -z "$url" ] && continue
+            echo; echo "################ $url"
+            python -u -m collector.trace_document "$url" "$title" || echo "TRACE FAILED for $url"
+          done < data/diagnose_urls.txt
