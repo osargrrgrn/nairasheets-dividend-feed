@@ -1,0 +1,11 @@
+ticker,event_a,amount_a,payment_a,event_b,amount_b,payment_b,note
+GTCO,b066187c16665465,2.7,2024-05-09,da5e31cb116a242e,0.5,2024-05-09,different amounts within 45 days: separate dividends or a conflict; a person must decide
+FIDELITYBK,9a0f8d3de0a9f442,0.25,2024-05-16,e8ad60aaa09f47c6,0.6,2024-05-16,different amounts within 45 days: separate dividends or a conflict; a person must decide
+PRESCO,4268ce12e9be89c3,10.0,2026-08-27,64bf4e12c4eff097,14.66,2026-09-15,different amounts within 45 days: separate dividends or a conflict; a person must decide
+IKEJAHOTEL,4c48b1ee326810ec,0.15,2025-08-01,1955bb6836d11fab,0.03,2025-09-05,different amounts within 45 days: separate dividends or a conflict; a person must decide
+IKEJAHOTEL,0b6bb24028cbaf60,0.3,2026-07-24,4fe3c386a227a29d,0.15,2026-08-14,different amounts within 45 days: separate dividends or a conflict; a person must decide
+IKEJAHOTEL,0b6bb24028cbaf60,0.3,2026-07-24,4ab8d7771648b26a,0.03,2026-09-04,different amounts within 45 days: separate dividends or a conflict; a person must decide
+IKEJAHOTEL,4fe3c386a227a29d,0.15,2026-08-14,4ab8d7771648b26a,0.03,2026-09-04,different amounts within 45 days: separate dividends or a conflict; a person must decide
+AFRIPRUD,4de70d0efb16924b,0.5,2026-04-02,ef23c6fe0078a2a7,0.4,2026-04-02,different amounts within 45 days: separate dividends or a conflict; a person must decide
+TRANSCORP,592118dc786c555a,0.4,2026-05-19,c032e17d0ba8d42f,1.6,2026-05-19,different amounts within 45 days: separate dividends or a conflict; a person must decide
+UHOMREIT,d4dcbfe7c654bed2,0.050499999999999996,2025-06-13,a5c131d0ac208c06,5.05,2025-06-27,different amounts within 45 days: separate dividends or a conflict; a person must decide

@@ -1,0 +1,30 @@
+name: Completeness audit (read-only)
+
+# Re-reads the documents the collector set aside and lists genuine dividends that never reached the feed.
+# Read-only: no secrets, no commits, no schedule. It runs only when data/audit_range.txt, the audit tool or this file changes in a pull request, or by hand.
+on:
+  pull_request:
+    paths: ["data/audit_range.txt", "collector/completeness_audit.py", ".github/workflows/completeness-audit.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
+      - run: pip install -r requirements.txt
+      - name: Re-read rejected documents in the range
+        run: python -u -m collector.completeness_audit $(cat data/audit_range.txt) completeness_audit.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: completeness_audit
+          path: completeness_audit.csv

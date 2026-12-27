@@ -107,8 +107,12 @@ def normalize_number_words(text: str) -> str:
 
 NAIRA_WITH_KOBO_SUFFIX=re.compile(r"(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})\s*kobo\b(?=\s+per\b)",re.I)
 
+# OCR reads the naira sign as the digit 8: "Final Dividend in the sum of 87.03 per Ordinary Share" is N7.03.
+OCR_NAIRA_AS_EIGHT=re.compile(r"(?i)\b(in\s+the\s+sum\s+of|dividend\s+of|dividend\s+per\s+share\s+of)\s+8(\d{1,2}\.\d{2})(?=\s+per\s+(?:ordinary\s+)?share)")
+
 def normalize_ngx_dividend_text(text: str) -> str:
     """Normalize common NGX/PDF extraction and OCR quirks."""
+    text=OCR_NAIRA_AS_EIGHT.sub(lambda m:m.group(1)+" N"+m.group(2),text or "")
     # "N1.56kobo per ordinary share": the N sign and a decimal point make this naira (a stray "kobo" suffix), not 1.56 kobo
     text=NAIRA_WITH_KOBO_SUFFIX.sub(lambda m:"N"+m.group(1),text or "")
     text=normalize_number_words(text or "")
@@ -308,9 +312,10 @@ def infer_status(text: str)->str:
 def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: str=""):
     from .tickers import guard_ticker
     ticker=guard_ticker(ticker,source_title,_TICKER_TO_COMPANY.get((ticker or "").upper().strip(),""))
-    _ks=NAIRA_WITH_KOBO_SUFFIX.search(text or "")
+    _ks=NAIRA_WITH_KOBO_SUFFIX.search(text or ""); _o8=OCR_NAIRA_AS_EIGHT.search(text or "")
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); info={}; currency,dps=infer_currency_and_dps(text,doc_type,None,info)
     if _ks: info['kobo_suffix']=_ks.group(0)
+    if _o8: info['ocr_eight']=_o8.group(0)
     qualification=extract_qualification_date(text); payment=extract_payment_date(text); closure=extract_closure_date(text); announcement=extract_announcement_date(text)
     company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(text); status=infer_status(text)
     confidence="high"
@@ -320,5 +325,7 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     event_id=make_event_id(ticker,company,qualification,payment,dps or 0.0,dtype)
     event=DividendEvent(event_id=event_id,ticker=ticker.upper().strip(),company=company,dividend_per_share=float(dps or 0.0),currency=currency or "NGN",dividend_type=dtype,qualification_date=qualification,payment_date=payment,closure_date=closure,announcement_date=announcement,status=status,source_url=source_url,source_title=source_title,last_verified=datetime.now(timezone.utc).date().isoformat(),confidence=confidence)
     if info.get('conflict'): event.unverified=[f"dividend_per_share: competing amounts {info['conflict']}"]
+    if info.get('ocr_eight'): event.unverified=list(event.unverified)+[f"dividend_per_share: OCR read '{info['ocr_eight']}'; the leading 8 is taken as the naira sign"]
     if info.get('kobo_suffix'): event.unverified=list(event.unverified)+[f"dividend_per_share: wording '{info['kobo_suffix']}' read as naira, not kobo"]
+    if event.unverified: event.confidence="review"   # never publishable until independently verified
     return event

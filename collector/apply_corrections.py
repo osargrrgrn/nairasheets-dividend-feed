@@ -33,7 +33,7 @@ def apply(rows, corrections, today="2026-12-27"):
         else:
             if a == "reassign":
                 r["ticker"] = c["new_ticker"]; r["company"] = company.get(c["new_ticker"], r["company"])
-            for k in ("dividend_per_share", "dividend_type", "status", "payment_date", "qualification_date", "confidence"):
+            for k in ("dividend_per_share", "dividend_type", "status", "payment_date", "qualification_date", "confidence", "source_url", "source_title"):
                 if c.get(k): r[k] = c[k]
             if c.get("evidence"): r["last_verified"] = today
             r["event_id"] = make_event_id(r["ticker"], r["company"], r["qualification_date"], r["payment_date"], float(r["dividend_per_share"]), r["dividend_type"])

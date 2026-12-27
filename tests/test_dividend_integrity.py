@@ -63,7 +63,7 @@ def test_corrections_apply_and_keep_series_ids():
     if not any(r["event_id"] == corr[0]["old_event_id"] for r in rows):
         return  # corrections already applied to the feed file
     out, reg, changes = apply(rows, corr)
-    assert len(out) == len(rows) - 3
+    assert len(out) == len(rows) - 4   # 3.8.3 removals plus the AIICO FY2024 row removed in 3.8.4
     assert len({r["event_id"] for r in out}) == len(out)
     stan = [r for r in out if r["ticker"] == "STANBIC" and r["payment_date"] in ("2025-05-16", "2026-05-26")]
     assert sorted(float(r["dividend_per_share"]) for r in stan) == [3.0, 4.0] and all(r["dividend_type"] == "final" for r in stan)
@@ -224,3 +224,13 @@ def test_naira_with_kobo_suffix_is_read_as_naira_but_flagged():
     e = parse_dividend_pdf(t, "u", "VITAFOAM NIG PLC.- NOTICES OF ANNUAL GENERAL MEETING (AGM)", "VITAFOAM")
     assert e.dividend_per_share == 1.56 and e.confidence != "high" and any("kobo" in u for u in e.unverified)
     assert e.payment_date == "2024-03-07"
+
+
+def test_ocr_naira_sign_read_as_eight_gives_gtco_7_03_but_stays_unverified():
+    from collector.parse import parse_dividend_pdf
+    t = ("GTCO CORPORATE ACTIONS ANNOUNCEMENT Guaranty Trust Holding Company plc: Period Ended Proposed Dividend December 31, 2024 A Final Dividend in the sum of 87.03 per Ordinary Share of 50 Kobo, "
+         "subject to appropriate withholding tax deduction and approval, will be paid to Shareholders whose names appear in the Register of Shareholders as at the close of business on April 15, 2025 "
+         "(bringing total Dividend paid for the 2024 Financial Year to N8.03). Qualification Date April 15, 2025. Payment Date On April 24, 2025, dividend will be paid electronically to Shareholders")
+    e = parse_dividend_pdf(t, "u", "GUARANTY TRUST HOLDING COMPANY PLC-GTCO- CORPORATE ACTIONS ANNOUNCEMENT  CORPORATE ACTIONS APRIL 2025", "GTCO")
+    assert e.dividend_per_share == 7.03 and e.qualification_date == "2025-04-15" and e.payment_date == "2025-04-24"
+    assert e.unverified and e.confidence != "high"
