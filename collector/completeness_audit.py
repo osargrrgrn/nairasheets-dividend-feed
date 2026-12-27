@@ -25,7 +25,19 @@ def amt(x):
     try: return round(float(x), 4)
     except Exception: return 0.0
 
-def audit_one(item):
+def audit_one(item, timeout=150):
+    """Each document is read in its own process with a hard time limit, so one huge scan cannot stall the audit."""
+    import subprocess, sys as _s
+    url, title, state = item
+    try:
+        p = subprocess.run([_s.executable, "-m", "collector.completeness_audit", "--one", url, title, state], capture_output=True, text=True, timeout=timeout, cwd=str(ROOT))
+        line = [l for l in p.stdout.splitlines() if l.startswith("{")]
+        if line: return json.loads(line[-1])
+        return {"doc": doc_no(url), "state_before": state, "title": title, "url": url, "result": "read_failed: no output " + p.stderr[-60:].replace("\n", " ")}
+    except subprocess.TimeoutExpired:
+        return {"doc": doc_no(url), "state_before": state, "title": title, "url": url, "result": f"read_failed: over {timeout}s"}
+
+def read_one(item):
     url, title, state = item
     out = {"doc": doc_no(url), "state_before": state, "title": title, "url": url, "amount": "", "qualification": "", "payment": "", "type": "", "unverified": "", "doc_type": "", "result": ""}
     try:
@@ -40,6 +52,8 @@ def audit_one(item):
     return out
 
 def main():
+    if sys.argv[1] == "--one":
+        print(json.dumps(read_one((sys.argv[2], sys.argv[3], sys.argv[4])))); return
     lo = int(sys.argv[1]); hi = int(sys.argv[2]) if len(sys.argv) > 2 else 10**9
     outp = sys.argv[3] if len(sys.argv) > 3 else "completeness_audit.csv"
     state = json.load(open(ROOT / "collector_state.json"))["processed"]
@@ -51,7 +65,7 @@ def main():
     delivered_urls = {r["source_url"] for r in pub + pend}
     delivered = {(r["ticker"], amt(r["dividend_per_share"])) for r in pub}
     res = []
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(4) as ex:
         for i, o in enumerate(ex.map(audit_one, items), 1):
             if o["result"] == "amount_found":
                 key = (o.get("ticker", ""), amt(o["amount"]))
@@ -59,7 +73,7 @@ def main():
             else: o["delivered"] = ""
             res.append(o)
             if o["result"] == "amount_found": print(f"CANDIDATE doc {o['doc']} {o.get('ticker')} {o['amount']} q={o['qualification']} p={o['payment']} delivered={o['delivered']} | {o['title'][:80]}", flush=True)
-            if i % 25 == 0: print(f"... {i}/{len(items)}", flush=True)
+            if i % 5 == 0: print(f"... {i}/{len(items)}", flush=True)
     fields = ["doc", "state_before", "ticker", "title", "doc_type", "result", "amount", "qualification", "payment", "type", "unverified", "delivered", "url"]
     with open(outp, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore"); w.writeheader(); w.writerows(res)
