@@ -330,6 +330,7 @@ def enrich_from_pending(candidate, pending):
 
     if float(candidate.dividend_per_share or 0) <= 0:
         candidate.dividend_per_share = float(pending.get("dividend_per_share") or 0)
+        if candidate.dividend_per_share > 0: candidate.confidence = "review"  # borrowed, not read from this document
 
     if not candidate.currency:
         candidate.currency = pending.get("currency") or "NGN"

@@ -1,0 +1,40 @@
+check,event_id,ticker,payment_date,per_share,status,related,why
+currency_label_conflict,7aaba5aaf850cf0c,AIRTELAFRI,2024-07-26,0.035699999999999996,declared,,dollar-sized amount labelled NGN
+currency_label_conflict,546aae06aad16040,AIRTELAFRI,2024-12-13,0.035699999999999996,declared,,dollar-sized amount labelled NGN
+long_qualification_to_payment_gap,546aae06aad16040,AIRTELAFRI,2024-12-13,0.035699999999999996,declared,,175 days between qualification and payment
+fund_notice_on_operating_company,30e47c39ecf0e950,STANBIC,2025-02-28,1.5,proposed,,source title names a fund or ETF but the ticker is STANBIC: STANBIC IBTC ASSET MANAGEMENT LIMITED-ETF 30 2024 FINAL DIVIDEND DISTRIBUTION CORPORATE AC
+long_qualification_to_payment_gap,d4dcbfe7c654bed2,UHOMREIT,2025-06-13,0.050499999999999996,declared,,164 days between qualification and payment
+currency_label_conflict,60db6541c7f8a430,AIRTELAFRI,2025-07-25,0.023799999999999998,declared,,dollar-sized amount labelled NGN
+currency_label_conflict,72e4b6777e966353,AIRTELAFRI,2025-12-12,0.023799999999999998,declared,,dollar-sized amount labelled NGN
+fund_notice_on_operating_company,4df7919b7c60c79d,MREIF,2026-02-27,3.7468,proposed,,source title names a fund or ETF but the ticker is MREIF: MOFI REAL ESTATE INVESTMENT FUND-DIVIDEND ANNOUNCEMENT - MREIF H2 2025 CORPORATE ACTIONS M
+long_qualification_to_payment_gap,4de70d0efb16924b,AFRIPRUD,2026-04-02,0.5,declared,,748 days between qualification and payment
+implausible_amount,085a97fe3955c3da,ETI,2026-06-24,0.0016,declared,,amount 0.0016
+fund_notice_on_operating_company,05436c6d9a657b01,MREIF,2026-07-15,2.8022,proposed,,source title names a fund or ETF but the ticker is MREIF: MOFI REAL ESTATE INVESTMENT FUND-DIVIDEND ANNOUNCEMENT - MREIF H1 2026 CORPORATE ACTIONS J
+long_qualification_to_payment_gap,0aa0091b907afa02,AFRIPRUD,2026-07-20,0.1,proposed,,346 days between qualification and payment
+fund_notice_on_operating_company,6cb8818a4f94294f,CNIF,2026-07-28,8.985,declared,,source title names a fund or ETF but the ticker is CNIF: CORONATION INFRASTRUCTURE FUND - H1 2026 Distribution Announcement
+long_qualification_to_payment_gap,7534eaba07aed04c,ABCTRANS,2026-11-13,0.06,declared,,175 days between qualification and payment
+long_qualification_to_payment_gap,3528f6ab7d9e7a9b,AIRTELAFRI,2026-12-11,0.031,declared,,175 days between qualification and payment
+currency_label_conflict,6f8a97a2cb0a270b,AIRTELAFRI,2026-12-11,0.031,declared,,dollar-sized amount labelled NGN
+different_amounts_nearby_dates,da5e31cb116a242e,GTCO,2024-05-09,0.5,declared,b066187c16665465,"0.5 against 2.7 within 0 days (revision, a second distribution or an error)"
+same_amount_nearby_dates,a5b9c657c8db5d40,GTCO,2026-05-20,8.1176,declared,762ca95640aa16d9,same amount as 762ca95640aa16d9 within 22 days (a revised date can leave the old row behind)
+different_amounts_nearby_dates,9a0f8d3de0a9f442,FIDELITYBK,2024-05-16,0.25,proposed,e8ad60aaa09f47c6,"0.25 against 0.6 within 0 days (revision, a second distribution or an error)"
+half_or_double_of_neighbour,4b4c9fddc81d424f,STANBIC,2025-05-16,3.0,proposed,9fef542e6f436b2c,3.0 against 1.5 within 0 days (possible nominal-value halving or doubling)
+half_or_double_of_neighbour,0029978d9a9aeffb,STANBIC,2026-05-26,4.0,proposed,d98e45c4ed92a86b,4.0 against 2.0 within 0 days (possible nominal-value halving or doubling)
+different_amounts_nearby_dates,64bf4e12c4eff097,PRESCO,2026-09-15,14.66,declared,4268ce12e9be89c3,"14.66 against 10.0 within 19 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,cca9e79f4688bb02,AIICO,2026-06-05,0.12,declared,2f5f51115658e7c7,"0.12 against 0.07 within 0 days (revision, a second distribution or an error)"
+same_amount_nearby_dates,1f8f73504522fde1,AIRTELAFRI,2024-07-26,0.035699999999999996,declared,7aaba5aaf850cf0c,same amount as 7aaba5aaf850cf0c within 0 days (a revised date can leave the old row behind)
+same_amount_nearby_dates,6f8a97a2cb0a270b,AIRTELAFRI,2026-12-11,0.031,declared,3528f6ab7d9e7a9b,same amount as 3528f6ab7d9e7a9b within 0 days (a revised date can leave the old row behind)
+different_amounts_nearby_dates,1955bb6836d11fab,IKEJAHOTEL,2025-09-05,0.03,proposed,4c48b1ee326810ec,"0.03 against 0.15 within 35 days (revision, a second distribution or an error)"
+same_amount_nearby_dates,f3a4575b8af3d742,IKEJAHOTEL,2026-08-03,0.3,proposed,0b6bb24028cbaf60,same amount as 0b6bb24028cbaf60 within 10 days (a revised date can leave the old row behind)
+half_or_double_of_neighbour,4fe3c386a227a29d,IKEJAHOTEL,2026-08-14,0.15,declared,0b6bb24028cbaf60,0.15 against 0.3 within 21 days (possible nominal-value halving or doubling)
+different_amounts_nearby_dates,4ab8d7771648b26a,IKEJAHOTEL,2026-09-04,0.03,proposed,0b6bb24028cbaf60,"0.03 against 0.3 within 42 days (revision, a second distribution or an error)"
+half_or_double_of_neighbour,4fe3c386a227a29d,IKEJAHOTEL,2026-08-14,0.15,declared,f3a4575b8af3d742,0.15 against 0.3 within 11 days (possible nominal-value halving or doubling)
+different_amounts_nearby_dates,4ab8d7771648b26a,IKEJAHOTEL,2026-09-04,0.03,proposed,f3a4575b8af3d742,"0.03 against 0.3 within 32 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,4ab8d7771648b26a,IKEJAHOTEL,2026-09-04,0.03,proposed,4fe3c386a227a29d,"0.03 against 0.15 within 21 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,ef23c6fe0078a2a7,AFRIPRUD,2026-04-02,0.4,declared,4de70d0efb16924b,"0.4 against 0.5 within 0 days (revision, a second distribution or an error)"
+same_amount_nearby_dates,592118dc786c555a,TRANSCORP,2026-05-19,0.4,proposed,b19d82e2a5be495c,same amount as b19d82e2a5be495c within 11 days (a revised date can leave the old row behind)
+different_amounts_nearby_dates,c032e17d0ba8d42f,TRANSCORP,2026-05-19,1.6,declared,b19d82e2a5be495c,"1.6 against 0.4 within 11 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,c032e17d0ba8d42f,TRANSCORP,2026-05-19,1.6,declared,592118dc786c555a,"1.6 against 0.4 within 0 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,97b2ef0b95c3ce9f,BUAFOODS,2026-07-15,13.0,declared,02085998b5aa1c5b,"13.0 against 28.0 within 0 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,a5c131d0ac208c06,UHOMREIT,2025-06-27,5.05,declared,d4dcbfe7c654bed2,"5.05 against 0.050499999999999996 within 14 days (revision, a second distribution or an error)"
+same_amount_nearby_dates,e88117ac917c79bd,PZ,2026-11-06,2.5,declared,e950d7ce60e10903,same amount as e950d7ce60e10903 within 7 days (a revised date can leave the old row behind)

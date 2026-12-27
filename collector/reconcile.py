@@ -274,6 +274,8 @@ def reconcile_evidence(
         amount = _float(best.get("dividend_per_share"))
         if amount > 0:
             candidate.dividend_per_share = amount
+            # a borrowed amount was never read from this document, so a person must check it before it is trusted
+            candidate.confidence = "review"
 
     if not getattr(candidate, "currency", ""):
         candidate.currency = best.get("currency") or "NGN"

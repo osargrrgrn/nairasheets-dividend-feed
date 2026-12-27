@@ -1,3 +1,4 @@
+import re
 ALIASES = {
     "NIGERIAN EXCHANGE GROUP PLC": "NGXGROUP",
     "GUARANTY TRUST HOLDING COMPANY PLC": "GTCO",
@@ -70,6 +71,7 @@ ALIASES = {
     "MUTUAL BENEFITS ASSURANCE PLC": "MBENEFIT",
     "ECOBANK TRANSNATIONAL INCORPORATED": "ETI",
     "STANBIC IBTC ETF 30": "STANBICETF30",
+    "STANBIC IBTC ASSET MANAGEMENT LIMITED ETF 30": "STANBICETF30",
     "SIAML PENSION ETF 40": "SIAML40ETF",
     "CHAPEL HILL DENHAM": "NIDF",
     "TOTALENERGIES MARKETING NIGERIA PLC": "TOTAL",
@@ -98,6 +100,19 @@ def normalize(value: str) -> str:
         .replace("-", " ")
         .split()
     )
+
+_FUND_TITLE = re.compile(r"\b(ETF|FUND|REIT|UNIT TRUST|ASSET MANAGEMENT)\b")
+
+def guard_ticker(ticker: str, title: str, company_name: str = "") -> str:
+    """A ticker hint (for example from a keyword search for 'stanbic') must never claim a fund or ETF notice that is about another instrument.
+    Pass 3.8.3: NGX document 43220 (Stanbic IBTC ETF 30 unit distribution) was stored against STANBIC, the ordinary shares."""
+    if not ticker or not title: return ticker
+    t = normalize(title)
+    if not _FUND_TITLE.search(t): return ticker
+    if company_name and normalize(company_name) in t: return ticker
+    resolved = resolve_ticker("", title)
+    if resolved: return resolved
+    return ""   # a fund notice whose instrument we cannot identify is not attached to an operating company
 
 def resolve_ticker(company: str, title: str = "") -> str:
     hay = normalize(f"{company} {title}")

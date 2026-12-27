@@ -69,9 +69,45 @@ def classify_document(source_title: str, text: str) -> str:
     if ca_score>0: return "mixed"
     return "unknown"
 
+# Amounts written in words ("three hundred kobo per ordinary share", "Two Naira Twenty Kobo") used to parse as nothing,
+# after which the pipeline borrowed an amount from a neighbouring row (the Stanbic 1.50 / 2.00 errors, Pass 3.8.3).
+_UNITS={"zero":0,"one":1,"two":2,"three":3,"four":4,"five":5,"six":6,"seven":7,"eight":8,"nine":9,"ten":10,"eleven":11,"twelve":12,"thirteen":13,"fourteen":14,"fifteen":15,"sixteen":16,"seventeen":17,"eighteen":18,"nineteen":19}
+_TENS={"twenty":20,"thirty":30,"forty":40,"fifty":50,"sixty":60,"seventy":70,"eighty":80,"ninety":90}
+_NUMWORD=r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|and)"
+_NUMWORDS=rf"{_NUMWORD}(?:[\s-]+{_NUMWORD}){{0,7}}"
+def words_to_int(phrase: str):
+    """'three hundred' -> 300, 'two hundred and fifty' -> 250, 'twenty-five' -> 25. None if it is not a clean number."""
+    total=0; cur=0; seen=False
+    for w in re.split(r"[\s-]+",phrase.strip().lower()):
+        if w=="and": continue
+        if w in _UNITS: cur+=_UNITS[w]
+        elif w in _TENS: cur+=_TENS[w]
+        elif w=="hundred":
+            if cur==0: return None
+            cur*=100
+        elif w=="thousand":
+            if cur==0: return None
+            total+=cur*1000; cur=0
+        else: return None
+        seen=True
+    return total+cur if seen else None
+
+def normalize_number_words(text: str) -> str:
+    def naira_kobo(m):
+        n=words_to_int(m.group("n")); k=words_to_int(m.group("k"))
+        if n is None or k is None or k>99: return m.group(0)
+        return f"N{n}.{k:02d}"
+    text=re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+naira\s+(?:and\s+)?(?P<k>{_NUMWORDS})\s+kobo\b",naira_kobo,text)
+    def naira_only(m):
+        n=words_to_int(m.group("n")); return f"N{n}" if n is not None else m.group(0)
+    text=re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+naira\b(?!\s+\w*\s*kobo)",naira_only,text)
+    def kobo_only(m):
+        n=words_to_int(m.group("n")); return f"{n} kobo" if n is not None else m.group(0)
+    return re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+kobo\b",kobo_only,text)
+
 def normalize_ngx_dividend_text(text: str) -> str:
     """Normalize common NGX/PDF extraction and OCR quirks."""
-    text=text or ""
+    text=normalize_number_words(text or "")
     text=re.sub(r'(\d{1,2})[\u201c\u201d\u2018\u2019"\']+\s*(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)',lambda m:m.group(1)+"th "+m.group(2),text,flags=re.I)
     text=re.sub(r'(\d{1,2})[\u201c\u201d\u2018\u2019"\']+\s+day\s+of',lambda m:m.group(1)+"th day of",text,flags=re.I)
     text=re.sub(r"(?i)\b(\d)\s+(\d)\s+(kobo|kobos|k)\b",lambda m:f"{m.group(1)}{m.group(2)} {m.group(3)}",text)
@@ -129,6 +165,7 @@ def first_match(patterns,text,flags=re.I|re.S):
     return ""
 
 def infer_currency_and_dps(text: str, doc_type: str="unknown"):
+    text=normalize_number_words(text or "")
     windows=dividend_context_windows(text)
     if doc_type in ("financial_statement","agm"): windows=[w for w in windows if window_has_current_dividend_evidence(w)]
     if not windows: return "",None
@@ -246,6 +283,8 @@ def infer_status(text: str)->str:
     return "declared"
 
 def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: str=""):
+    from .tickers import guard_ticker
+    ticker=guard_ticker(ticker,source_title,_TICKER_TO_COMPANY.get((ticker or "").upper().strip(),""))
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); currency,dps=infer_currency_and_dps(text,doc_type)
     qualification=extract_qualification_date(text); payment=extract_payment_date(text); closure=extract_closure_date(text); announcement=extract_announcement_date(text)
     company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(text); status=infer_status(text)
