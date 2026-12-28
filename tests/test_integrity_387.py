@@ -53,7 +53,8 @@ def test_credit_check_flags_extra_amount_and_keeps_two_genuine_interims():
             dict(ticker="PRESCO", dividend_per_share="20", qualification_date="2025-11-07", payment_date="2025-11-21"),
             dict(ticker="PRESCO", dividend_per_share="10", qualification_date="2025-11-07", payment_date="2025-11-21")]
     out = credit_check.check(ref, feed)
-    assert credit_check.summary(out) == {"reference": 3, "exact": 3, "conflict_free": 2, "exact_with_extra_rows": 1}
+    sm = credit_check.summary(out)
+    assert (sm["reference"], sm["exact"], sm["conflict_free"], sm["exact_with_extra_rows"]) == (3, 3, 2, 1)
     assert out[0]["extra"] and not out[1]["extra"] and not out[2]["extra"]
 
 
@@ -70,3 +71,13 @@ def test_resolution_with_a_past_interim_is_not_typed_interim():
          "at the close of business on June 12, 2024, bringing total dividend paid for the 2023 financial year to 80 Kobo, having paid an interim dividend of 15Kobo.")
     e = _one(t, "CUSTODIAN INVESTMENT PLC ANNUAL GENERAL MEETING RESOLUTIONS", "CUSTODIAN")
     assert e.dividend_per_share == 0.65 and e.dividend_type != "interim"
+
+
+def test_credit_check_catches_identical_duplicates_and_wrong_currency():
+    ref = [dict(ticker="ZENITHBANK", amount="4", qual="2025-04-10", pay="2025-04-30"), dict(ticker="AIRTELAFRI", amount="0.05", qual="2025-06-01", pay="2025-07-01", currency="USD")]
+    row = dict(ticker="ZENITHBANK", dividend_per_share="4", currency="NGN", qualification_date="2025-04-10", payment_date="2025-04-30")
+    air = dict(ticker="AIRTELAFRI", dividend_per_share="0.05", currency="NGN", qualification_date="2025-06-01", payment_date="2025-07-01")
+    out = credit_check.check(ref, [row, dict(row), air])
+    sm = credit_check.summary(out)
+    assert sm["exact"] == 1 and sm["conflict_free"] == 0 and sm["identical_duplicates"] == 1 and sm["wrong_currency_only"] == 1
+    assert sm["reference_currency_unverified"] == 1

@@ -142,6 +142,9 @@ def main():
         print("ROW", r["ticker"], r["dividend_per_share"], r["currency"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["confidence"], r["source_url"].split("/")[-1][:60])
     for r in pend:
         print("PENDROW", r.get("ticker"), r.get("dividend_per_share"), r.get("currency"), r.get("dividend_type"), r.get("qualification_date"), r.get("payment_date"), r.get("status"), r.get("confidence"), (r.get("source_url") or "").split("/")[-1][:60], "|", (r.get("unverified") or "")[:120])
+    import hashlib
+    lines = sorted(f"{r['ticker']}|{r['dividend_per_share']}|{r['currency']}|{r['dividend_type']}|{r['qualification_date']}|{r['payment_date']}|{r['status']}" for r in pub)
+    print("ROWHASH", hashlib.sha1("\n".join(lines).encode()).hexdigest()[:16], "rows", len(lines), "(same value on two runs over the same cached text = repeatable)")
     for f in ("docs/dividend_revisions.csv",):
         for r in rows(ROOT / f):
             print("REVISION", r)
