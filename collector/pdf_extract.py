@@ -42,6 +42,14 @@ def _ocr_pdf_bytes(pdf_bytes: bytes) -> str:
         return ""
 
 
+def download_pdf_text_ex(url: str, budget_s: int = 300):
+    """Like download_pdf_text but reads page by page with selective OCR and reports how much was really read."""
+    from .page_reader import read_pdf
+    r = requests.get(url, timeout=45, headers=HEADERS)
+    r.raise_for_status()
+    return read_pdf(r.content, budget_s=budget_s)
+
+
 def download_pdf_text(url: str) -> str:
     r = requests.get(url, timeout=45, headers=HEADERS)
     r.raise_for_status()
