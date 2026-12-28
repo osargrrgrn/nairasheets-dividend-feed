@@ -18,9 +18,24 @@ PAY = [
     r"pay a dividend of \d+ kobo each on\s+",
 ]
 REGISTER = r"register of (?:members|the bank) (?:as )?at the close of business on\s+"
-PERIOD = r"(?:period|year|quarter|months) ended\s*:?\s*"
+PERIOD = r"(?:(?:period|year|quarter|months) ended|distribution period)\s*:?\s*"
 AMOUNT = (r"\b(?:dividend|distribution) (?:in the sum of |of )?"
           r"(N|₦|NGN)\s*(\d+(?:\.\d+)?)\s*(?:per|for every)\b")
+
+# Other wordings of the same per-share amount seen in real notices. Each must name a naira (or kobo) amount directly tied to "per share/unit"
+# or "for every share/unit". An amount found this way only corroborates; it never replaces the parser's amount.
+PER = r"(?:per|for every)\s*(?:one\s*)?(?:ordinary\s*)?(?:\d+\s*(?:k|kobo)\s*)?(?:ordinary\s*)?(?:share|unit)"
+AMOUNT_NAIRA = r"(?:N|₦|NGN)\s*(\d+(?:\.\d+)?)\s*k?\s*(?:kobo)?\s*(?:\([^)]{0,40}\)\s*)?(?:gross\s*)?" + PER
+AMOUNT_KOBO = r"(?<![\d.])(\d+)\s*kobo\s*(?:\([^)]{0,40}\)\s*)?(?:gross\s*)?" + PER
+
+
+def corroborating_amounts(body):
+    """Distinct per-share amounts stated in the text (naira, or kobo converted). OCR splits such as '0. 22' are rejoined first."""
+    t = re.sub(r"(\d)\.\s+(\d)", r"\1.\2", body)
+    found = {Decimal(m) for m in re.findall(AMOUNT_NAIRA, t, re.I)}
+    found |= {Decimal(m) / 100 for m in re.findall(AMOUNT_KOBO, t, re.I)}
+    found |= {Decimal(m[1]) for m in re.findall(AMOUNT, t, re.I)}
+    return found
 
 
 def dates(pattern, text):
@@ -50,8 +65,8 @@ def extract(text, url, title, hint=""):
     if not amount and len(prior) == 1:
         amount = Decimal(prior[0])/100
         issues.append("resolution amount requires verification")
-    amounts = [Decimal(m[1]) for m in re.findall(AMOUNT, body, re.I)]
-    if amount <= 0 or amounts != [amount]:
+    amounts = corroborating_amounts(body)
+    if amount <= 0 or amounts != {amount}:
         issues.append("no single corroborating naira amount")
     periods = {d for d,_ in dates(PERIOD,body)}
     period = next(iter(periods)) if len(periods)==1 else ""
@@ -59,7 +74,8 @@ def extract(text, url, title, hint=""):
         issues.append("period missing or ambiguous")
     if event.dividend_type not in ("interim","final","special","distribution"):
         issues.append("unresolved dividend type")
-    if not re.search(r"subject to.{0,80}approval|recommended (?:a |an )?(?:final |interim )?dividend",body,re.I):
+    # The standard exchange notice carries a "Proposed Dividend/Distribution" heading and says the payment is subject to withholding tax and approval.
+    if not re.search(r"subject to.{0,200}approval|\bproposed (?:interim |final )?(?:dividend|distribution)\b|recommended (?:a |an )?(?:final |interim )?dividend",body,re.I):
         issues.append("proposal status requires confirmation")
     if re.search(r"\b(?:approved|resolved|declared|ratified|was paid|not recommended|no dividend)\b",body,re.I):
         issues.append("check lifecycle")
@@ -152,18 +168,41 @@ def audit(items, read, as_of=None):
         if len(rows)>1:
             for row in rows:
                 row["issues"].append("multiple notices for period and type")
-    revisions = set()
+    # A revision notice (change, postponement, cancellation...) blocks only the event it is about: same issuer, and either the same
+    # period or dates within 60 days of the revision's own dates. A revision whose dates could not be read blocks the issuer's notices
+    # filed in the 150 days before it. Other years of the same issuer are not blocked.
+    revs = []
     for row in records:
         if re.search(r"\b(change|amended|revised|rescheduled|postponed|cancelled|withdrawn|correction)\b",
                      row["title"].replace("_"," "),re.I):
             issuer = row.get("ticker") or resolve_ticker("",row["title"].replace("_"," "))
             if issuer:
-                revisions.add(issuer)
+                revs.append((issuer,row))
+    def day(v):
+        try: return date.fromisoformat(v)
+        except (TypeError, ValueError): return None
+    def filed(row):
+        from types import SimpleNamespace
+        from .reconcile import document_date
+        return document_date(SimpleNamespace(announcement_date="", source_title=row.get("title","")))
+    def affected(row, issuer, rev):
+        if row is rev or row.get("ticker") != issuer:
+            return row is rev
+        if rev.get("period") and rev.get("period") == row.get("period"):
+            return True
+        rd = [day(rev.get(k)) for k in ("qualification","payment") if day(rev.get(k))]
+        wd = [day(row.get(k)) for k in ("qualification","payment") if day(row.get(k))]
+        if rd and wd:
+            return any(abs((a-b).days) <= 60 for a in rd for b in wd)
+        f1, f2 = filed(row), filed(rev)
+        if f1 and f2:
+            return 0 <= (f2-f1).days <= 150
+        return True   # nothing readable to scope the revision with: block the issuer, as before
     for row, item in zip(records, items):
         cutoff = as_of(item) if callable(as_of) else as_of
         if row.get("payment") and row["payment"] < cutoff.isoformat():
             row["issues"].append("past payment date requires lifecycle check")
-        if row.get("ticker") in revisions:
+        if any(affected(row, issuer, rev) for issuer, rev in revs):
             row["issues"].append("issuer has a revision in this batch")
         if not row["issues"]:
             row.update(decision="proposed_preview",status="Proposed")
