@@ -146,7 +146,14 @@ def period_compatible(candidate, row: Mapping, before: int = 75, after: int = 30
     If the document date cannot be established, an undated candidate may not borrow from a dated row."""
     cand=[_iso_date(getattr(candidate,f,"") or "") for f in DATE_FIELDS]; cand=[d for d in cand if d]
     donor=[_iso_date(row.get(f,"") or "") for f in DATE_FIELDS]; donor=[d for d in donor if d]
-    if not donor: return True
+    if not donor:
+        # A donor row with no dates at all (typically a pending row made from an AGM notice) used to be accepted from any year, so a 2023 or 2026 amount
+        # could be lent to a 2025 notice. Accept it only when its own document is dated and close to the candidate's document.
+        from types import SimpleNamespace
+        donor_doc=document_date(SimpleNamespace(announcement_date=row.get("announcement_date","") or "",source_title=row.get("source_title","") or ""))
+        cand_doc=document_date(candidate) or (min(cand) if cand else None)
+        if donor_doc is None or cand_doc is None: return False
+        return -before<=(donor_doc-cand_doc).days<=after or -after<=(donor_doc-cand_doc).days<=before
     if cand: return min(abs((a-b).days) for a in cand for b in donor)<=180
     doc=document_date(candidate)
     if doc is None: return False

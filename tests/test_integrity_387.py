@@ -81,3 +81,16 @@ def test_credit_check_catches_identical_duplicates_and_wrong_currency():
     sm = credit_check.summary(out)
     assert sm["exact"] == 1 and sm["conflict_free"] == 0 and sm["identical_duplicates"] == 1 and sm["wrong_currency_only"] == 1
     assert sm["reference_currency_unverified"] == 1
+
+
+def test_undated_pending_row_from_another_year_cannot_lend_its_amount():
+    from types import SimpleNamespace
+    from collector.reconcile import period_compatible
+    cand = SimpleNamespace(qualification_date="2026-05-08", payment_date="2026-05-21", closure_date="", announcement_date="", source_title="BUA CEMENT PLC- NOTICES OF ANNUAL GENERAL MEETING (AGM) APRIL 2026")
+    old = {"ticker": "BUACEMENT", "dividend_per_share": "2.8", "qualification_date": "", "payment_date": "", "closure_date": "", "announcement_date": "",
+           "source_title": "BUA CEMENT PLC RESOLUTIONS PASSED AT THE ANNUAL GENERAL MEETING CORPORATE ACTIONS AUGUST 2023"}
+    assert not period_compatible(cand, old)
+    undated_no_title = dict(old, source_title="")
+    assert not period_compatible(cand, undated_no_title)
+    near = dict(old, source_title="BUA CEMENT PLC DIVIDEND ANNOUNCEMENT CORPORATE ACTIONS APRIL 2026")
+    assert period_compatible(cand, near)
