@@ -82,10 +82,20 @@ def main():
         url = sp._to_url(r.get("ServerRelativeUrl") or f"{sp.FOLDER}/{r['Name']}")
         t = re.sub(r"\s+", " ", download_pdf_text(url) or "")
         print(f"\n### {w} {r['Name'][:140]} chars={len(t)}")
+        try:
+            from .parse import parse_dividend_pdf
+            from .tickers import resolve_ticker
+            title = sp._title_from_url(url) if hasattr(sp, "_title_from_url") else r["Name"]
+            from .discover import _title_from_url
+            title = _title_from_url(url)
+            ev = parse_dividend_pdf(t, url, title, resolve_ticker("", title) or "")
+            print(f"  PARSED amount={ev.dividend_per_share} {ev.currency} type={ev.dividend_type} qual={ev.qualification_date} pay={ev.payment_date} status={ev.status} conf={ev.confidence} unverified={ev.unverified}")
+        except Exception as exc:
+            print("  PARSE ERROR", repr(exc))
         if w.endswith("!") or True:
             seen = -999
             for m in re.finditer(r"(?i)dividend|distribution", t):
-                if m.start() - seen < 700:
+                if m.start() - seen < 700 or seen > 2000:
                     continue
                 seen = m.start()
                 print("  ..", t[max(0, m.start() - 250): m.start() + 450])
