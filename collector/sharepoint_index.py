@@ -62,7 +62,7 @@ CATEGORY_SUFFIX_RE = re.compile(r"_?CORPORATE[_ ]ACTIONS?[_ ][A-Z]+[_ ]20\d\d(?:
 
 # Titles that are dividend events or contain the dividend decision.
 TIER1_RE = re.compile(
-    r"DIVIDEND|DISTRIBUTION|NGX[_ ]NOTIFICATION|QUALIFICATION|"
+    r"DIVIDEND|DISTRIBUTION|UNIT[_ ]?HOLDER|NIDF|NGX[_ ]NOTIFICATION|QUALIFICATION|"
     r"CORPORATE[_ ]ACTIONS?[_ ]ANNOUNCEMENT|CORPORATE[_ ]ACTION[_ ](?:FY|20\d\d|\d{4})|"
     r"CORPORATE[_ ]ACTION$",
     re.I,

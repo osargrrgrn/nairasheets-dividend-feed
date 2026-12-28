@@ -247,3 +247,24 @@ def test_feed_health_runs_without_network_and_ages_items(tmp_path):
     assert any(i["age_hours"] >= 48 for i in items2)
     md = render(items2, counts, t0 + timedelta(hours=50), {"GTCO"})
     assert "Older Than 48 Hours" in md and "Pending Or Quarantined For Your Holdings" in md
+
+
+# ---- Pass 3.8.5: payment-date wording and amount repairs found by the benchmark ----
+import pytest
+from collector.parse import normalize_ngx_dividend_text as _n, extract_payment_date as _ep, infer_currency_and_dps as _inf
+
+@pytest.mark.parametrize("text,expected", [
+    ("Qualification Date Monday, June 9, 2025 Payment Date By Monday, June 23, 2025, dividends will be paid electronically", "2025-06-23"),
+    ("Payment Date On 20 th of May 2026, dividends will be paid electronically to shareholders", "2026-05-20"),
+    ("Payment Date On 24 th May 2 02 4 , dividends will be paid electronically to unit holders as at 16 th May , 202 4", "2024-05-24"),
+    ("be and is hereby declared payable on the 22 nd of May 2025, to all shareholders", "2025-05-22"),
+    ("(bringing the total dividend for the financial year ended December 31, 2023 to N4.00K) will be paid via e-mandate on May 8th, 2024, to shareholders", "2024-05-08"),
+    ("Payment Date February 6, 2025 The distribution will be paid electronically to Unitholders", "2025-02-06"),
+])
+def test_payment_date_wordings(text, expected):
+    assert _ep(_n(text)) == expected
+
+def test_ocr_naira_sign_with_kobo_suffix_gives_gtco_11_76():
+    t = ("Proposed Dividend A Final Dividend in the sum of 811.76 kobo per Ordinary Share of 50 Kobo, announced a final dividend at a rate of N11.76 per Ordinary Share of 50 Kobo "
+         "(bringing total Dividend paid for the 2025 Financial Year to N12.76). Qualification date April 13, 2026")
+    assert _inf(_n(t), "corporate_action", None, {})[1] == 11.76

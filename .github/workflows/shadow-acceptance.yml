@@ -1,0 +1,24 @@
+name: Shadow acceptance run (read-only)
+
+# Applies the independent proposed-dividend checks to the notices in data/shadow_manifest.json. Output goes to the job log only.
+# Read-only: no secrets, no commits, no schedule. Runs only when the manifest, the tools or this file change in a pull request, or by hand.
+on:
+  pull_request:
+    paths: ["data/shadow_manifest.json", ".github/workflows/shadow-acceptance.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
+      - run: pip install -r requirements.txt
+      - run: python -u -m collector.shadow_run data/shadow_manifest.json shadow.json

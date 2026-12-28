@@ -108,7 +108,7 @@ def normalize_number_words(text: str) -> str:
 NAIRA_WITH_KOBO_SUFFIX=re.compile(r"(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})\s*kobo\b(?=\s+per\b)",re.I)
 
 # OCR reads the naira sign as the digit 8: "Final Dividend in the sum of 87.03 per Ordinary Share" is N7.03.
-OCR_NAIRA_AS_EIGHT=re.compile(r"(?i)\b(in\s+the\s+sum\s+of|dividend\s+of|dividend\s+per\s+share\s+of)\s+8(\d{1,2}\.\d{2})(?=\s+per\s+(?:ordinary\s+)?share)")
+OCR_NAIRA_AS_EIGHT=re.compile(r"(?i)\b(in\s+the\s+sum\s+of|dividend\s+of|dividend\s+per\s+share\s+of)\s+8(\d{1,2}\.\d{2})(?=(?:\s+kobo)?\s+per\s+(?:ordinary\s+)?share)")
 
 def normalize_ngx_dividend_text(text: str) -> str:
     """Normalize common NGX/PDF extraction and OCR quirks."""
@@ -116,8 +116,12 @@ def normalize_ngx_dividend_text(text: str) -> str:
     # "N1.56kobo per ordinary share": the N sign and a decimal point make this naira (a stray "kobo" suffix), not 1.56 kobo
     text=NAIRA_WITH_KOBO_SUFFIX.sub(lambda m:"N"+m.group(1),text or "")
     text=normalize_number_words(text or "")
+    # "1 6th May 202 4", "24th May 2 02 4": digits of a day or year split by spaces
+    _M="(?:January|February|March|April|May|June|July|August|September|October|November|December)"
+    text=re.sub(r"\b([0-3])\s([0-9])(st|nd|rd|th)\b",r"\1\2\3",text)
+    text=re.sub(rf"(?i)\b({_M})\s*,?\s+(2)\s?(0)\s?(\d)\s?(\d)\b",lambda m:f"{m.group(1)} {m.group(2)}{m.group(3)}{m.group(4)}{m.group(5)}",text)
     # PDF text often splits ordinals from their number: "21 st August 2025", "11 th September"
-    text=re.sub(r"(?i)\b(\d{1,2})\s+(st|nd|rd|th)\b(?=\s+(?:day\s+of\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December))",r"\1\2",text)
+    text=re.sub(r"(?i)\b(\d{1,2})\s+(st|nd|rd|th)\b(?=\s+(?:day\s+of\s+|of\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December))",r"\1\2",text)
     text=re.sub(r'(\d{1,2})[\u201c\u201d\u2018\u2019"\']+\s*(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)',lambda m:m.group(1)+"th "+m.group(2),text,flags=re.I)
     text=re.sub(r'(\d{1,2})[\u201c\u201d\u2018\u2019"\']+\s+day\s+of',lambda m:m.group(1)+"th day of",text,flags=re.I)
     text=re.sub(r"(?i)\b(\d)\s+(\d)\s+(kobo|kobos|k)\b",lambda m:f"{m.group(1)}{m.group(2)} {m.group(3)}",text)
@@ -258,9 +262,11 @@ def extract_qualification_date(text: str)->str:
     return iso_date(first_match(wider_patterns,text))
 
 def extract_payment_date(text: str)->str:
-    patterns=[rf"\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be|is\s+to\s+be)\s+(?:paid|credited|remitted)",rf"(?:payment|distribution)\s+date[^.]{{0,100}}?(?:will\s+be|shall\s+be|is)\s+{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+{DATE_TOKEN}",
+    patterns=[rf"\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be|is\s+to\s+be)\s+(?:paid|credited|remitted)",rf"(?:payment|distribution)\s+date[^.]{{0,100}}?(?:will\s+be|shall\s+be|is)\s+{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+|by\s+|no\s+later\s+than\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+(?:the\s+)?{DATE_TOKEN}",
         # Verb before date; do not cross register or qualification wording.
-        rf"(?:dividends?|distributions?)\s+(?:will|shall)\s+be\s+(?:paid|credited|remitted)(?:(?!register|close\s+of\s+business)[^.]){{0,60}}?\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}"]
+        rf"(?:dividends?|distributions?)\s+(?:will|shall)\s+be\s+(?:paid|credited|remitted)(?:(?!register|close\s+of\s+business)[^.]){{0,60}}?\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}",
+        # the subject can be far from the verb: "(bringing the total to N4.00K) will be paid via e-mandate on May 8th, 2024"
+        rf"\)\s*(?:will|shall)\s+be\s+(?:paid|credited|remitted)(?:(?!register|close\s+of\s+business)[^.]){{0,60}}?\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}"]
     return first_date(patterns,text)
 
 def extract_closure_date(text: str)->str:
