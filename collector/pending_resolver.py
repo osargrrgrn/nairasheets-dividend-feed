@@ -1,3 +1,4 @@
+import os
 """
 collector/pending_resolver.py — Patch 45 (Tiered Publication Rules)
 
@@ -451,6 +452,10 @@ def resolve_pending_events(pending_rows, published_rows=None):
 
         # Tier 1 and 2: publish with single source if complete
         # Tier 3: already handled above (needs multi-source)
+        if _ticker(merged) in (os.environ.get("TRACE_TICKERS") or "").split(","):
+            for _r in component:
+                print("TRACE PROMOTE %s %s %s %s %s %s" % (_ticker(_r), _r.get("dividend_per_share"), _r.get("currency"), _r.get("dividend_type"), _r.get("qualification_date"), (_r.get("source_url") or "")[-70:]), flush=True)
+            print("TRACE PROMOTE -> %s %s %s" % (merged.get("dividend_per_share"), merged.get("currency"), merged.get("dividend_type")), flush=True)
         merged["confidence"] = "high" if best_tier == 1 else "medium"
         merged["resolution"] = f"tier{best_tier}_auto_publish"
         # Ensure numeric types
