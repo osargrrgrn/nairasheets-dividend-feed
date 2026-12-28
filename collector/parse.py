@@ -189,9 +189,9 @@ CONFLICT_MARGIN=20
 COMPONENT=re.compile(r"(?i)\b(interim|final|special)\s+(?:dividend|distribution)\s+(?:at\s+a\s+rate\s+of\s+|of\s+|in\s+the\s+(?:sum|amount)\s+of\s+)?\(?(US\$|USD|US|N|₦|NGN)?\s*([0-9]+(?:\.[0-9]+)?)\s*(cents?|kobo)?")
 def dividend_components(windows):
     """One announcement that declares two parts to be paid together (for example an interim and a special dividend in US cents).
-    Returns (currency, {kind: amount in whole currency}) only when two different kinds are named with the same unit."""
+    The two parts must be named next to each other and joined by 'and' / 'plus'. A past interim mentioned beside a new final is not a part."""
     for w in windows:
-        parts={}; unit=None
+        found=[]
         for m in COMPONENT.finditer(w):
             kind=m.group(1).lower(); sym=(m.group(2) or "").upper(); u=(m.group(4) or "").lower(); val=float(m.group(3))
             if u.startswith("cent"): cur,amt="USD",val/100.0
@@ -199,14 +199,17 @@ def dividend_components(windows):
             elif sym in ("N","₦","NGN"): cur,amt="NGN",val
             else: continue
             if amount_not_this_dividend(w,m.start(3)): continue
-            if unit not in (None,cur): parts={}; break
-            unit=cur; parts.setdefault(kind,amt)
-        if len(parts)>=2 and unit: return unit,parts
+            found.append((m,kind,cur,amt))
+        for (m1,k1,c1,a1),(m2,k2,c2,a2) in zip(found,found[1:]):
+            gap=w[m1.end():m2.start()]
+            if k1!=k2 and c1==c2 and len(gap)<=140 and re.search(r"(?i)\b(?:and|plus)\b",gap) and not re.search(r"\.\s+[A-Z]",gap):
+                return c1,{k1:a1,k2:a2}
     return None
 
 # An amount that is written as already paid, as the year's running total, or as a different earlier dividend is not the dividend this notice announces.
-NOT_THIS_DIVIDEND=re.compile(r"(?i)(declared\s+and\s+paid|(?:already|previously)\s+paid|(?:has|have)\s+(?:already\s+)?been\s+paid|(?:was|were)\s+(?:already\s+)?paid|paid\s+an?\s+(?:interim|final|special)\s+(?:dividend|distribution)|bringing\s+(?:the\s+)?total|total\s+(?:dividend|distribution)|in\s+addition\s+to\s+(?:the\s+)?(?:interim|final|special)|aggregate\s+(?:dividend|distribution))")
+NOT_THIS_DIVIDEND=re.compile(r"(?i)(declared\s+and\s+paid|(?:already|previously)\s+paid|(?:has|have)\s+(?:already\s+)?been\s+paid|(?:was|were)\s+(?:already\s+)?paid|paid\s+an?\s+(?:interim|final|special)\s+(?:dividend|distribution)|bringing\s+(?:the\s+)?total|total\s+(?:dividend|distribution)|in\s+addition\s+to\s+(?:the\s+)?(?:interim|final|special)|(?:with|together\s+with)\s+the\s+(?:interim|final|special)\s+(?:dividend|distribution)|having\s+paid\s+an?\s+(?:interim|final|special)|aggregate\s+(?:dividend|distribution))")
 _LAST_PREFIX=""
+PAID_CLAUSE=re.compile(r"(?i)(?:having\s+paid|already\s+paid|previously\s+paid|declared\s+and\s+paid|paid\s+an?|(?:in\s+addition\s+to|together\s+with|with)\s+the)\s+(?:an?\s+|the\s+)?(?:interim|final|special)\s+(?:dividend|distribution)[^.;]{0,90}")
 def amount_not_this_dividend(window,start):
     before=window[max(0,start-110):start]
     cut=max(before.rfind("."),before.rfind(";"))
@@ -365,7 +368,7 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     if _ks: info['kobo_suffix']=_ks.group(0)
     if _o8 and not re.search(rf"(?i)(?:₦|NGN|\bN)\s*{re.escape(_o8.group(2))}(?!\d)",OCR_NAIRA_AS_EIGHT.sub("",_orig)): info['ocr_eight']=_o8.group(0)
     qualification=extract_qualification_date(text); payment=extract_payment_date(text); closure=extract_closure_date(text); announcement=extract_announcement_date(text)
-    company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(text)
+    company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(PAID_CLAUSE.sub("",text)) or infer_dividend_type(text)
     _near=set(re.findall(r"(?i)\b(interim|final|special)\s+(?:dividend|distribution)",_LAST_PREFIX))
     if len(_near)==1 and dtype not in ("distribution",): dtype=_near.pop().lower()
     status=infer_status(text)

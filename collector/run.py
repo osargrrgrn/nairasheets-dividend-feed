@@ -2,6 +2,7 @@ from pathlib import Path
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
 import json
+import os
 import re
 
 from .discover import discover_official_pdfs, title_is_strongly_irrelevant
@@ -981,10 +982,16 @@ def main():
                 processed[url] = "statement_noise"
                 continue
 
+            _trace = [k for k in (os.environ.get("TRACE_DOCS") or "").split(",") if k and k in url]
+            if _trace:
+                print(f"TRACE {url.split('/')[-1][:60]} parsed amount={provisional.dividend_per_share} type={provisional.dividend_type} qual={provisional.qualification_date} pay={provisional.payment_date} conf={provisional.confidence}", flush=True)
+
             matched_pending = find_pending_match(provisional, existing_pending + pending)
 
             if matched_pending:
                 provisional = enrich_from_pending(provisional, matched_pending)
+                if _trace:
+                    print(f"TRACE   enriched from pending {matched_pending.get('event_id')} {matched_pending.get('dividend_per_share')} {matched_pending.get('qualification_date')} -> amount={provisional.dividend_per_share}", flush=True)
 
             evidence_rows = (
                 existing_pending
@@ -1003,6 +1010,8 @@ def main():
 
             if cross_match:
                 cross_document_reconciliations += 1
+                if _trace:
+                    print(f"TRACE   reconciled with {cross_match.get('event_id')} {cross_match.get('dividend_per_share')} {cross_match.get('qualification_date')} {(cross_match.get('source_url') or '').split('/')[-1][:40]} -> amount={provisional.dividend_per_share}", flush=True)
 
             # A lower-quality AGM/financial-statement source can become
             # publishable only when independently corroborated by stronger

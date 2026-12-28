@@ -55,3 +55,18 @@ def test_credit_check_flags_extra_amount_and_keeps_two_genuine_interims():
     out = credit_check.check(ref, feed)
     assert credit_check.summary(out) == {"reference": 3, "exact": 3, "conflict_free": 2, "exact_with_extra_rows": 1}
     assert out[0]["extra"] and not out[1]["extra"] and not out[2]["extra"]
+
+
+def test_final_dividend_is_not_summed_with_an_interim_that_was_already_paid():
+    t = ("IV. Proposed Dividend/Payment Date The Board of Directors are recommending a final dividend of 100 kobo per every 50 kobo ordinary share, payable less Withholding Tax, "
+         "(bringing the total dividend for the year to 120 kobo, with the interim dividend of 20 kobo per every 50 kobo ordinary share already paid). "
+         "If approved the dividend will be paid electronically on 22 May 2025 to shareholders whose names appear on the Register of Members as of 24 April 2025.")
+    e = _one(t, "BERGER PAINTS NIGERIA PLC- NOTICES OF ANNUAL GENERAL MEETING (AGM) APRIL 2025", "BERGER")
+    assert e.dividend_per_share == 1.0 and e.dividend_type == "final"
+
+
+def test_resolution_with_a_past_interim_is_not_typed_interim():
+    t = ("The following resolutions were duly passed: 2. That a dividend payment of 65 Kobo per every 50Kobo ordinary share be and is hereby declared payable to members whose names appear in the Register of Members "
+         "at the close of business on June 12, 2024, bringing total dividend paid for the 2023 financial year to 80 Kobo, having paid an interim dividend of 15Kobo.")
+    e = _one(t, "CUSTODIAN INVESTMENT PLC ANNUAL GENERAL MEETING RESOLUTIONS", "CUSTODIAN")
+    assert e.dividend_per_share == 0.65 and e.dividend_type != "interim"
