@@ -4,6 +4,7 @@ Usage: python -u -m collector.completeness_audit <min_doc_id> [max_doc_id] [out.
 For every document in collector_state.json whose id is in range and whose recorded outcome is a rejection (not_dividend, statement_noise,
 non_actionable_noise, error), the current parser is run on the original PDF. A document is a candidate miss when the parser finds a per-share amount
 and that amount is not already delivered (same ticker and amount in dividends.csv, or the document is already in pending/published)."""
+import re
 import csv, json, re, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -39,6 +40,15 @@ def audit_one(item, timeout=None):
     except subprocess.TimeoutExpired:
         return {"doc": doc_no(url), "state_before": state, "title": title, "url": url, "result": f"read_failed: over {timeout}s"}
 
+def dividend_context(text):
+    """Where the dividend wording sits, so a person can see at a glance why there is no amount. Information only: it never clears a document."""
+    t = re.sub(r"\s+", " ", text)
+    kind = "agenda_or_board_meeting" if re.search(r"board meeting|agenda|to consider|notice of (?:annual )?general meeting|voting rights", t, re.I) else (
+           "financial_statement" if re.search(r"statement of (?:financial position|cash flows)|notes to the financial", t, re.I) else "other")
+    m = re.search(r"dividend|distribution", t, re.I)
+    snip = t[max(0, m.start()-90): m.end()+110] if m else ""
+    return kind + " :: " + snip
+
 def read_one(item):
     url, title, state = item
     out = {"doc": doc_no(url), "state_before": state, "title": title, "url": url, "amount": "", "qualification": "", "payment": "", "type": "", "unverified": "", "doc_type": "", "result": ""}
@@ -51,7 +61,9 @@ def read_one(item):
         out.update(ticker=e.ticker, amount=e.dividend_per_share or "", qualification=e.qualification_date, payment=e.payment_date, type=e.dividend_type, unverified="; ".join(e.unverified))
         if (e.dividend_per_share or 0) > 0: out["result"] = "amount_found"
         elif not st["complete"]: out["result"] = "partly_read_no_amount"           # NOT a clearance
-        elif st["wording"]: out["result"] = "dividend_wording_no_amount"          # needs a person
+        elif st["wording"]:
+            out["result"] = "dividend_wording_no_amount"          # needs a person
+            out["context"] = dividend_context(text)
         else: out["result"] = "fully_read_no_dividend_wording"
     except Exception as ex:
         out["result"] = "read_failed: " + str(ex)[:80]
@@ -84,7 +96,7 @@ def main():
                 o["delivered"] = "yes" if (o["url"] in delivered_urls or key in delivered) else "NO"
             else: o["delivered"] = ""
             res.append(o)
-            print(f"RESULT doc {o['doc']} {o['result']} pages={o.get('pages','')} ocr={o.get('ocr_pages','')} unread={o.get('unread_pages','')} {o.get('seconds','')}s", flush=True)
+            print(f"RESULT doc {o['doc']} {o['result']} pages={o.get('pages','')} ocr={o.get('ocr_pages','')} unread={o.get('unread_pages','')} {o.get('seconds','')}s {('CONTEXT ' + o['context'][:260]) if o.get('context') else ''}", flush=True)
             if o["result"] == "amount_found": print(f"CANDIDATE doc {o['doc']} {o.get('ticker')} {o['amount']} q={o['qualification']} p={o['payment']} delivered={o['delivered']} | {o['title'][:80]}", flush=True)
             if i % 5 == 0: print(f"... {i}/{len(items)}", flush=True)
     fields = ["doc", "state_before", "pages", "ocr_pages", "unread_pages", "seconds", "ticker", "title", "doc_type", "result", "amount", "qualification", "payment", "type", "unverified", "delivered", "url"]
