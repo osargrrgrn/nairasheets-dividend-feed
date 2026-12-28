@@ -86,7 +86,7 @@ def grade():
     return pub, pend, ref
 
 
-def sample(pub, ref, n=30, seed=386):
+def sample(pub, ref, n=30, seed=int(os.environ.get("SAMPLE_SEED", "387"))):
     from .pdf_extract import download_pdf_text
     bench = {r["ticker"] for r in ref}
     pool = [r for r in pub if r["ticker"] not in bench]
