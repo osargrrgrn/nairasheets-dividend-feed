@@ -13,9 +13,15 @@ def read(url):
 
 def main():
     items = json.load(open(sys.argv[1]))
-    chunks = [items[i::4] for i in range(4)]
+    from types import SimpleNamespace
+    from datetime import date
+    from .reconcile import document_date
+    def one(item):
+        # judge each notice as of its own filing month, so a historical notice is tested as the proposal it was then
+        d = document_date(SimpleNamespace(announcement_date="", source_title=item.get("title", ""))) or date.today()
+        return audit([item], read, as_of=d)
     with ThreadPoolExecutor(4) as ex:
-        parts = list(ex.map(lambda c: audit(c, read), chunks))
+        parts = list(ex.map(one, items))
     rows = [r for p in parts for r in p]
     group = {i["url"]: i.get("group", "") for i in items}
     for r in rows:
