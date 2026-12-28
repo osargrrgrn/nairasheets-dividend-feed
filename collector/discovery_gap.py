@@ -31,6 +31,9 @@ def main():
         url = line["url"]
         t = _tier(name)
         print(f"REF {line['ticker']:10} {name[:60]:60} listed={inlist} tier={t} irrelevant={_looks_strongly_irrelevant(_title_from_url(url), url)} archived={url in archive} created={(byname.get(name) or {}).get('TimeCreated','')[:10]}", flush=True)
+    miss = [r for r in pdfs if _tier(r["Name"]) is not None and _to_url(r.get("ServerRelativeUrl") or "") not in archive]
+    print(f"COVERAGE tier_matching_files={sum(1 for r in pdfs if _tier(r['Name']) is not None)} not_in_archive={len(miss)} (numbered={sum(1 for r in miss if re.match(r'^[0-9]{3,6}_', r['Name']))})", flush=True)
+    for r in sorted(miss, key=lambda r: r["TimeCreated"], reverse=True)[:70]: print(f"MISSING tier={_tier(r['Name'])} {r['TimeCreated'][:10]} {r['Name'][:120]}", flush=True)
     unnum = [r for r in pdfs if not re.match(r"^\d{3,6}_", r["Name"])]
     print(f"UNNUMBERED pdfs={len(unnum)} dropped_by_tier={sum(1 for r in unnum if _tier(r['Name']) is None)} not_in_archive={sum(1 for r in unnum if _to_url(r.get('ServerRelativeUrl') or '') not in archive)}", flush=True)
     for r in unnum:

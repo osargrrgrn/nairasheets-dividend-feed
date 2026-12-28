@@ -64,11 +64,11 @@ CATEGORY_SUFFIX_RE = re.compile(r"_?CORPORATE[_ ]ACTIONS?[_ ][A-Z]+[_ ]20\d\d(?:
 TIER1_RE = re.compile(
     r"DIVIDEND|DISTRIBUTION|UNIT[_ ]?HOLDER|NIDF|NGX[_ ]NOTIFICATION|QUALIFICATION|"
     r"CORPORATE[_ ]ACTIONS?[_ ]ANNOUNCEMENT|CORPORATE[_ ]ACTION[_ ](?:FY|20\d\d|\d{4})|"
-    r"CORPORATE[_ ]ACTION$",
+    r"CORPORATE[_ ]ACTIONS?$|CORPORATE[_ ]ACTIONS?[_ ]FOR[_ ]|REAL[_ ]ESTATE[_ ]INVESTMENT[_ ]TRUST",
     re.I,
 )
 TIER2_RE = re.compile(
-    r"AGM[_ ]RESOLUTION|RESOLUTIONS?[_ ]PASSED|RESOLUTIONS?[_ ](?:OF|AT)|OUTCOME[_ ]OF|"
+    r"NOTICES?[_ ]OF[_ ]ANNUAL[_ ]GENERAL|AGM[_ ]RESOLUTION|RESOLUTIONS?[_ ]PASSED|RESOLUTIONS?[_ ](?:OF|AT)|OUTCOME[_ ]OF|"
     r"NOTICE[_ ]OF[_ ]DECISION|POST[_ ]BOARD|BOARD[_ ]APPROVAL|"
     # Generic "ANNOUNCEMENT" titles (Zenith, GTCO use these for dividends and
     # for everything else). Fetched after explicit dividend titles so they
