@@ -153,3 +153,39 @@ def test_differing_dates_are_not_resolved_by_picking_earliest_or_latest():
     dedicated = dict(base, event_id="c", qualification_date="2024-04-25", source_title="ZENITH BANK PLC CORPORATE ACTION ANNOUNCEMENT APRIL 2024", source_url="u3")
     merged, conflicts = _merge_component([agm_notice, dedicated])
     assert "qualification_date" not in conflicts and merged["qualification_date"] == "2024-04-25"
+
+
+class _Cand:
+    ticker = "AAA"; dividend_per_share = 0.0; currency = "NGN"; dividend_type = ""; confidence = "review"; unverified = []
+    qualification_date = payment_date = closure_date = announcement_date = registrar = status = ""; source_title = "AAA AGM RESOLUTIONS JULY 2025"
+
+
+def test_borrowing_compares_equivalent_dates_only():
+    from collector.reconcile import same_event_evidence
+    c = _Cand(); c.qualification_date = "2025-06-20"          # candidate has only a qualification date
+    other_payment_near = {"payment_date": "2025-06-22", "qualification_date": ""}   # a different event's PAYMENT date happens to sit nearby
+    assert not same_event_evidence(c, other_payment_near)
+    same_kind = {"qualification_date": "2025-06-22"}
+    assert same_event_evidence(c, same_kind)
+    far_payment = {"qualification_date": "2025-06-22", "payment_date": "2025-10-01"}
+    c.payment_date = "2025-07-10"
+    assert not same_event_evidence(c, far_payment)           # one pair agrees but another is months apart
+
+
+def test_undated_candidate_needs_a_close_unique_donor():
+    from collector.reconcile import same_event_evidence, reconcile_evidence
+    c = _Cand()
+    assert same_event_evidence(c, {"qualification_date": "2025-06-25", "payment_date": "2025-07-10"})
+    assert not same_event_evidence(c, {"qualification_date": "2025-12-05", "payment_date": "2026-01-10"})   # next quarter's dividend
+    rows = [{"ticker": "AAA", "dividend_per_share": 0.2, "currency": "NGN", "dividend_type": "interim", "qualification_date": "2025-06-25", "payment_date": "2025-07-10", "source_title": "AAA CORPORATE ACTION JUNE 2025", "event_id": "p"},
+            {"ticker": "AAA", "dividend_per_share": 0.3, "currency": "NGN", "dividend_type": "interim", "qualification_date": "2025-07-28", "payment_date": "2025-08-12", "source_title": "AAA CORPORATE ACTION JULY 2025", "event_id": "q"}]
+    out, _, _ = reconcile_evidence(c, rows, "AAA AGM RESOLUTIONS JULY 2025")
+    assert out.dividend_per_share == 0.0     # two different events fit: do not guess
+
+
+def test_an_amount_never_crosses_a_currency():
+    from collector.reconcile import reconcile_evidence
+    c = _Cand(); c.currency = "NGN"; c.qualification_date = "2024-11-08"
+    usd = {"ticker": "AAA", "dividend_per_share": 0.0357, "currency": "USD", "dividend_type": "", "qualification_date": "2024-11-08", "source_title": "AAA NOTICE NOVEMBER 2024", "event_id": "u"}
+    out, matched, _ = reconcile_evidence(c, [usd], "AAA NOTICE NOVEMBER 2024")
+    assert out.dividend_per_share == 0.0 and matched is None

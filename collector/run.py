@@ -290,6 +290,10 @@ def pending_match_score(candidate, pending):
     if not same_dividend_type(candidate.dividend_type, pending.get("dividend_type")):
         return -1
 
+    from .reconcile import currencies_conflict
+    if currencies_conflict(candidate, pending):
+        return -1
+
     candidate_dps = float(candidate.dividend_per_share or 0)
     pending_dps = float(pending.get("dividend_per_share") or 0)
 

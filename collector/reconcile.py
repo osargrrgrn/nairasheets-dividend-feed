@@ -159,18 +159,32 @@ def period_compatible(candidate, row: Mapping, before: int = 75, after: int = 30
     if doc is None: return False
     return any(-before<=(d-doc).days<=after for d in donor)
 
+EQUIVALENT_DATE_FIELDS = ("qualification_date", "payment_date", "closure_date")
+
+def currencies_conflict(candidate, row: Mapping) -> bool:
+    """True when both sides name a currency and they differ. An amount must never cross a currency."""
+    a=(getattr(candidate,"currency","") or "").upper().strip(); b=(row.get("currency") or "").upper().strip()
+    return bool(a and b and a!=b)
+
 def same_event_evidence(candidate, row: Mapping, tolerance: int = 7) -> bool:
     """Is there real evidence that this row describes the SAME dividend event as the candidate? Used before an amount is borrowed.
-    Both dated: some qualification or payment date must agree within a week (a notice from months earlier is a different event, however similar).
-    Candidate undated: the donor's dates must fall shortly after the candidate document's own date. Without dates on either side there is no evidence."""
-    cand=[_iso_date(getattr(candidate,f,"") or "") for f in DATE_FIELDS]; cand=[d for d in cand if d]
-    donor=[_iso_date(row.get(f,"") or "") for f in DATE_FIELDS]; donor=[d for d in donor if d]
-    if cand and donor:
-        return min(abs((a-b).days) for a in cand for b in donor)<=tolerance
-    if donor:
-        doc=document_date(candidate)
-        return doc is not None and any(-30<=(d-doc).days<=150 for d in donor)
-    return False
+    Equivalent dates are compared (qualification with qualification, payment with payment, closure with closure), never one kind against another:
+    one dividend's payment date can sit next to another's qualification date. At least one such pair must agree within a week and none may be far apart.
+    Candidate undated: the donor's qualification or payment date must fall close to the candidate document's own date (-45 to +60 days).
+    Without dates there is no evidence. A different currency is never the same event."""
+    if currencies_conflict(candidate,row): return False
+    pairs=[]
+    for f in EQUIVALENT_DATE_FIELDS:
+        a=_iso_date(getattr(candidate,f,"") or ""); b=_iso_date(row.get(f,"") or "")
+        if a and b: pairs.append(abs((a-b).days))
+    if pairs:
+        return min(pairs)<=tolerance and max(pairs)<=30
+    cand_any=[d for d in (_iso_date(getattr(candidate,f,"") or "") for f in DATE_FIELDS) if d]
+    if cand_any:
+        return False   # the candidate has dates but none of the same kind as the donor's: no linkage
+    donor=[d for d in (_iso_date(row.get(f,"") or "") for f in ("qualification_date","payment_date")) if d]
+    doc=document_date(candidate)
+    return bool(donor) and doc is not None and any(-45<=(d-doc).days<=60 for d in donor)
 
 def mark_unverified(candidate, field, why):
     """Field-level provenance that survives every later confidence recalculation. An unverified field blocks automatic publication."""
@@ -235,6 +249,9 @@ def event_match_score(candidate, row: Mapping) -> int:
         return -1
 
     if not period_compatible(candidate, row):
+        return -1
+
+    if currencies_conflict(candidate, row):
         return -1
 
     candidate_dict = {
@@ -328,7 +345,9 @@ def reconcile_evidence(
 
     if _float(getattr(candidate, "dividend_per_share", 0)) <= 0:
         amount = _float(best.get("dividend_per_share"))
-        if amount > 0 and not same_event_evidence(candidate, best):
+        _linked = {(r.get("qualification_date"), r.get("payment_date")) for _, r in matches if same_event_evidence(candidate, r) and _float(r.get("dividend_per_share")) > 0}
+        _undated = not any(getattr(candidate, f, "") for f in DATE_FIELDS)
+        if amount > 0 and (not same_event_evidence(candidate, best) or (_undated and len(_linked) > 1)):
             # The reader found no amount, and the other row is not clearly the same event: leave the amount empty so the notice is held for review.
             mark_unverified(candidate, "dividend_per_share", "no amount read; the nearest other record is not clearly the same event (%s)" % str(best.get("event_id", "")))
             candidate.confidence = "review"
