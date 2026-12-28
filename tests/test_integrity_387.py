@@ -1,0 +1,57 @@
+"""Pass 3.8.7 regression tests: what each amount in a notice means, and the independent credit check."""
+from collector.parse import parse_dividend_pdf
+from collector import credit_check
+
+
+def _one(text, title, ticker):
+    return parse_dividend_pdf(text, "https://x/1_x.pdf", title, ticker)
+
+
+def test_fidelity_previously_paid_interim_is_not_a_new_dividend():
+    t = ("Dividend The Directors declared and paid an interim dividend of 85 Kobo per Ordinary Share of 50 Kobo each on 32,000,000,000 shares for the half-year period ended June 30, 2024. "
+         "If the proposed final dividend of N1.25 only per Ordinary Share of 50 Kobo each on 50,200,000,000 shares (bringing the total dividend for the financial year ended December 31, 2024 to N89,950,000,000.00) is approved, "
+         "the final dividend will be paid on April 29, 2025 to shareholders whose names appear in the Register of Members at the close of business on April 15, 2025.")
+    e = _one(t, "FIDELITY BANK PLC- NOTICES OF ANNUAL GENERAL MEETING (AGM)", "FIDELITYBK")
+    assert e.dividend_per_share == 1.25 and e.dividend_type == "final"
+    assert e.qualification_date == "2025-04-15" and e.payment_date == "2025-04-29"
+
+
+def test_total_for_the_year_is_not_the_dividend():
+    t = ("Proposed Dividend A final Dividend of N 15 per 2 kobo ordinary share has been proposed (bringing the total dividend for the year ended 31 December 2025 to N20), subject to withholding tax. "
+         "It will be paid to shareholders whose names appear in the Register of Members as at the close of business on 8 April 2026. Qualification Date 8 April 2026 Payment Date On or around 5 May 2026, dividends will be paid")
+    e = _one(t, "MTN NIGERIA COMMUNICATIONS PLC-FINAL DIVIDEND", "MTNN")
+    assert e.dividend_per_share == 15.0 and e.dividend_type == "final"
+
+
+def test_ocr_eight_before_k_suffix_is_the_naira_sign_and_agrees_with_the_other_amount():
+    t = ("GTCO has announced a final dividend at a rate of N11.76K per Ordinary Share of 50 Kobo to be paid to shareholders whose names appear in the Register of Members as at the close of business on April 13, 2026. "
+         "Proposed Dividend A Final Dividend in the sum of 811.76K per Ordinary Share of 50 Kobo, subject to withholding tax, will be paid. Qualification Dates Close of business on: April 13, 2026. Payment Date On April 28, 2026, dividend will be paid electronically")
+    e = _one(t, "GTCO - CORPORATE ANNOUNCEMENT", "GTCO")
+    assert e.dividend_per_share == 11.76 and not e.unverified
+
+
+def test_final_dividend_with_a_30_kobo_interim_mentioned_is_the_70_kobo_final():
+    t = ("The following resolutions were proposed and approved by the shareholders: 2. A final dividend of N12.6 billion in respect of the year-ended December 31, 2025, i.e., 70 kobo per share to be paid to all shareholders registered as of the close of business on April 7, 2026. "
+         "This is in addition to the interim dividend of 30 kobo paid at half-year of 2025, bringing the total dividend for the 2025 financial year to N1.00 per share.")
+    e = _one(t, "UNITED CAPITAL PLC - 2026 AGM RESOLUTIONS", "UCAP")
+    assert e.dividend_per_share == 0.70 and e.dividend_type == "final"
+
+
+def test_interim_and_special_in_us_cents_in_one_notice_are_both_counted():
+    t = ("Seplat Energy today announces an interim dividend at a rate of US5 cents (United States Five cents) and a special dividend of US2.5cents (United States Two point Five cents) per Ordinary Share to be paid "
+         "to shareholders whose names appear in the Register of Members as at the close of business on November 13, 2025. Qualification Date Close of Business on November 13, 2025. Payment Date On November 28, 2025 the dividend will be paid.")
+    e = _one(t, "SEPLAT ENERGY PLC-Q3 2025 INTERIM AND SPECIAL DIVIDEND PAYMENT", "SEPLAT")
+    assert e.currency == "USD" and abs(e.dividend_per_share - 0.075) < 1e-9 and e.dividend_type == "interim+special" and not e.unverified
+
+
+def test_credit_check_flags_extra_amount_and_keeps_two_genuine_interims():
+    ref = [dict(ticker="FIDELITYBK", dividend_per_share="1.25", qualification_date="2025-04-15", payment_date="2025-04-29"),
+           dict(ticker="PRESCO", dividend_per_share="20", qualification_date="2025-11-07", payment_date="2025-11-21"),
+           dict(ticker="PRESCO", dividend_per_share="10", qualification_date="2025-11-07", payment_date="2025-11-21")]
+    feed = [dict(ticker="FIDELITYBK", dividend_per_share="1.25", qualification_date="2025-04-15", payment_date="2025-04-29"),
+            dict(ticker="FIDELITYBK", dividend_per_share="0.85", qualification_date="2025-04-15", payment_date="2025-04-29"),
+            dict(ticker="PRESCO", dividend_per_share="20", qualification_date="2025-11-07", payment_date="2025-11-21"),
+            dict(ticker="PRESCO", dividend_per_share="10", qualification_date="2025-11-07", payment_date="2025-11-21")]
+    out = credit_check.check(ref, feed)
+    assert credit_check.summary(out) == {"reference": 3, "exact": 3, "conflict_free": 2, "exact_with_extra_rows": 1}
+    assert out[0]["extra"] and not out[1]["extra"] and not out[2]["extra"]

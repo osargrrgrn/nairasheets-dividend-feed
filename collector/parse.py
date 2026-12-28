@@ -109,7 +109,7 @@ def normalize_number_words(text: str) -> str:
 NAIRA_WITH_KOBO_SUFFIX=re.compile(r"(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})\s*kobo\b(?=\s+per\b)",re.I)
 
 # OCR reads the naira sign as the digit 8: "Final Dividend in the sum of 87.03 per Ordinary Share" is N7.03.
-OCR_NAIRA_AS_EIGHT=re.compile(r"(?i)\b(in\s+the\s+sum\s+of|dividend\s+of|dividend\s+per\s+share\s+of)\s+8(\d{1,2}\.\d{2})(?=(?:\s+kobo)?\s+per\s+(?:ordinary\s+)?share)")
+OCR_NAIRA_AS_EIGHT=re.compile(r"(?i)\b(in\s+the\s+sum\s+of|dividend\s+of|dividend\s+per\s+share\s+of)\s+8(\d{1,2}\.\d{2})(?=(?:\s*k(?:obo)?\b)?\s+per\s+(?:ordinary\s+)?share)")
 
 def normalize_ngx_dividend_text(text: str) -> str:
     """Normalize common NGX/PDF extraction and OCR quirks."""
@@ -186,6 +186,32 @@ def is_other_entity_dividend(window: str, start: int, end: int) -> bool:
     return bool(_OTHER_ENTITY_AFTER.match(window[end:end+200]) or _OTHER_ENTITY_BEFORE.search(window[max(0,start-160):start+40]))
 
 CONFLICT_MARGIN=20
+COMPONENT=re.compile(r"(?i)\b(interim|final|special)\s+(?:dividend|distribution)\s+(?:at\s+a\s+rate\s+of\s+|of\s+|in\s+the\s+(?:sum|amount)\s+of\s+)?\(?(US\$|USD|US|N|₦|NGN)?\s*([0-9]+(?:\.[0-9]+)?)\s*(cents?|kobo)?")
+def dividend_components(windows):
+    """One announcement that declares two parts to be paid together (for example an interim and a special dividend in US cents).
+    Returns (currency, {kind: amount in whole currency}) only when two different kinds are named with the same unit."""
+    for w in windows:
+        parts={}; unit=None
+        for m in COMPONENT.finditer(w):
+            kind=m.group(1).lower(); sym=(m.group(2) or "").upper(); u=(m.group(4) or "").lower(); val=float(m.group(3))
+            if u.startswith("cent"): cur,amt="USD",val/100.0
+            elif u=="kobo": cur,amt="NGN",val/100.0
+            elif sym in ("N","₦","NGN"): cur,amt="NGN",val
+            else: continue
+            if amount_not_this_dividend(w,m.start(3)): continue
+            if unit not in (None,cur): parts={}; break
+            unit=cur; parts.setdefault(kind,amt)
+        if len(parts)>=2 and unit: return unit,parts
+    return None
+
+# An amount that is written as already paid, as the year's running total, or as a different earlier dividend is not the dividend this notice announces.
+NOT_THIS_DIVIDEND=re.compile(r"(?i)(declared\s+and\s+paid|(?:already|previously)\s+paid|(?:has|have)\s+(?:already\s+)?been\s+paid|(?:was|were)\s+(?:already\s+)?paid|paid\s+an?\s+(?:interim|final|special)\s+(?:dividend|distribution)|bringing\s+(?:the\s+)?total|total\s+(?:dividend|distribution)|in\s+addition\s+to\s+(?:the\s+)?(?:interim|final|special)|aggregate\s+(?:dividend|distribution))")
+_LAST_PREFIX=""
+def amount_not_this_dividend(window,start):
+    before=window[max(0,start-110):start]
+    cut=max(before.rfind("."),before.rfind(";"))
+    return bool(NOT_THIS_DIVIDEND.search(before[cut+1:] if cut>=0 else before))
+
 def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=None):
     if info is not None:
         m0=NAIRA_WITH_KOBO_SUFFIX.search(text or "")
@@ -196,7 +222,11 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=
     if not windows: return "",None
     recipient=(r"(?:per\s+(?:every\s+)?(?:(?:\d+(?:\.\d+)?)\s*kobo\s+)?(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|for\s+every\s+(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|per\s+unit|for\s+every\s+unit)")
     payout=r"(?:dividend|distribution)"; candidates=[]
-    def add(currency,value,score,window,matched="",pos=None):
+    contexts={}
+    def add(currency,value,score,window,matched="",pos=None,apos=None):
+        if apos is not None and amount_not_this_dividend(window,apos[0]):
+            if trace is not None: trace.append({'score':score,'currency':currency,'value':float(value),'window':'','match':'EXCLUDED, already paid or a running total: '+re.sub(r'\s+',' ',matched)[:200]})
+            return
         if pos is not None and is_other_entity_dividend(window,pos[0],pos[1]):
             if trace is not None: trace.append({'score':score,'currency':currency,'value':float(value),'window':'','match':'EXCLUDED, another company\'s dividend: '+re.sub(r'\s+',' ',matched)[:200]})
             return
@@ -211,27 +241,37 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=
         if "interim dividend" in low or "final dividend" in low: score+=18
         if "per ordinary share" in low or "per share" in low or "per unit" in low: score+=15
         candidates.append((score,currency,value))
+        if apos is not None: contexts.setdefault((score,currency,value),window[max(0,apos[0]-90):apos[0]])
         if trace is not None: trace.append({'score':score,'currency':currency,'value':value,'window':re.sub(r'\s+',' ',window)[:400],'match':re.sub(r'\s+',' ',matched)[:300]})
-    naira_patterns=[(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:k(?:obo)?\b\s*)?(?:\([^)]*\)\s*)?{recipient}"),(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:of|at|being|equivalent\s+to|amounting\s+to)?\s*(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:k(?:obo)?\b\s*)?(?:\([^)]*\)\s*)?{recipient}"),(95,rf"(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\([^)]*\)\s*)?{recipient}[^.\n]{{0,180}}?{payout}")]
+    naira_patterns=[(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:k(?:obo)?\b\s*)?(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}"),(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:of|at|being|equivalent\s+to|amounting\s+to)?\s*(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:k(?:obo)?\b\s*)?(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}"),(95,rf"(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}[^.\n]{{0,180}}?{payout}")]
     naira_patterns+=[(112,rf"(?:{payout})[^.\n]{{0,160}}?\bof\s+([0-9]+(?:\.[0-9]+)?)\s+naira\s+{recipient}")]
-    kobo_patterns=[(118,rf"(?:pay|paid|payment\s+of)\s+(?:a\s+)?(?:final\s+|interim\s+)?{payout}\s+of\s+([0-9]+(?:\.[0-9]+)?)\s*kobo\s+each\b"),(130,rf"(?:dividend|distribution)[^.\n]{{0,180}}?([0-9](?:\s+[0-9])+)\s*kobo"),(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(120,rf"(?:approved|resolved|recommended|declared|proposed)[^.\n]{{0,180}}?{payout}[^.\n]{{0,180}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(115,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(100,rf"([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}[^.\n]{{0,180}}?{payout}"),(90,rf"{payout}[^.\n]{{0,240}}?([0-9]+(?:\.[0-9]+)?)\s*kobo[^.\n]{{0,100}}?{recipient}")]
-    usd_patterns=[(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:USD|US\$|US\s*)?([0-9]+(?:\.[0-9]+)?)\s*(?:US\s*)?cents?\s*(?:\([^)]*\)\s*)?{recipient}")]
+    kobo_patterns=[(118,rf"(?:pay|paid|payment\s+of)\s+(?:a\s+)?(?:final\s+|interim\s+)?{payout}\s+of\s+([0-9]+(?:\.[0-9]+)?)\s*kobo\s+each\b"),(130,rf"(?:dividend|distribution)[^.\n]{{0,180}}?([0-9](?:\s+[0-9])+)\s*kobo"),(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}"),(120,rf"(?:approved|resolved|recommended|declared|proposed)[^.\n]{{0,180}}?{payout}[^.\n]{{0,180}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}"),(115,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}"),(100,rf"([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}[^.\n]{{0,180}}?{payout}"),(90,rf"{payout}[^.\n]{{0,240}}?([0-9]+(?:\.[0-9]+)?)\s*kobo[^.\n]{{0,100}}?{recipient}")]
+    naira_patterns+=[(100,rf"(?:i\.e\.?,?|that\s+is,?|equivalent\s+to)\s+(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:only\s+)?{recipient}")]
+    kobo_patterns+=[(100,rf"(?:i\.e\.?,?|that\s+is,?|equivalent\s+to)\s+([0-9]+(?:\.[0-9]+)?)\s*kobo\s+{recipient}")]
+    usd_patterns=[(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:USD|US\$|US\s*)?([0-9]+(?:\.[0-9]+)?)\s*(?:US\s*)?cents?\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}")]
     for window in windows:
         for score,pattern in naira_patterns:
-            for m in re.finditer(pattern,window,re.I|re.S): add("NGN",m.group(1),score,window,m.group(0),m.span())
+            for m in re.finditer(pattern,window,re.I|re.S): add("NGN",m.group(1),score,window,m.group(0),m.span(),m.span(1))
         for score,pattern in kobo_patterns:
             for m in re.finditer(pattern,window,re.I|re.S):
                 raw_value=m.group(1)
                 if re.search(r"\s",raw_value): raw_value=re.sub(r"\s+","",raw_value)
                 raw_kobo=float(raw_value)
                 if raw_kobo<1: continue
-                add("NGN",raw_kobo/100.0,score,window,m.group(0),m.span())
+                add("NGN",raw_kobo/100.0,score,window,m.group(0),m.span(),m.span(1))
         for score,pattern in usd_patterns:
-            for m in re.finditer(pattern,window,re.I|re.S): add("USD",float(m.group(1))/100.0,score,window,m.group(0),m.span())
+            for m in re.finditer(pattern,window,re.I|re.S): add("USD",float(m.group(1))/100.0,score,window,m.group(0),m.span(),m.span(1))
     if not candidates: return "",None
     candidates.sort(key=lambda item:item[0],reverse=True); top,currency,value=candidates[0]
+    comp=dividend_components(windows)
+    if comp and any(abs(v-value)<1e-9 for v in comp[1].values()) and comp[0]==currency:
+        value=round(sum(comp[1].values()),6)
+        if info is not None: info['components']=comp[1]
+    global _LAST_PREFIX
+    _LAST_PREFIX=contexts.get((top,currency,value),"")
     if info is not None:
-        rivals=sorted({round(v,6) for sc,cu,v in candidates if sc>=top-CONFLICT_MARGIN and cu==currency and abs(v-value)>0.01*max(value,1e-9)})
+        parts=list((info.get('components') or {}).values())
+        rivals=sorted({round(v,6) for sc,cu,v in candidates if sc>=top-CONFLICT_MARGIN and cu==currency and abs(v-value)>0.01*max(value,1e-9) and not any(abs(v-q)<1e-9 for q in parts)})
         if rivals: info['conflict']=[value]+rivals
     return currency,value
 
@@ -320,12 +360,15 @@ def infer_status(text: str)->str:
 def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: str=""):
     from .tickers import guard_ticker
     ticker=guard_ticker(ticker,source_title,_TICKER_TO_COMPANY.get((ticker or "").upper().strip(),""))
-    _ks=NAIRA_WITH_KOBO_SUFFIX.search(text or ""); _o8=OCR_NAIRA_AS_EIGHT.search(text or "")
+    _ks=NAIRA_WITH_KOBO_SUFFIX.search(text or ""); _o8=OCR_NAIRA_AS_EIGHT.search(text or ""); _orig=text or ""
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); info={}; currency,dps=infer_currency_and_dps(text,doc_type,None,info)
     if _ks: info['kobo_suffix']=_ks.group(0)
-    if _o8: info['ocr_eight']=_o8.group(0)
+    if _o8 and not re.search(rf"(?i)(?:₦|NGN|\bN)\s*{re.escape(_o8.group(2))}(?!\d)",OCR_NAIRA_AS_EIGHT.sub("",_orig)): info['ocr_eight']=_o8.group(0)
     qualification=extract_qualification_date(text); payment=extract_payment_date(text); closure=extract_closure_date(text); announcement=extract_announcement_date(text)
-    company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(text); status=infer_status(text)
+    company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(text)
+    _near=set(re.findall(r"(?i)\b(interim|final|special)\s+(?:dividend|distribution)",_LAST_PREFIX))
+    if len(_near)==1 and dtype not in ("distribution",): dtype=_near.pop().lower()
+    status=infer_status(text)
     confidence="high"
     if dps is None or not qualification or not payment or info.get("conflict"):confidence="review"
     elif doc_type in ("financial_statement","agm"):confidence="source_review"

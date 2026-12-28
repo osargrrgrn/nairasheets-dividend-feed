@@ -82,7 +82,13 @@ def main():
         url = sp._to_url(r.get("ServerRelativeUrl") or f"{sp.FOLDER}/{r['Name']}")
         t = re.sub(r"\s+", " ", download_pdf_text(url) or "")
         print(f"\n### {w} {r['Name'][:140]} chars={len(t)}")
-        print(t[:4500])
+        if w.endswith("!") or True:
+            seen = -999
+            for m in re.finditer(r"(?i)dividend|distribution", t):
+                if m.start() - seen < 700:
+                    continue
+                seen = m.start()
+                print("  ..", t[max(0, m.start() - 250): m.start() + 450])
         sys.stdout.flush()
 
 
