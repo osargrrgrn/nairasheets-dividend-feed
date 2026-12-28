@@ -39,12 +39,14 @@ def rows(path):
         return list(csv.DictReader(f))
 
 
-def run_collector(max_rounds=14, per_round=400):
+def run_collector(max_rounds=40, per_round=400):
+    """Repeat the normal collector the way the live schedule does. One run finds at most MAX_NEW_PDFS (80) new documents, so a rebuild needs
+    many rounds to reach the whole backlog; stop when a round finds nothing new and nothing is left to read."""
     from . import run
     run.MAX_HISTORICAL_RECHECK = per_round
     run.MAX_BACKFILL_PROCESS_PER_RUN = per_round
     run.MAX_PRIORITY_RECHECK = per_round
-    last = None
+    prev_archive = -1
     for n in range(1, max_rounds + 1):
         t = time.time()
         print(f"##### ROUND {n} (cap {per_round})", flush=True)
@@ -53,9 +55,9 @@ def run_collector(max_rounds=14, per_round=400):
         arch = json.loads((ROOT / "disclosure_archive.json").read_text())
         todo = [a["url"] for a in arch if a.get("url") and a["url"] not in st]
         print(f"##### ROUND {n} done in {time.time()-t:.0f}s: archive {len(arch)} processed {len(st)} unprocessed {len(todo)}", flush=True)
-        if not todo or (last is not None and len(todo) >= last):
+        if not todo and len(arch) == prev_archive:
             break
-        last = len(todo)
+        prev_archive = len(arch)
 
 
 def grade():
@@ -103,8 +105,9 @@ def stale(pub):
     gone = [r for r in old if key(r) not in new]
     added = [r for r in pub if key(r) not in {key(o) for o in old}]
     print(f"DRIFT old_draft={len(old)} rebuilt={len(pub)} in_draft_not_rebuilt={len(gone)} rebuilt_not_in_draft={len(added)}")
+    arch = {a["url"] for a in json.loads((ROOT / "disclosure_archive.json").read_text())}
     for r in gone:
-        print("GONE", r["ticker"], r["dividend_per_share"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["source_url"].split("/")[-1][:50])
+        print("GONE", "in-archive" if r["source_url"] in arch else "not-discovered", r["ticker"], r["dividend_per_share"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["source_url"].split("/")[-1][:50])
     for r in added:
         print("NEW", r["ticker"], r["dividend_per_share"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["source_url"].split("/")[-1][:50])
 
