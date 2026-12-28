@@ -89,6 +89,12 @@ def main():
             from .discover import _title_from_url
             title = _title_from_url(url)
             ev = parse_dividend_pdf(t, url, title, resolve_ticker("", title) or "")
+            from .pdf_extract import compact as _compact
+            _raw = download_pdf_text(url) or ""
+            _ev2 = parse_dividend_pdf(_compact(_raw), url, title, "")
+            print(f"  PIPELINEPATH amount={_ev2.dividend_per_share} {_ev2.currency} type={_ev2.dividend_type} conf={_ev2.confidence} newlines={_raw.count(chr(10))} title={title[:90]!r}")
+            for _m in list(re.finditer(r"(?i)cents?|kobo", _raw))[:3]:
+                print("  RAWWIN " + repr(_raw[max(0,_m.start()-80):_m.end()+40]))
             print(f"  PARSED amount={ev.dividend_per_share} {ev.currency} type={ev.dividend_type} qual={ev.qualification_date} pay={ev.payment_date} status={ev.status} conf={ev.confidence} unverified={ev.unverified}")
             from .parse import infer_currency_and_dps, normalize_ngx_dividend_text, classify_document
             tr = []
