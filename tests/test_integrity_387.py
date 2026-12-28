@@ -94,3 +94,10 @@ def test_undated_pending_row_from_another_year_cannot_lend_its_amount():
     assert not period_compatible(cand, undated_no_title)
     near = dict(old, source_title="BUA CEMENT PLC DIVIDEND ANNOUNCEMENT CORPORATE ACTIONS APRIL 2026")
     assert period_compatible(cand, near)
+
+
+def test_colon_for_decimal_point_with_kobo_suffix_is_naira():
+    t = ("Proposed Dividend A Final Dividend of N1:10kobo for every share of 50k each, (bringing the total dividend for the financial year ended December 31, 2024, to N1:25kobo), subject to appropriate withholding tax and approval, "
+         "will be paid to Shareholders whose names appear in the Register of Members as at the close of business on April 14, 2025. Qualification Date April 14, 2025 Payment Date May 2, 2025")
+    e = _one(t, "CUSTODIAN INVESTMENT PLC CORPORATE ACTION ANNOUNCEMENT", "CUSTODIAN")
+    assert e.dividend_per_share == 1.10 and e.dividend_type == "final"

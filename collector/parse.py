@@ -114,6 +114,8 @@ OCR_NAIRA_AS_EIGHT=re.compile(r"(?i)\b(in\s+the\s+sum\s+of|dividend\s+of|dividen
 def normalize_ngx_dividend_text(text: str) -> str:
     """Normalize common NGX/PDF extraction and OCR quirks."""
     text=OCR_NAIRA_AS_EIGHT.sub(lambda m:m.group(1)+" N"+m.group(2),text or "")
+    # "N1:10kobo" is N1.10 (the colon is a misread decimal point and kobo a stray suffix), not 10 kobo.
+    text=re.sub(r"(?i)(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d{1,3})\s*[:;]\s*(\d{1,2})\s*kobo\b",lambda m:"N%s.%s"%(m.group(1),m.group(2)),text)
     # "N1.56kobo per ordinary share": the N sign and a decimal point make this naira (a stray "kobo" suffix), not 1.56 kobo
     text=NAIRA_WITH_KOBO_SUFFIX.sub(lambda m:"N"+m.group(1),text or "")
     text=normalize_number_words(text or "")
