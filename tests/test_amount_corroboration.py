@@ -32,3 +32,19 @@ def test_revision_blocks_only_its_own_event():
     rows = pa.audit(items, texts.__getitem__, as_of=date(2026, 6, 1))
     assert "issuer has a revision in this batch" not in rows[0]["issues"]
     assert "issuer has a revision in this batch" in rows[1]["issues"]
+
+
+def test_revision_notice_is_read_and_never_borrows():
+    from collector.revisions import read_revision, is_revision_notice
+    t = ("THE OKOMU OIL PALM COMPANY PLC: - CHANGE IN THE PROPOSED INTERIM DIVIDEND PAYMENT DATE ... The initial payment date was set for the "
+         "18th of November 2024. The payment date has now been rescheduled to the 21st of November 2024.")
+    r = read_revision(t)
+    assert (r["old_payment"], r["new_payment"]) == ("2024-11-18", "2024-11-21")
+    assert is_revision_notice("OKOMU CHANGE IN THE PROPOSED INTERIM DIVIDEND PAYMENT DATE", 0)
+    assert not is_revision_notice("OKOMU INTERIM DIVIDEND", 8)
+
+def test_enrich_skips_revision_notice():
+    from collector.run import enrich_from_pending
+    class C: source_title = "X-CHANGE IN DIVIDEND PAYMENT DATE"; dividend_per_share = 0; confidence = "high"
+    c = C(); out = enrich_from_pending(c, {"dividend_per_share": 8, "event_id": "a"})
+    assert out.dividend_per_share == 0 and out.confidence == "review"

@@ -262,7 +262,7 @@ def extract_qualification_date(text: str)->str:
     return iso_date(first_match(wider_patterns,text))
 
 def extract_payment_date(text: str)->str:
-    patterns=[rf"\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be|is\s+to\s+be)\s+(?:paid|credited|remitted)",rf"(?:payment|distribution)\s+date[^.]{{0,100}}?(?:will\s+be|shall\s+be|is)\s+{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+|by\s+|no\s+later\s+than\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+(?:the\s+)?{DATE_TOKEN}",
+    patterns=[rf"(?<![A-Za-z])j?on\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be|is\s+to\s+be)\s+['\u2018\u2019\"]?(?:paid|credited|remitted)",rf"(?:payment|distribution)\s+date[^.]{{0,100}}?(?:will\s+be|shall\s+be|is)\s+{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+(?:or\s+around\s+|the\s+)?|by\s+|around\s+|no\s+later\s+than\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+(?:the\s+)?{DATE_TOKEN}",
         # Verb before date; do not cross register or qualification wording.
         rf"(?:dividends?|distributions?)\s+(?:will|shall)\s+be\s+(?:paid|credited|remitted)(?:(?!register|close\s+of\s+business)[^.]){{0,60}}?\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}",
         # the subject can be far from the verb: "(bringing the total to N4.00K) will be paid via e-mandate on May 8th, 2024"

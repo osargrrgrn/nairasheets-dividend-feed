@@ -332,6 +332,12 @@ def find_pending_match(candidate, pending_rows):
 def enrich_from_pending(candidate, pending):
     if not pending:
         return candidate
+    from .revisions import is_revision_notice
+    if is_revision_notice(getattr(candidate, "source_title", ""), candidate.dividend_per_share):
+        # A change/postponement/cancellation notice has no amount of its own. It must not borrow an older record's amount or dates;
+        # collector.revisions reads it separately and applies it to the one event it is about.
+        candidate.confidence = "review"
+        return candidate
 
     if float(candidate.dividend_per_share or 0) <= 0:
         candidate.dividend_per_share = float(pending.get("dividend_per_share") or 0)
