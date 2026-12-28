@@ -1,0 +1,24 @@
+name: OCR diagnosis (read-only)
+
+# Shows why page OCR fails for the documents in data/ocr_diag_urls.txt. Read-only: no secrets, no commits, no schedule.
+on:
+  pull_request:
+    paths: ["data/ocr_diag_urls.txt", ".github/workflows/ocr-diagnose.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
+      - run: pip install -r requirements.txt
+      - run: tesseract --version 2>&1 | head -2; nproc
+      - run: python -u -m collector.ocr_diag data/ocr_diag_urls.txt

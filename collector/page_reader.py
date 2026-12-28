@@ -16,7 +16,7 @@ def _ocr_page(pdf_path, page_no, dpi):
         subprocess.run(["pdftoppm", "-r", str(dpi), "-f", str(page_no), "-l", str(page_no), "-png", pdf_path, base], check=True, capture_output=True, timeout=60)
         png = [f for f in os.listdir(d) if f.endswith(".png")]
         if not png: return ""
-        out = subprocess.run(["tesseract", os.path.join(d, png[0]), "-", "-l", "eng"], capture_output=True, text=True, timeout=90)
+        out = subprocess.run(["tesseract", os.path.join(d, png[0]), "-", "-l", "eng"], capture_output=True, text=True, check=True, env={**os.environ, "OMP_THREAD_LIMIT":"1"}, timeout=90)
         return out.stdout or ""
 
 def read_pdf(pdf_bytes, budget_s=300, dpi=130, max_ocr_pages=80):
@@ -37,13 +37,18 @@ def read_pdf(pdf_bytes, budget_s=300, dpi=130, max_ocr_pages=80):
                 if stats["ocr_pages"] + stats["ocr_failed"] >= max_ocr_pages or time.time() - t0 > budget_s:
                     stats["skipped_sparse"] += 1; continue
                 try:
-                    texts[i] = _ocr_page(path, i + 1, dpi); stats["ocr_pages"] += 1
+                    ocr = _ocr_page(path, i + 1, dpi)
+                    if not ocr.strip():
+                        stats["ocr_failed"] += 1
+                        continue
+                    texts[i] = ocr
+                    stats["ocr_pages"] += 1
                 except Exception:
                     stats["ocr_failed"] += 1
         finally:
             os.unlink(path)
     text = "\n".join(texts)
-    stats["complete"] = stats["ocr_failed"] == 0 and stats["skipped_sparse"] == 0
+    stats["complete"] = bool(text.strip()) and stats["ocr_failed"] == 0 and stats["skipped_sparse"] == 0
     stats["wording"] = bool(WORDING.search(text))
     stats["seconds"] = round(time.time() - t0, 1)
     return text, stats

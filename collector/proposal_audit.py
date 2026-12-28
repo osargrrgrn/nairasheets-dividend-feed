@@ -114,6 +114,7 @@ def official(url):
 
 
 def audit(items, read, as_of=None):
+    items = list(items)
     as_of = as_of or date.today()
     records = []
     groups = defaultdict(list)
@@ -125,7 +126,18 @@ def audit(items, read, as_of=None):
             if not official(url):
                 row["issues"] = ["unsupported source"]
                 continue
-            text = read(url)
+            payload = read(url)
+            if isinstance(payload, tuple):
+                text, stats = payload
+                row["read_stats"] = stats
+                if stats.get("complete") is not True:
+                    row["issues"] = ["incomplete document"]
+                    continue
+            else:
+                text = payload
+            if text and "PARTLY_READ" in text:
+                row["issues"] = ["incomplete document"]
+                continue
             if not text or not text.strip():
                 row["issues"] = ["no readable text"]
                 continue
@@ -145,8 +157,9 @@ def audit(items, read, as_of=None):
             issuer = row.get("ticker") or resolve_ticker("",row["title"].replace("_"," "))
             if issuer:
                 revisions.add(issuer)
-    for row in records:
-        if row.get("payment") and row["payment"] < as_of.isoformat():
+    for row, item in zip(records, items):
+        cutoff = as_of(item) if callable(as_of) else as_of
+        if row.get("payment") and row["payment"] < cutoff.isoformat():
             row["issues"].append("past payment date requires lifecycle check")
         if row.get("ticker") in revisions:
             row["issues"].append("issuer has a revision in this batch")
@@ -156,7 +169,7 @@ def audit(items, read, as_of=None):
 
 
 def main():
-    from .pdf_extract import download_pdf_text
+    from .pdf_extract import download_pdf_text_ex
     ap = argparse.ArgumentParser()
     ap.add_argument("manifest",type=Path)
     ap.add_argument("output",type=Path)
@@ -166,7 +179,7 @@ def main():
         ap.error("expected nonempty list of notice objects")
     if args.output.suffix != ".json":
         ap.error("choose a fresh .json report")
-    rows = audit(items, download_pdf_text)
+    rows = audit(items, download_pdf_text_ex)
     with args.output.open("x", encoding="utf-8") as out:
         json.dump(rows,out,indent=2,ensure_ascii=False)
     print(len(rows),"inputs,",sum(r["decision"]=="review" for r in rows),"for review")
