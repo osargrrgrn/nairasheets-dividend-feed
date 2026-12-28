@@ -317,18 +317,16 @@ def _merge_component(rows):
             if field in DATE_FIELDS:
                 dates = [v for v in conflict if v]
                 if len(dates) > 1:
-                    # Allow if dates are within 3 days of each other
+                    # Two documents give different dates. Never pick the earliest or the latest: that quietly invents a date no document states.
+                    # Use a date only when the strongest source(s) agree on one value; otherwise hold the event for review.
                     try:
-                        from datetime import date
-                        parsed = [date.fromisoformat(d) for d in dates]
-                        if max(parsed) - min(parsed) > __import__('datetime').timedelta(days=3):
+                        best = max(source_strength(r.get("source_title", "")) for r in rows if r.get(field))
+                        top = {r.get(field) for r in rows if r.get(field) and source_strength(r.get("source_title", "")) == best}
+                        if len(top) == 1:
+                            merged[field] = next(iter(top))
+                        else:
                             conflicts.append(field)
                             continue
-                        # Use earliest date for qualification, latest for payment
-                        if field == "qualification_date":
-                            merged[field] = min(dates)
-                        else:
-                            merged[field] = max(dates)
                     except Exception:
                         conflicts.append(field)
                         continue

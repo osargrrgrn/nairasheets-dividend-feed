@@ -106,7 +106,7 @@ def normalize_number_words(text: str) -> str:
         n=words_to_int(m.group("n")); return f"{n} kobo" if n is not None else m.group(0)
     return re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+kobo\b",kobo_only,text)
 
-NAIRA_WITH_KOBO_SUFFIX=re.compile(r"(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})\s*kobo\b(?=\s+per\b)",re.I)
+NAIRA_WITH_KOBO_SUFFIX=re.compile(r"(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})\s*kobo\b(?=\s+per\b)|(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})kobo\b(?=\s*(?:\(|,|;|subject\b|will\b|per\b|for\b|\.))",re.I)
 
 # OCR reads the naira sign as the digit 8: "Final Dividend in the sum of 87.03 per Ordinary Share" is N7.03.
 OCR_NAIRA_AS_EIGHT=re.compile(r"(?i)\b(in\s+the\s+sum\s+of|dividend\s+of|dividend\s+per\s+share\s+of)\s+8(\d{1,2}\.\d{2})(?=(?:\s*k(?:obo)?\b)?\s+per\s+(?:ordinary\s+)?share)")
@@ -115,9 +115,10 @@ def normalize_ngx_dividend_text(text: str) -> str:
     """Normalize common NGX/PDF extraction and OCR quirks."""
     text=OCR_NAIRA_AS_EIGHT.sub(lambda m:m.group(1)+" N"+m.group(2),text or "")
     # "N1:10kobo" is N1.10 (the colon is a misread decimal point and kobo a stray suffix), not 10 kobo.
+    text=re.sub(r"(?i)\bd\s+ividends?\b",lambda m:"dividend"+("s" if m.group(0).lower().endswith("s") else ""),text)  # a broken word: "d ividend"
     text=re.sub(r"(?i)(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d{1,3})\s*[:;]\s*(\d{1,2})\s*kobo\b",lambda m:"N%s.%s"%(m.group(1),m.group(2)),text)
     # "N1.56kobo per ordinary share": the N sign and a decimal point make this naira (a stray "kobo" suffix), not 1.56 kobo
-    text=NAIRA_WITH_KOBO_SUFFIX.sub(lambda m:"N"+m.group(1),text or "")
+    text=NAIRA_WITH_KOBO_SUFFIX.sub(lambda m:"N"+(m.group(1) or m.group(2)),text or "")
     text=normalize_number_words(text or "")
     # "1 6th May 202 4", "24th May 2 02 4": digits of a day or year split by spaces
     _M="(?:January|February|March|April|May|June|July|August|September|October|November|December)"
@@ -251,6 +252,9 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=
     naira_patterns=[(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:k(?:obo)?\b\s*)?(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}"),(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:of|at|being|equivalent\s+to|amounting\s+to)?\s*(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:k(?:obo)?\b\s*)?(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}"),(95,rf"(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}[^.\n]{{0,180}}?{payout}")]
     naira_patterns+=[(112,rf"(?:{payout})[^.\n]{{0,160}}?\bof\s+([0-9]+(?:\.[0-9]+)?)\s+naira\s+{recipient}")]
     kobo_patterns=[(118,rf"(?:pay|paid|payment\s+of)\s+(?:a\s+)?(?:final\s+|interim\s+)?{payout}\s+of\s+([0-9]+(?:\.[0-9]+)?)\s*kobo\s+each\b"),(130,rf"(?:dividend|distribution)[^.\n]{{0,180}}?([0-9](?:\s+[0-9])+)\s*kobo"),(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}"),(120,rf"(?:approved|resolved|recommended|declared|proposed)[^.\n]{{0,180}}?{payout}[^.\n]{{0,180}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}"),(115,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}"),(100,rf"([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}[^.\n]{{0,180}}?{payout}"),(90,rf"{payout}[^.\n]{{0,240}}?([0-9]+(?:\.[0-9]+)?)\s*kobo[^.\n]{{0,100}}?{recipient}")]
+    # "A final dividend of N0.50 subject to appropriate withholding tax" -- no "per share" wording, but the amount follows the payout word directly and
+    # is followed by the usual tax/approval condition.
+    naira_patterns+=[(104,rf"(?:final|interim|special)\s+{payout}\s+of\s+(?:₦|NGN|N)\s*([0-9]+\.[0-9]{{1,4}})(?:\s*\([^)]*\))?\s*(?=,?\s*(?:subject|will\s+be\s+paid|payable))")]
     naira_patterns+=[(100,rf"(?:i\.e\.?,?|that\s+is,?|equivalent\s+to)\s+(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:only\s+)?{recipient}")]
     kobo_patterns+=[(100,rf"(?:i\.e\.?,?|that\s+is,?|equivalent\s+to)\s+([0-9]+(?:\.[0-9]+)?)\s*kobo\s+{recipient}")]
     usd_patterns=[(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:USD|US\$|US\s*)?([0-9]+(?:\.[0-9]+)?)\s*(?:US\s*)?cents?\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}")]

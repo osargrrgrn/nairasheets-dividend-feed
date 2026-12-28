@@ -85,8 +85,16 @@ def test_borrowed_amount_is_marked_for_review():
     class C:  # a candidate whose own amount could not be read
         dividend_per_share = 0.0; currency = ""; dividend_type = ""; confidence = "high"
         qualification_date = payment_date = closure_date = announcement_date = registrar = status = ticker = company = event_id = ""
-    c = enrich_from_pending(C(), {"dividend_per_share": 2.0, "currency": "NGN"})
+    c0 = C(); c0.qualification_date = "2025-03-14"
+    c = enrich_from_pending(c0, {"dividend_per_share": 2.0, "currency": "NGN", "qualification_date": "2025-03-14"})
     assert c.dividend_per_share == 2.0 and c.confidence == "review"
+    # no evidence it is the same event (no shared date): the amount stays empty and the notice is held for review
+    c1 = C(); c1.qualification_date = "2024-11-08"
+    c = enrich_from_pending(c1, {"dividend_per_share": 2.0, "currency": "NGN", "qualification_date": "2024-06-21", "payment_date": "2024-07-26"})
+    assert c.dividend_per_share == 0.0 and c.confidence == "review"
+    c2 = C()
+    c = enrich_from_pending(c2, {"dividend_per_share": 2.0, "currency": "NGN"})
+    assert c.dividend_per_share == 0.0
 
 def test_credited_payment_wording_and_closure_range():
     from collector.parse import extract_payment_date, extract_closure_date

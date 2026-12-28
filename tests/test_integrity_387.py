@@ -119,3 +119,37 @@ def test_ikeja_three_kobo_across_line_breaks():
          "Qualification Date Friday, November 7, 2025 Payment Date Friday, November 28, 2025")
     e = _one(t, "IKEJA HOTEL PLC - DIVIDEND ANNOUNCEMENT", "IKEJAHOTEL")
     assert e.dividend_per_share == 0.03
+
+
+def test_ucap_final_without_per_share_wording_and_past_interim_not_borrowed():
+    final = ("CORPORATE ACTION ANNOUNCEMENT United Capital Plc hereby announces as follows: Period Ended December 31, 2024 Proposed Dividend A final dividend of N0.50kobo subject to appropriate withholding tax and approval, "
+             "will be paid to shareholders whose names appear in the Register of Members as at the close of business on March 14, 2025. Qualification Date March 14, 2025 Payment Date On April 4, 2025")
+    e = _one(final, "UNITED CAPITAL PLC - PROPOSED DIVIDEND", "UCAP")
+    assert e.dividend_per_share == 0.5 and e.dividend_type == "final"
+    both = ("Proposed Dividend An interim dividend of N0.30kobo (N5.4billion) per N0.50 kobo ordinary share was paid at half -year to shareholders . A final d ividend of N0.70kobo (N12.6billion), subject to appropriate "
+            "withholding tax and approval, will be paid to shareholders whose names appear in the Register of Members as at the close of business on April 7, 2026, bringing the total dividend for the year to N1.00 per share (N18billion). "
+            "Qualification Date April 7, 2026 Payment Date On April 24, 2026")
+    e = _one(both, "UNITED CAPITAL PLC - CORPORATE ACTION 2026", "UCAP")
+    assert e.dividend_per_share == 0.7 and e.dividend_type == "final"
+
+
+def test_failed_reading_never_borrows_from_another_event():
+    from collector.reconcile import reconcile_evidence
+    class C:
+        ticker = "AIRTELAFRI"; dividend_per_share = 0.0; currency = "USD"; dividend_type = "interim"; confidence = "review"; unverified = []
+        qualification_date = "2024-11-08"; payment_date = "2024-12-13"; closure_date = announcement_date = registrar = status = ""; source_title = "AIRTEL INTERIM DIVIDEND NOVEMBER 2024"
+    final_june = {"ticker": "AIRTELAFRI", "dividend_per_share": 0.0357, "currency": "USD", "dividend_type": "final", "qualification_date": "2024-06-21", "payment_date": "2024-07-26", "source_title": "AIRTEL FINAL DIVIDEND JUNE 2024", "event_id": "x"}
+    c, matched, _ = reconcile_evidence(C(), [final_june], "AIRTEL INTERIM DIVIDEND NOVEMBER 2024")
+    assert c.dividend_per_share == 0.0 and c.confidence == "review"
+
+
+def test_differing_dates_are_not_resolved_by_picking_earliest_or_latest():
+    from collector.pending_resolver import _merge_component
+    base = {"ticker": "ZENITHBANK", "dividend_per_share": 3.5, "currency": "NGN", "dividend_type": "final", "payment_date": "2024-05-08"}
+    agm_notice = dict(base, event_id="a", qualification_date="2024-04-26", source_title="ZENITH BANK PLC- NOTICES OF ANNUAL GENERAL MEETING APRIL 2024", source_url="u1")
+    agm_resolutions = dict(base, event_id="b", qualification_date="2024-04-24", source_title="ZENITH BANK PLC AGM RESOLUTIONS APRIL 2024", source_url="u2")
+    merged, conflicts = _merge_component([agm_notice, agm_resolutions])
+    assert "qualification_date" in conflicts
+    dedicated = dict(base, event_id="c", qualification_date="2024-04-25", source_title="ZENITH BANK PLC CORPORATE ACTION ANNOUNCEMENT APRIL 2024", source_url="u3")
+    merged, conflicts = _merge_component([agm_notice, dedicated])
+    assert "qualification_date" not in conflicts and merged["qualification_date"] == "2024-04-25"

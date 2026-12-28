@@ -159,6 +159,19 @@ def period_compatible(candidate, row: Mapping, before: int = 75, after: int = 30
     if doc is None: return False
     return any(-before<=(d-doc).days<=after for d in donor)
 
+def same_event_evidence(candidate, row: Mapping, tolerance: int = 7) -> bool:
+    """Is there real evidence that this row describes the SAME dividend event as the candidate? Used before an amount is borrowed.
+    Both dated: some qualification or payment date must agree within a week (a notice from months earlier is a different event, however similar).
+    Candidate undated: the donor's dates must fall shortly after the candidate document's own date. Without dates on either side there is no evidence."""
+    cand=[_iso_date(getattr(candidate,f,"") or "") for f in DATE_FIELDS]; cand=[d for d in cand if d]
+    donor=[_iso_date(row.get(f,"") or "") for f in DATE_FIELDS]; donor=[d for d in donor if d]
+    if cand and donor:
+        return min(abs((a-b).days) for a in cand for b in donor)<=tolerance
+    if donor:
+        doc=document_date(candidate)
+        return doc is not None and any(-30<=(d-doc).days<=150 for d in donor)
+    return False
+
 def mark_unverified(candidate, field, why):
     """Field-level provenance that survives every later confidence recalculation. An unverified field blocks automatic publication."""
     lst=list(getattr(candidate,"unverified",None) or [])
@@ -315,6 +328,11 @@ def reconcile_evidence(
 
     if _float(getattr(candidate, "dividend_per_share", 0)) <= 0:
         amount = _float(best.get("dividend_per_share"))
+        if amount > 0 and not same_event_evidence(candidate, best):
+            # The reader found no amount, and the other row is not clearly the same event: leave the amount empty so the notice is held for review.
+            mark_unverified(candidate, "dividend_per_share", "no amount read; the nearest other record is not clearly the same event (%s)" % str(best.get("event_id", "")))
+            candidate.confidence = "review"
+            amount = 0
         if amount > 0:
             candidate.dividend_per_share = amount
             mark_unverified(candidate, "dividend_per_share", "borrowed from " + str(best.get("event_id", "")))

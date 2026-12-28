@@ -342,7 +342,12 @@ def enrich_from_pending(candidate, pending):
         return candidate
 
     if float(candidate.dividend_per_share or 0) <= 0:
-        candidate.dividend_per_share = float(pending.get("dividend_per_share") or 0)
+        from .reconcile import same_event_evidence
+        if same_event_evidence(candidate, pending):
+            candidate.dividend_per_share = float(pending.get("dividend_per_share") or 0)
+        else:
+            mark_unverified(candidate, "dividend_per_share", "no amount read; the pending record is not clearly the same event (%s)" % str(pending.get("event_id", "")))
+            candidate.confidence = "review"
         if candidate.dividend_per_share > 0: mark_unverified(candidate, "dividend_per_share", "borrowed from " + str(pending.get("event_id", "")))
 
     if not candidate.currency:
