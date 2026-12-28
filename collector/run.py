@@ -735,51 +735,64 @@ def select_documents_for_run(archive, current_discovered, processed, state):
 
 
 
-def _apply_known_dates(pending_rows):
-    """
-    Patch 47: Fill in missing qualification/payment dates for pending events
-    using a curated known_dates.json file sourced from official NGX disclosures.
-    Only fills gaps — never overwrites existing extracted dates.
-    """
-    if not KNOWN_DATES_FILE.exists():
-        return pending_rows
+def _apply_known_dates(pending_rows, known=None, report=None):
+    """Fill a MISSING qualification or payment date from known_dates.json.
 
-    try:
-        known = json.loads(KNOWN_DATES_FILE.read_text(encoding="utf-8"))
-    except Exception:
-        return pending_rows
+    That file is a third-party table (TRW Stockbrokers), not an official filing, so a date taken from it:
+    - is used only when exactly one entry has the same ticker, currency and amount AND belongs to the same financial period as the row
+      (the row's own dates, or else its source document's date, must be close to the entry's dates, the same rule as every other donor);
+    - is recorded as an unverified field, so the event cannot publish automatically until an official notice confirms it;
+    - never overwrites a date the document itself gave. When the table disagrees with such a date it is counted as a conflict.
+    `report` (a dict) receives the counts so a run can state how many events relied on the table."""
+    from .reconcile import period_compatible, mark_unverified
+    from types import SimpleNamespace
+    report = report if report is not None else {}
+    report.update(filled_fields=0, events_filled=0, conflicts=0, ambiguous=0, rejected_other_period=0)
+    if known is None:
+        if not KNOWN_DATES_FILE.exists():
+            return pending_rows
+        try:
+            known = json.loads(KNOWN_DATES_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            return pending_rows
 
-    filled = 0
     for row in pending_rows:
         ticker = (row.get("ticker") or "").upper().strip()
-        if ticker not in known:
+        if ticker not in known or ticker.startswith("_"):
             continue
-
         dps = float(row.get("dividend_per_share") or 0)
         currency = (row.get("currency") or "NGN").upper()
-
-        for entry in known[ticker]:
-            # Match on amount and currency
-            if abs(float(entry.get("dividend_per_share", 0)) - dps) > 0.001:
+        same = [e for e in known[ticker] if abs(float(e.get("dividend_per_share", 0)) - dps) <= 0.001 and e.get("currency", "NGN").upper() == currency]
+        ok = [e for e in same if period_compatible(row, e)]
+        if same and not ok:
+            report["rejected_other_period"] += 1
+        if len(ok) > 1:
+            report["ambiguous"] += 1
+            continue
+        if not ok:
+            continue
+        entry = ok[0]
+        filled = []
+        for field in ("qualification_date", "payment_date"):
+            theirs = entry.get(field)
+            if not theirs:
                 continue
-            if entry.get("currency", "NGN").upper() != currency:
-                continue
-
-            # Fill missing dates only
-            changed = False
-            if not row.get("qualification_date") and entry.get("qualification_date"):
-                row["qualification_date"] = entry["qualification_date"]
-                changed = True
-            if not row.get("payment_date") and entry.get("payment_date"):
-                row["payment_date"] = entry["payment_date"]
-                changed = True
-            if changed:
-                filled += 1
-            break
-
-    if filled:
-        print(f"[KnownDates] Filled missing dates for {filled} pending events", flush=True)
-
+            if not row.get(field):
+                row[field] = theirs
+                filled.append(field)
+            elif row[field] != theirs:
+                report["conflicts"] += 1
+        if filled:
+            carrier = SimpleNamespace(unverified=row.get("unverified") or [], confidence=row.get("confidence", ""))
+            for field in filled:
+                mark_unverified(carrier, field, "filled from the third-party TRW table (known_dates.json); needs an official notice")
+            row["unverified"] = carrier.unverified
+            row["confidence"] = "review"
+            report["filled_fields"] += len(filled)
+            report["events_filled"] += 1
+    if report["events_filled"] or report["conflicts"] or report["rejected_other_period"]:
+        print(f"[KnownDates] events relying on the table: {report['events_filled']} ({report['filled_fields']} fields); conflicts with a document date: "
+              f"{report['conflicts']}; entries rejected for another period: {report['rejected_other_period']}; ambiguous: {report['ambiguous']}", flush=True)
     return pending_rows
 
 
