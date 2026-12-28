@@ -20,7 +20,7 @@ def _first(pattern, text):
 def read_revision(text: str) -> dict:
     t = re.sub(r"(\d)\s*(st|nd|rd|th)\b", r"\1\2", re.sub(r"\s+", " ", text), flags=re.I)
     old = _first(r"(?:initial|original|previous|earlier|prior|first)\w*\s+(?:proposed\s+)?payment\s+date\s+(?:was|had been)\s+(?:set|scheduled|fixed|announced)?\s*(?:for|as|on)?\s*(?:the\s+)?", t)
-    new = _first(r"(?:(?:now|has been|been|is)\s+(?:re)?(?:scheduled|moved|postponed|revised|changed|fixed|set)\s+(?:for|to)|new\s+payment\s+date\s+(?:is|will be|shall be)|revised\s+payment\s+date\s+(?:is|will be)|postponed\s+to|rescheduled\s+to|moved\s+to)\s+(?:the\s+)?", t)
+    new = _first(r"(?:(?:now|has been|been|is)\s+(?:re)?(?:scheduled|moved|postponed|revised|changed|fixed|set)\s+(?:for|to)|new\s+payment\s+date\s+(?:is now|is|will be|shall be)|revised\s+payment\s+date\s+(?:is|will be)|postponed\s+to|rescheduled\s+to|moved\s+to)\s+(?:the\s+)?", t)
     return dict(old_payment=old, new_payment=new, cancelled=bool(CANCEL.search(t)))
 
 def target_event(events, ticker, old_payment, notice_day):
