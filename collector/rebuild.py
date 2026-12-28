@@ -117,6 +117,12 @@ def main():
     pub, pend, ref = grade()
     stale(pub)
     sample(pub, ref)
+    from .feed_checks import check
+    findings = check(pub)
+    from collections import Counter as C
+    print("CHECKS", dict(C(c for c, _, _ in findings)))
+    for c, i, d in findings:
+        print("CHECK", c, i, d)
     for f in ("docs/dividend_revisions.csv",):
         for r in rows(ROOT / f):
             print("REVISION", r)
