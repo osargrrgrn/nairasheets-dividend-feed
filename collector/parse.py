@@ -365,6 +365,9 @@ def infer_status(text: str)->str:
 def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: str=""):
     from .tickers import guard_ticker
     ticker=guard_ticker(ticker,source_title,_TICKER_TO_COMPANY.get((ticker or "").upper().strip(),""))
+    # PDF text carries hard line breaks (often " \n" in the middle of a sentence). Every pattern below assumes single spaces, so a break between the
+    # amount and its wording used to hide the amount entirely and let another document lend its own. Read the text as one line.
+    text=re.sub(r"\s+"," ",text or "")
     _ks=NAIRA_WITH_KOBO_SUFFIX.search(text or ""); _o8=OCR_NAIRA_AS_EIGHT.search(text or ""); _orig=text or ""
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); info={}; currency,dps=infer_currency_and_dps(text,doc_type,None,info)
     if _ks: info['kobo_suffix']=_ks.group(0)
@@ -379,7 +382,7 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     elif doc_type in ("financial_statement","agm"):confidence="source_review"
     elif doc_type=="mixed":confidence="medium"
     event_id=make_event_id(ticker,company,qualification,payment,dps or 0.0,dtype)
-    event=DividendEvent(event_id=event_id,ticker=ticker.upper().strip(),company=company,dividend_per_share=float(dps or 0.0),currency=currency or "NGN",dividend_type=dtype,qualification_date=qualification,payment_date=payment,closure_date=closure,announcement_date=announcement,status=status,source_url=source_url,source_title=source_title,last_verified=datetime.now(timezone.utc).date().isoformat(),confidence=confidence)
+    event=DividendEvent(event_id=event_id,ticker=ticker.upper().strip(),company=company,dividend_per_share=round(float(dps or 0.0),8),currency=currency or "NGN",dividend_type=dtype,qualification_date=qualification,payment_date=payment,closure_date=closure,announcement_date=announcement,status=status,source_url=source_url,source_title=source_title,last_verified=datetime.now(timezone.utc).date().isoformat(),confidence=confidence)
     if info.get('conflict'): event.unverified=[f"dividend_per_share: competing amounts {info['conflict']}"]
     if info.get('ocr_eight'): event.unverified=list(event.unverified)+[f"dividend_per_share: OCR read '{info['ocr_eight']}'; the leading 8 is taken as the naira sign"]
     if info.get('kobo_suffix'): event.unverified=list(event.unverified)+[f"dividend_per_share: wording '{info['kobo_suffix']}' read as naira, not kobo"]

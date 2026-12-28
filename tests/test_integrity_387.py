@@ -101,3 +101,21 @@ def test_colon_for_decimal_point_with_kobo_suffix_is_naira():
          "will be paid to Shareholders whose names appear in the Register of Members as at the close of business on April 14, 2025. Qualification Date April 14, 2025 Payment Date May 2, 2025")
     e = _one(t, "CUSTODIAN INVESTMENT PLC CORPORATE ACTION ANNOUNCEMENT", "CUSTODIAN")
     assert e.dividend_per_share == 1.10 and e.dividend_type == "final"
+
+
+def test_line_breaks_inside_a_sentence_do_not_hide_the_amount():
+    t = ("AIRTEL AFRICA PLC Announcement of Interim Dividend Currency Exchange Rates London and Lagos, 1 November 2024: today confirms the default currency and options on currency election for the  interim dividend \n"
+         "(declared by the Board to be 2.6 cents per ordinary share payable on  13 December 2024). The last date to trade shares in order to be entitled to the dividend is 6 November 2024. "
+         "Qualification date 8 November 2024. Payment date 13 December 2024.")
+    flat = _one(" ".join(t.split()), "AIRTEL AFRICA PLC-ANNOUNCEMENT OF INTERIM DIVIDEND CURRENCY EXCHANGE RATES", "AIRTELAFRI")
+    broken = _one(t, "AIRTEL AFRICA PLC-ANNOUNCEMENT OF INTERIM DIVIDEND CURRENCY EXCHANGE RATES", "AIRTELAFRI")
+    assert broken.dividend_per_share == flat.dividend_per_share == 0.026
+    assert broken.currency == "USD" and broken.dividend_type == "interim"
+
+
+def test_ikeja_three_kobo_across_line_breaks():
+    t = ("Corporate Actions Announcement IKEJA HOTEL PLC hereby announce as follows:\nPeriod Ended 30th September 2025 \nProposed Dividend \nAn Interim Divide nd of 3 kobo for every ordinary share of 50 kobo each , \n"
+         "subject to appropriate withholding tax and approval will be paid to shareholders whose names appear in the Register of Members as at the close of business on Friday, November 7, 2025.\n"
+         "Qualification Date Friday, November 7, 2025 Payment Date Friday, November 28, 2025")
+    e = _one(t, "IKEJA HOTEL PLC - DIVIDEND ANNOUNCEMENT", "IKEJAHOTEL")
+    assert e.dividend_per_share == 0.03
