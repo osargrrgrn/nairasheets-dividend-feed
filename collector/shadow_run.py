@@ -34,6 +34,8 @@ def main():
     group = {i["url"]: i.get("group", "") for i in items}
     for r in rows:
         r["group"] = group.get(r["url"], "")
+        if any("corroborating" in x or "status" in x for x in r.get("issues", [])):
+            print("CTX", r["url"].split("/")[-1][:40], "|", r.get("amount"), "|", " ## ".join(r.get("ctx", []))[:420].replace("\n", " "), "|| STATUS:", " ## ".join(r.get("sctx", []))[:240], flush=True)
         print("SHADOW", r["group"], r.get("ticker"), r.get("amount"), r.get("qualification"), r.get("payment"), r["decision"], "|", "; ".join(r.get("issues", []))[:160], "|", r["url"].split("/")[-1][:60], flush=True)
     json.dump(rows, open(sys.argv[2], "w"), indent=1)
     n = len(rows); prev = sum(r["decision"] == "proposed_preview" for r in rows)

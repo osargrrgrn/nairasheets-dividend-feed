@@ -103,7 +103,9 @@ def extract(text, url, title, hint=""):
         issues.append("multiple payment instructions")
     if q and p and p < q:
         issues.append("payment precedes qualification")
-    return dict(ticker=event.ticker,period=period,kind=event.dividend_type,
+    ctx = [body[max(0, m.start()-70):m.end()+30] for m in re.finditer(r"per (?:ordinary )?(?:share|unit)|kobo", body, re.I)][:3]
+    sctx = [body[max(0, m.start()-60):m.end()+60] for m in re.finditer(r"recommend|propos|subject to|approval", body, re.I)][:2]
+    return dict(ctx=ctx,sctx=sctx,ticker=event.ticker,period=period,kind=event.dividend_type,
                 currency=event.currency,amount=str(amount),qualification=q or None,
                 payment=p or None,timing=mode,issues=issues)
 
