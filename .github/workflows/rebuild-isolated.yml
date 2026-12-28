@@ -18,7 +18,7 @@ jobs:
   rebuild:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 355
     env:
       REBUILD_ISOLATED: "1"
       PYTHONUNBUFFERED: "1"

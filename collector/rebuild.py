@@ -39,10 +39,13 @@ def rows(path):
         return list(csv.DictReader(f))
 
 
-def run_collector(max_rounds=40, per_round=400):
+def run_collector(max_rounds=40, per_round=400, budget_s=17400):
     """Repeat the normal collector the way the live schedule does. One run finds at most MAX_NEW_PDFS (80) new documents, so a rebuild needs
     many rounds to reach the whole backlog; stop when a round finds nothing new and nothing is left to read."""
-    from . import run
+    from . import run, discover
+    # The live schedule caps new documents at 80 per run; an isolated rebuild may take them faster. Still the same discovery code, same sources.
+    discover.MAX_NEW_PDFS = 600
+    started = time.time()
     run.MAX_HISTORICAL_RECHECK = per_round
     run.MAX_BACKFILL_PROCESS_PER_RUN = per_round
     run.MAX_PRIORITY_RECHECK = per_round
@@ -56,6 +59,9 @@ def run_collector(max_rounds=40, per_round=400):
         todo = [a["url"] for a in arch if a.get("url") and a["url"] not in st]
         print(f"##### ROUND {n} done in {time.time()-t:.0f}s: archive {len(arch)} processed {len(st)} unprocessed {len(todo)}", flush=True)
         if not todo and len(arch) == prev_archive:
+            break
+        if time.time() - started > budget_s:
+            print(f"##### TIME BUDGET REACHED after round {n}: archive {len(arch)} unprocessed {len(todo)}; grading what exists", flush=True)
             break
         prev_archive = len(arch)
 
