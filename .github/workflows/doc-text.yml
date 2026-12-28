@@ -21,3 +21,6 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
       - run: pip install -r requirements.txt
       - run: python -u -m collector.doc_text
+        env:
+          DOC_TEXT_FULL: "1"
+          DOC_SINCE: "2023-06-01T00:00:00Z"
