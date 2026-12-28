@@ -132,6 +132,16 @@ def main():
     print("CHECKS", dict(C(c for c, _, _ in findings)))
     for c, i, d in findings:
         print("CHECK", c, i, d)
+    from . import credit_check
+    res = credit_check.check(ref, pub)
+    print("CREDITCHECK", credit_check.summary(res))
+    for r in res:
+        if r["extra"]:
+            print("CREDITEXTRA", r["ticker"], r["amount"], r["qualification"], r["payment"], "exact" if r["exact"] else "NOT-EXACT", "extra rows:", r["extra"])
+    for r in pub:
+        print("ROW", r["ticker"], r["dividend_per_share"], r["currency"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["confidence"], r["source_url"].split("/")[-1][:60])
+    for r in pend:
+        print("PENDROW", r.get("ticker"), r.get("dividend_per_share"), r.get("currency"), r.get("dividend_type"), r.get("qualification_date"), r.get("payment_date"), r.get("status"), r.get("confidence"), (r.get("source_url") or "").split("/")[-1][:60], "|", (r.get("unverified") or "")[:120])
     for f in ("docs/dividend_revisions.csv",):
         for r in rows(ROOT / f):
             print("REVISION", r)

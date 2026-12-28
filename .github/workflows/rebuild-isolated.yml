@@ -23,6 +23,7 @@ jobs:
       REBUILD_ISOLATED: "1"
       PYTHONUNBUFFERED: "1"
       OMP_THREAD_LIMIT: "1"
+      PDF_TEXT_CACHE_DIR: ${{ github.workspace }}/.pdf_text_cache
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,7 +31,20 @@ jobs:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
       - run: pip install -r requirements.txt
+      - name: Restore cached document text (speeds up repeat checks; holds only text read from public NGX documents)
+        id: textcache
+        uses: actions/cache/restore@v4
+        with:
+          path: .pdf_text_cache
+          key: pdf-text-v1-${{ github.run_id }}
+          restore-keys: pdf-text-v1-
       - run: python -u -m collector.rebuild
+      - name: Save cached document text
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .pdf_text_cache
+          key: pdf-text-v1-${{ github.run_id }}
       - name: Keep the rebuilt feed as a review artifact (not published)
         if: always()
         uses: actions/upload-artifact@v4
