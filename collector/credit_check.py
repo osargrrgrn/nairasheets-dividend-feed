@@ -14,7 +14,14 @@ def _f(x):
         return None
 
 
+def _norm(r):
+    """The benchmark file uses amount/qual/pay; the feed uses the long names."""
+    return {"ticker": r["ticker"], "dividend_per_share": r.get("dividend_per_share", r.get("amount")),
+            "qualification_date": r.get("qualification_date", r.get("qual")), "payment_date": r.get("payment_date", r.get("pay"))}
+
+
 def check(reference, feed):
+    reference = [_norm(r) for r in reference]
     ref = [(r["ticker"], _f(r["dividend_per_share"]), r["qualification_date"], r["payment_date"]) for r in reference]
     ref_set = {(t, round(a or 0, 6), q, p) for t, a, q, p in ref}
     out = []
