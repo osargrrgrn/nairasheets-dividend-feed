@@ -13,12 +13,21 @@ from .pdf_extract import download_pdf_text
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def listing(since="2024-01-01T00:00:00Z"):
+def _page(session, folder, since, skip):
+    url = (f"{sp.BASE}/_api/web/GetFolderByServerRelativeUrl('{folder}')/Files?$select=Name,ServerRelativeUrl,TimeCreated"
+           f"&$filter=TimeCreated ge datetime'{since}'&$top={sp.PAGE}&$skip={skip}")
+    r = session.get(url, headers=sp.HEADERS, timeout=sp.TIMEOUT)
+    if r.status_code != 200:
+        return None, r.status_code
+    return r.json().get("d", {}).get("results", []), 200
+
+
+def listing(since="2024-01-01T00:00:00Z", folder=sp.FOLDER):
     out = []
     with requests.Session() as s:
         skip = 0
         for _ in range(200):
-            rows, status = sp._fetch_page(s, since, skip)
+            rows, status = _page(s, folder, since, skip)
             if rows is None:
                 print("listing error", status)
                 break
@@ -39,6 +48,15 @@ def main():
         if m:
             by_num.setdefault(m.group(1), r)
     for w in wants:
+        if w.startswith("alt:"):
+            folder, _, k = w[4:].partition("|")
+            alt = listing("2023-01-01T00:00:00Z", folder)
+            print(f"\n### folder {folder}: {len(alt)} files; names containing {k}")
+            for r in alt:
+                n = r.get("Name") or ""
+                if k.upper() in n.upper():
+                    print("  ", n[:150], (r.get("TimeCreated") or "")[:10])
+            continue
         if w.startswith("name:"):
             k = w[5:].upper()
             print(f"\n### names containing {k}")
