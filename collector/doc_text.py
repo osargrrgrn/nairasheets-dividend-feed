@@ -90,6 +90,12 @@ def main():
             title = _title_from_url(url)
             ev = parse_dividend_pdf(t, url, title, resolve_ticker("", title) or "")
             print(f"  PARSED amount={ev.dividend_per_share} {ev.currency} type={ev.dividend_type} qual={ev.qualification_date} pay={ev.payment_date} status={ev.status} conf={ev.confidence} unverified={ev.unverified}")
+            from .parse import infer_currency_and_dps, normalize_ngx_dividend_text, classify_document
+            tr = []
+            nt = normalize_ngx_dividend_text(t)
+            infer_currency_and_dps(nt, classify_document(title, nt), tr)
+            for c in sorted(tr, key=lambda x: -x["score"])[:6]:
+                print(f"    CAND {c['score']} {c['currency']} {c['value']} :: {c.get('match','')[:150]}")
         except Exception as exc:
             print("  PARSE ERROR", repr(exc))
         if w.endswith("!") or True:
