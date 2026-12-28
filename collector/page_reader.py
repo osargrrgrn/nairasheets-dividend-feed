@@ -10,6 +10,18 @@ from pypdf import PdfReader
 SPARSE_PAGE_CHARS = 80
 WORDING = re.compile(r"dividend|distribution|per\s+(?:ordinary\s+)?(?:share|unit)|\bkobo\b|qualification\s+date|closure\s+of\s+register", re.I)
 
+MAX_LONG_SIDE_PX = 2600   # a very large page (such as 1764 x 2516 pt) is scaled down so the image stays a sensible size
+
+def _dpi_for(pg, dpi):
+    try:
+        w, h = float(pg.mediabox.width), float(pg.mediabox.height)
+        long_pt = max(w, h)
+        if long_pt * dpi / 72.0 > MAX_LONG_SIDE_PX:
+            return max(70, int(MAX_LONG_SIDE_PX * 72.0 / long_pt))
+    except Exception:
+        pass
+    return dpi
+
 def _ocr_page(pdf_path, page_no, dpi):
     with tempfile.TemporaryDirectory() as d:
         base = os.path.join(d, "p")
@@ -37,14 +49,15 @@ def read_pdf(pdf_bytes, budget_s=300, dpi=130, max_ocr_pages=80):
                 if stats["ocr_pages"] + stats["ocr_failed"] >= max_ocr_pages or time.time() - t0 > budget_s:
                     stats["skipped_sparse"] += 1; continue
                 try:
-                    ocr = _ocr_page(path, i + 1, dpi)
+                    ocr = _ocr_page(path, i + 1, _dpi_for(reader.pages[i], dpi))
                     if not ocr.strip():
                         stats["ocr_failed"] += 1
                         continue
                     texts[i] = ocr
                     stats["ocr_pages"] += 1
-                except Exception:
+                except Exception as exc:
                     stats["ocr_failed"] += 1
+                    stats.setdefault("ocr_errors", []).append("p%d %s" % (i + 1, type(exc).__name__))
         finally:
             os.unlink(path)
     text = "\n".join(texts)

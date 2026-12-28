@@ -41,3 +41,14 @@ class TestSafety(TestCase):
             _,stats=page_reader.read_pdf(b.getvalue())
         self.assertFalse(stats["complete"])
         self.assertEqual(stats["ocr_failed"],1)
+
+
+def test_large_page_is_scaled_down():
+    from collector import page_reader
+    class Box:  # 1764 x 2516 pt page
+        width, height = 1764, 2516
+    class Pg: mediabox = Box()
+    assert page_reader._dpi_for(Pg(), 130) < 130
+    class Small:
+        class mediabox: width, height = 595, 842
+    assert page_reader._dpi_for(Small(), 130) == 130
