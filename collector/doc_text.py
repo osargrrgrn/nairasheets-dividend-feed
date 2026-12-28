@@ -48,6 +48,16 @@ def main():
         if m:
             by_num.setdefault(m.group(1), r)
     for w in wants:
+        if w.startswith("probe:"):
+            with requests.Session() as sess:
+                for path in w[6:].split("|"):
+                    try:
+                        r = sess.get(sp.BASE + path, headers=sp.HEADERS, timeout=sp.TIMEOUT)
+                        body = r.text[:600].replace("\n", " ")
+                        print(f"\n### probe {path} -> {r.status_code} {len(r.content)} bytes {body}")
+                    except Exception as exc:
+                        print(f"\n### probe {path} -> {exc!r}")
+            continue
         if w.startswith("alt:"):
             folder, _, k = w[4:].partition("|")
             alt = listing("2023-01-01T00:00:00Z", folder)

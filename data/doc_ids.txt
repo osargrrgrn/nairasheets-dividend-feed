@@ -1,3 +1,1 @@
-alt:/Listings-site/corporate-disclosure-site/Documents|NIDF
-alt:/Listings-site/corporate-disclosure-site/Documents|DIVIDEND
-alt:/Listings-site/corporate-disclosure-site/Documents|DISTRIBUTION
+probe:/Listings-site/corporate-disclosure-site/Documents/NIDF_Q4_2024_Distribution_Announcement_.pdf|/_api/web/GetFolderByServerRelativeUrl('/Listings-site/corporate-disclosure-site')/Folders?$select=Name|/_api/web/GetFolderByServerRelativeUrl('/Listings-site/corporate-disclosure-site/Documents')/Folders?$select=Name&$top=20|/_api/web/lists?$select=Title,RootFolder/ServerRelativeUrl&$expand=RootFolder|/_api/web/GetFolderByServerRelativeUrl('/Listings-site')/Folders?$select=Name
