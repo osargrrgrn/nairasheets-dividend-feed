@@ -97,6 +97,7 @@ def normalize_number_words(text: str) -> str:
         n=words_to_int(m.group("n")); k=words_to_int(m.group("k"))
         if n is None or k is None or k>99: return m.group(0)
         return f"N{n}.{k:02d}"
+    text=re.sub(r"\bNO(?=0?\.\d{1,4}\b)","N",text)
     text=re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+naira\s+(?:and\s+)?(?P<k>{_NUMWORDS})\s+kobo\b",naira_kobo,text)
     def naira_only(m):
         n=words_to_int(m.group("n")); return f"N{n}" if n is not None else m.group(0)
@@ -193,7 +194,7 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=
     windows=dividend_context_windows(text)
     if doc_type in ("financial_statement","agm"): windows=[w for w in windows if window_has_current_dividend_evidence(w)]
     if not windows: return "",None
-    recipient=(r"(?:per\s+(?:(?:\d+(?:\.\d+)?)\s*kobo\s+)?(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|for\s+every\s+(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|per\s+unit|for\s+every\s+unit)")
+    recipient=(r"(?:per\s+(?:every\s+)?(?:(?:\d+(?:\.\d+)?)\s*kobo\s+)?(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|for\s+every\s+(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|per\s+unit|for\s+every\s+unit)")
     payout=r"(?:dividend|distribution)"; candidates=[]
     def add(currency,value,score,window,matched="",pos=None):
         if pos is not None and is_other_entity_dividend(window,pos[0],pos[1]):
@@ -211,8 +212,9 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=
         if "per ordinary share" in low or "per share" in low or "per unit" in low: score+=15
         candidates.append((score,currency,value))
         if trace is not None: trace.append({'score':score,'currency':currency,'value':value,'window':re.sub(r'\s+',' ',window)[:400],'match':re.sub(r'\s+',' ',matched)[:300]})
-    naira_patterns=[(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\([^)]*\)\s*)?{recipient}"),(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:of|at|being|equivalent\s+to|amounting\s+to)?\s*(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\([^)]*\)\s*)?{recipient}"),(95,rf"(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\([^)]*\)\s*)?{recipient}[^.\n]{{0,180}}?{payout}")]
-    kobo_patterns=[(130,rf"(?:dividend|distribution)[^.\n]{{0,180}}?([0-9](?:\s+[0-9])+)\s*kobo"),(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(120,rf"(?:approved|resolved|recommended|declared|proposed)[^.\n]{{0,180}}?{payout}[^.\n]{{0,180}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(115,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(100,rf"([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}[^.\n]{{0,180}}?{payout}"),(90,rf"{payout}[^.\n]{{0,240}}?([0-9]+(?:\.[0-9]+)?)\s*kobo[^.\n]{{0,100}}?{recipient}")]
+    naira_patterns=[(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:k(?:obo)?\b\s*)?(?:\([^)]*\)\s*)?{recipient}"),(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:of|at|being|equivalent\s+to|amounting\s+to)?\s*(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:k(?:obo)?\b\s*)?(?:\([^)]*\)\s*)?{recipient}"),(95,rf"(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\([^)]*\)\s*)?{recipient}[^.\n]{{0,180}}?{payout}")]
+    naira_patterns+=[(112,rf"(?:{payout})[^.\n]{{0,160}}?\bof\s+([0-9]+(?:\.[0-9]+)?)\s+naira\s+{recipient}")]
+    kobo_patterns=[(118,rf"(?:pay|paid|payment\s+of)\s+(?:a\s+)?(?:final\s+|interim\s+)?{payout}\s+of\s+([0-9]+(?:\.[0-9]+)?)\s*kobo\s+each\b"),(130,rf"(?:dividend|distribution)[^.\n]{{0,180}}?([0-9](?:\s+[0-9])+)\s*kobo"),(125,rf"(?:final|interim|special|gross)?\s*{payout}\s+(?:of\s+)?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(120,rf"(?:approved|resolved|recommended|declared|proposed)[^.\n]{{0,180}}?{payout}[^.\n]{{0,180}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(115,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}"),(100,rf"([0-9]+(?:\.[0-9]+)?)\s*kobo\s*(?:\([^)]*\)\s*)?{recipient}[^.\n]{{0,180}}?{payout}"),(90,rf"{payout}[^.\n]{{0,240}}?([0-9]+(?:\.[0-9]+)?)\s*kobo[^.\n]{{0,100}}?{recipient}")]
     usd_patterns=[(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:USD|US\$|US\s*)?([0-9]+(?:\.[0-9]+)?)\s*(?:US\s*)?cents?\s*(?:\([^)]*\)\s*)?{recipient}")]
     for window in windows:
         for score,pattern in naira_patterns:
@@ -250,7 +252,7 @@ def extract_labeled_date(label: str,text: str)->str:
 def extract_qualification_date(text: str)->str:
     explicit=extract_labeled_date(r"(?:qualification\s+date|record\s+date)",text)
     if explicit:return explicit
-    entitlement=first_date([rf"(?:register\s+of\s+(?:members|shareholders|unit\s*holders)|names\s+are\s+registered)[^.]{{0,120}}?(?:close\s+of\s+business\s+on|as\s+at|as\s+of|on)\s+(?:the\s+)?{DATE_TOKEN}"],text)
+    entitlement=first_date([rf"(?:register\s+of\s+(?:members|shareholders|unit\s*holders|the\s+(?:bank|company))|names\s+are\s+registered)[^.]{{0,120}}?(?:close\s+of\s+business\s+on|as\s+at|as\s+of|on)\s+(?:the\s+)?{DATE_TOKEN}"],text)
     if entitlement:return entitlement
     entitlement_patterns=[rf"(?:dividend|distribution)[\s\S]{{0,500}}?(?:shareholders?\s+whose\s+names\s+appear\s+in\s+the\s+register|shareholders?\s+whose\s+names\s+are\s+registered|names\s+are\s+registered|register\s+of\s+members)[\s\S]{{0,320}}?(?:close\s+of\s+business\s+on|as\s+at\s+the\s+close\s+of\s+business\s+on|as\s+at|on)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)?\s*,?\s*(\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{MONTHS})\s+\d{{4}})",rf"(?:shareholders?\s+whose\s+names\s+appear\s+in\s+the\s+register|shareholders?\s+whose\s+names\s+are\s+registered|names\s+are\s+registered|register\s+of\s+members)[\s\S]{{0,320}}?(?:close\s+of\s+business\s+on|as\s+at\s+the\s+close\s+of\s+business\s+on|as\s+at|on)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)?\s*,?\s*(\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{MONTHS})\s+\d{{4}})[\s\S]{{0,400}}?(?:dividend|distribution)"]
     result=iso_date(first_match(entitlement_patterns,text))
@@ -262,9 +264,9 @@ def extract_qualification_date(text: str)->str:
     return iso_date(first_match(wider_patterns,text))
 
 def extract_payment_date(text: str)->str:
-    patterns=[rf"(?<![A-Za-z])j?on\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be|is\s+to\s+be)\s+['\u2018\u2019\"]?(?:paid|credited|remitted)",rf"(?:payment|distribution)\s+date[^.]{{0,100}}?(?:will\s+be|shall\s+be|is)\s+{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+(?:or\s+around\s+|the\s+)?|by\s+|around\s+|no\s+later\s+than\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+(?:the\s+)?{DATE_TOKEN}",
+    patterns=[rf"dividend\s+of\s+[0-9.]+\s*kobo\s+each\s+on\s+(?:all\s+(?:the\s+)?)?(?:issued\s+)?(?:ordinary\s+)?shares?\s+on\s+{DATE_TOKEN}",rf"(?<![A-Za-z])j?on\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be|is\s+to\s+be)\s+['\u2018\u2019\"]?(?:paid|credited|remitted)",rf"(?:payment|distribution)\s+date[^.]{{0,100}}?(?:will\s+be|shall\s+be|is)\s+{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+(?:or\s+around\s+|the\s+)?|by\s+|around\s+|no\s+later\s+than\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+(?:the\s+)?{DATE_TOKEN}",
         # Verb before date; do not cross register or qualification wording.
-        rf"(?:dividends?|distributions?)\s+(?:will|shall)\s+be\s+(?:paid|credited|remitted)(?:(?!register|close\s+of\s+business)[^.]){{0,60}}?\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}",
+        rf"(?:dividends?|distributions?)\s+(?:will|shall|was|were)\s+(?:be\s+)?(?:paid|credited|remitted)(?:(?!register|close\s+of\s+business)[^.]){{0,60}}?\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}",
         # the subject can be far from the verb: "(bringing the total to N4.00K) will be paid via e-mandate on May 8th, 2024"
         rf"\)\s*(?:will|shall)\s+be\s+(?:paid|credited|remitted)(?:(?!register|close\s+of\s+business)[^.]){{0,60}}?\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}"]
     return first_date(patterns,text)

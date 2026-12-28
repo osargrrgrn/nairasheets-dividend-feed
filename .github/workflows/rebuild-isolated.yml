@@ -1,0 +1,44 @@
+name: Isolated rebuild (read-only, publication disabled)
+
+# Rebuilds the feed from nothing inside this throwaway checkout and grades it. No secrets, no commit, no push, no schedule.
+# Runs only when data/rebuild_trigger.txt changes in a pull request, or by hand on a branch other than main.
+on:
+  pull_request:
+    paths: ["data/rebuild_trigger.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebuild-isolated
+  cancel-in-progress: true
+
+jobs:
+  rebuild:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      REBUILD_ISOLATED: "1"
+      PYTHONUNBUFFERED: "1"
+      OMP_THREAD_LIMIT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
+      - run: pip install -r requirements.txt
+      - run: python -u -m collector.rebuild
+      - name: Keep the rebuilt feed as a review artifact (not published)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rebuilt-feed-review-only
+          path: |
+            docs/dividends.csv
+            docs/pending_dividends.csv
+            docs/dividend_revisions.csv
+            collector_state.json
+          retention-days: 7

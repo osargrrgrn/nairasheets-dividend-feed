@@ -48,3 +48,53 @@ def test_enrich_skips_revision_notice():
     class C: source_title = "X-CHANGE IN DIVIDEND PAYMENT DATE"; dividend_per_share = 0; confidence = "high"
     c = C(); out = enrich_from_pending(c, {"dividend_per_share": 8, "event_id": "a"})
     assert out.dividend_per_share == 0 and out.confidence == "review"
+
+
+def test_revision_applied_once_and_logged(tmp_path):
+    from collector import revisions as rv
+    rows = [dict(ticker="OKOMUOIL", company="Okomu", dividend_per_share="2", dividend_type="interim", qualification_date="2024-11-14",
+                 payment_date="2024-11-18", event_id="x")]
+    p = tmp_path / "n.json"
+    rv.record_notice("https://x/42512_OKOMU_CHANGE.pdf", "42512 OKOMU CHANGE IN THE PROPOSED INTERIM DIVIDEND PAYMENT DATE OCTOBER 2024", "OKOMUOIL",
+                     "The initial payment date was set for the 18th of November 2024. It is now rescheduled to the 21st of November 2024.", p)
+    rows, log = rv.apply_all(rows, p, tmp_path / "log.csv")
+    assert rows[0]["payment_date"] == "2024-11-21" and log[0]["result"] == "applied"
+    rows, log = rv.apply_all(rows, p, tmp_path / "log.csv")
+    assert log[0]["result"] == "already applied"
+
+
+def test_cancellation_is_never_applied(tmp_path):
+    from collector import revisions as rv
+    rows = [dict(ticker="X", company="X", dividend_per_share="1", dividend_type="final", qualification_date="2024-05-01", payment_date="2024-05-20", event_id="y")]
+    p = tmp_path / "n.json"
+    rv.record_notice("u", "X CANCELLATION OF DIVIDEND", "X", "The payment date of 20th of May 2024 is cancelled and will be rescheduled to 5th of June 2024", p)
+    rows, log = rv.apply_all(rows, p, tmp_path / "l.csv")
+    assert rows[0]["payment_date"] == "2024-05-20" and "cancellation" in log[0]["result"]
+
+
+def test_gtco_agm_rate_wording_is_read():
+    from collector.parse import parse_dividend_pdf
+    t = ("Guaranty Trust Holding Company Plc NOTICE OF ANNUAL GENERAL MEETING 2. To declare a dividend; 1. Dividend If approved, dividend will be payable on "
+         "Thursday, May 9, 2024, at the rate of ₦2.70 Kobo per every 50 Kobo ordinary share, to Shareholders whose names appear in the Register of Members at the "
+         "close of business on Friday, April 26, 2024. ordinary shares of ₦0.50 (fifty Kobo) each ranking pari-passu with the existing ordinary shares")
+    e = parse_dividend_pdf(t, "https://x/40890_GTCO_AGM.pdf", "GTCO NOTICES OF ANNUAL GENERAL MEETING", "GTCO")
+    assert e.dividend_per_share == 2.7 and e.unverified     # read, but flagged: "N2.70 Kobo" wording
+
+
+def test_more_real_wordings():
+    from collector.parse import parse_dividend_pdf as P
+    e = P("Wema Bank Plc RESOLUTIONS PASSED AT AGM it was resolved to pay a dividend of 50 kobo each on all ordinary shares on May 28, 2024 to shareholders on the register of the bank at the close of business on May 9, 2024", "https://x/1.pdf", "A", "WEMABANK")
+    assert (e.dividend_per_share, e.qualification_date, e.payment_date) == (0.5, "2024-05-09", "2024-05-28")
+    e = P("Nigeria Infrastructure Debt Fund quarterly distribution announcement. The Board approved a quarterly distribution for the period ended March 31, 2025 of 5.43 Naira per Unit. The qualification date of April 22, 2025. The distribution will be paid to eligible unitholders on April 30, 2025", "https://x/2.pdf", "A", "NIDF")
+    assert (e.dividend_per_share, e.qualification_date, e.payment_date) == (5.43, "2025-04-22", "2025-04-30")
+    e = P("Zenith Corporate Action Announcement. Period Ended December 31, 2024 Proposed Dividend A final dividend of NO0.30 (thirty kobo) per ordinary share Qualification Date October 3, 2024 Payment Date October 17, 2024", "https://x/3.pdf", "A", "ZENITHBANK")
+    assert e.dividend_per_share == 0.3
+
+
+def test_nidf_quarterly_investor_report_is_a_source():
+    """The fund's own quarterly report (filed with the NGX as a financial statement) states each distribution."""
+    from collector.parse import parse_dividend_pdf as P
+    t = ("Quarterly Investor Report For the Quarter ended 31st March 2024 PERFORMANCE For the Reporting Period, the Fund announced a quarterly "
+         "distribution of 4.23 Naira per Unit on 5 April 2024 with a qualification date of 12 April 2024. This distribution was paid on 19 April 2024 to unitholders.")
+    e = P(t, "https://x/40853_NIGERIA_INFRASTRUCTURE_DEBT_FUND-_QUARTER_1_-_FINANCIAL_STATEMENT_FOR_2024.pdf", "40853 NIGERIA INFRASTRUCTURE DEBT FUND QUARTER 1 FINANCIAL STATEMENT FOR 2024", "NIDF")
+    assert (e.dividend_per_share, e.qualification_date, e.payment_date) == (4.23, "2024-04-12", "2024-04-19")

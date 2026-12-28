@@ -1,0 +1,126 @@
+"""Isolated full rebuild of the dividend feed, with publication disabled. Read-only to the outside world.
+
+Runs only in a throwaway CI checkout (REBUILD_ISOLATED=1, never on main, no secrets, no commit step). It blanks the feed, the pending list, the
+archive and the collector state in that checkout, then runs the normal collector from discovery onward, repeatedly, with the per-run caps lifted.
+It does NOT run the manual corrections, forced reprocessing or amount auto-repair, and it is never given any benchmark value: the benchmark is
+read only at the very end, to grade the result.
+"""
+import csv, json, os, random, re, sys, time
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def guard():
+    if os.environ.get("REBUILD_ISOLATED") != "1":
+        sys.exit("refusing: set REBUILD_ISOLATED=1 (CI throwaway checkout only)")
+    if os.environ.get("GITHUB_REF", "").endswith("/main"):
+        sys.exit("refusing to run on main")
+
+
+def blank():
+    from .publish import write_csv
+    write_csv(ROOT / "docs/dividends.csv", [])
+    write_csv(ROOT / "docs/pending_dividends.csv", [], with_provenance=True)
+    (ROOT / "disclosure_archive.json").write_text("[]")
+    (ROOT / "collector_state.json").write_text("{}")
+    (ROOT / "review_queue.json").write_text("[]")
+    for f in ("forced_reprocess.json", "data/revision_notices.json", "docs/dividend_revisions.csv", "docs/dividend_series.csv", "docs/dividend_collisions.csv", "docs/dividend_superseded.csv"):
+        (ROOT / f).unlink(missing_ok=True)
+
+
+def rows(path):
+    p = Path(path)
+    if not p.exists():
+        return []
+    with p.open(encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def run_collector(max_rounds=14, per_round=400):
+    from . import run
+    run.MAX_HISTORICAL_RECHECK = per_round
+    run.MAX_BACKFILL_PROCESS_PER_RUN = per_round
+    run.MAX_PRIORITY_RECHECK = per_round
+    last = None
+    for n in range(1, max_rounds + 1):
+        t = time.time()
+        print(f"##### ROUND {n} (cap {per_round})", flush=True)
+        run.main()
+        st = json.loads((ROOT / "collector_state.json").read_text()).get("processed", {})
+        arch = json.loads((ROOT / "disclosure_archive.json").read_text())
+        todo = [a["url"] for a in arch if a.get("url") and a["url"] not in st]
+        print(f"##### ROUND {n} done in {time.time()-t:.0f}s: archive {len(arch)} processed {len(st)} unprocessed {len(todo)}", flush=True)
+        if not todo or (last is not None and len(todo) >= last):
+            break
+        last = len(todo)
+
+
+def grade():
+    from .check_coverage import compare
+    ref = rows(ROOT / "audit/proposals/benchmark.csv")
+    pub = rows(ROOT / "docs/dividends.csv")
+    pend = rows(ROOT / "docs/pending_dividends.csv")
+    arch = {a["url"]: a for a in json.loads((ROOT / "disclosure_archive.json").read_text())}
+    state = json.loads((ROOT / "collector_state.json").read_text()).get("processed", {})
+    print(f"RESULT published={len(pub)} pending={len(pend)} archive={len(arch)} processed={Counter(state.values())}")
+    for name, feed in (("published", pub), ("published+pending", pub + [dict(p, event_id=p.get("event_id", "")) for p in pend])):
+        out = list(compare(ref, feed))
+        c = Counter(r[4] for r in out)
+        print(f"BENCHMARK {name}: {dict(c)}")
+        if name == "published":
+            for r in out:
+                u = r[6]
+                found = "discovered" if u in arch else "NOT-DISCOVERED"
+                print("BENCH", r[0], r[1], r[2], r[3], r[4], found, state.get(u, "-"), u.split("/")[-1][:55])
+    return pub, pend, ref
+
+
+def sample(pub, ref, n=30, seed=386):
+    from .pdf_extract import download_pdf_text
+    bench = {r["ticker"] for r in ref}
+    pool = [r for r in pub if r["ticker"] not in bench]
+    random.Random(seed).shuffle(pool)
+    print(f"OUTSIDE published events for tickers outside the benchmark: {len(pool)}; sampling {min(n, len(pool))}")
+    for r in pool[:n]:
+        try:
+            t = re.sub(r"\s+", " ", download_pdf_text(r["source_url"]) or "")
+        except Exception as exc:
+            t = f"(download failed {type(exc).__name__})"
+        m = re.search(r"dividend|distribution", t, re.I)
+        ctx = t[max(0, m.start() - 120): m.end() + 260] if m else t[:200]
+        print("SAMPLE", r["ticker"], r["dividend_per_share"], r["currency"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["confidence"],
+              r["source_url"].split("/")[-1][:50], "||", ctx, flush=True)
+
+
+def stale(pub):
+    """Rows of the 3.8.4 corrected draft that the clean rebuild did not produce: legacy rows to review."""
+    old = rows(ROOT / "audit/dividend-integrity-3.8.4/dividends.corrected.csv")
+    key = lambda r: (r["ticker"], r["dividend_per_share"], r["qualification_date"], r["payment_date"])
+    new = {key(r) for r in pub}
+    gone = [r for r in old if key(r) not in new]
+    added = [r for r in pub if key(r) not in {key(o) for o in old}]
+    print(f"DRIFT old_draft={len(old)} rebuilt={len(pub)} in_draft_not_rebuilt={len(gone)} rebuilt_not_in_draft={len(added)}")
+    for r in gone:
+        print("GONE", r["ticker"], r["dividend_per_share"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["source_url"].split("/")[-1][:50])
+    for r in added:
+        print("NEW", r["ticker"], r["dividend_per_share"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["source_url"].split("/")[-1][:50])
+
+
+def main():
+    guard()
+    if "--grade-only" not in sys.argv:
+        blank()
+        run_collector()
+    pub, pend, ref = grade()
+    stale(pub)
+    sample(pub, ref)
+    for f in ("docs/dividend_revisions.csv",):
+        for r in rows(ROOT / f):
+            print("REVISION", r)
+
+
+if __name__ == "__main__":
+    main()

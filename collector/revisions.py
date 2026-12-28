@@ -29,3 +29,65 @@ def target_event(events, ticker, old_payment, notice_day):
         (old_payment and e.get("payment_date") == old_payment) or
         (not old_payment and e.get("payment_date") and notice_day and 0 <= (date.fromisoformat(e["payment_date"]) - notice_day).days <= 120))]
     return hits[0] if len(hits) == 1 else None
+
+
+# ---- Pipeline wiring -------------------------------------------------------------------------------------------------------------------
+import csv, json
+from pathlib import Path
+from .parse import make_event_id
+
+NOTICES = Path(__file__).resolve().parents[1] / "data" / "revision_notices.json"
+LOG = Path(__file__).resolve().parents[1] / "docs" / "dividend_revisions.csv"
+LOG_FIELDS = ["notice_url", "ticker", "old_payment", "new_payment", "cancelled", "result", "event_id_before", "event_id_after"]
+
+
+def record_notice(url, title, ticker, text, path=None):
+    """Store what a revision notice says, so every later run (and a full rebuild) can apply it again to the rebuilt events."""
+    path = path or NOTICES
+    data = json.loads(path.read_text()) if path.exists() else {}
+    r = read_revision(text)
+    data[url] = dict(title=title, ticker=ticker, **r)
+    path.write_text(json.dumps(data, indent=1, sort_keys=True))
+    return data[url]
+
+
+def _notice_day(url_title):
+    from types import SimpleNamespace
+    from .reconcile import document_date
+    return document_date(SimpleNamespace(announcement_date="", source_title=url_title or ""))
+
+
+def apply_all(rows, path=None, log_path=None):
+    """Apply recorded revision notices to published rows. A notice is applied only when it names the old payment date of exactly one
+    event of its issuer (or, with no old date, there is exactly one event paying within 120 days after the notice) and the new date is
+    not before the qualification date. Cancellations are never applied automatically. Every notice is logged with its result."""
+    path = path or NOTICES
+    log_path = log_path or LOG
+    notices = json.loads(path.read_text()) if path.exists() else {}
+    out = []
+    for url, n in sorted(notices.items()):
+        before = after = ""
+        if n.get("cancelled"):
+            result = "cancellation: listed for a person, not applied"
+        elif not (n.get("ticker") and n.get("new_payment")):
+            result = "unreadable: new payment date or issuer missing"
+        else:
+            row = target_event(rows, n["ticker"], n.get("old_payment", ""), _notice_day(n.get("title")))
+            if row is None:
+                result = "no single matching event"
+                if any(r.get("ticker") == n["ticker"] and r.get("payment_date") == n["new_payment"] for r in rows):
+                    result = "already applied"
+            elif n["new_payment"] < (row.get("qualification_date") or ""):
+                result = "new date is before the qualification date: not applied"
+            else:
+                before = row.get("event_id", "")
+                row["payment_date"] = n["new_payment"]
+                row["event_id"] = after = make_event_id(row["ticker"], row.get("company", ""), row.get("qualification_date", ""),
+                                                       row["payment_date"], float(row["dividend_per_share"]), row.get("dividend_type", ""))
+                result = "applied"
+        out.append(dict(notice_url=url, ticker=n.get("ticker", ""), old_payment=n.get("old_payment", ""), new_payment=n.get("new_payment", ""),
+                        cancelled=n.get("cancelled", False), result=result, event_id_before=before, event_id_after=after))
+    if out:
+        with log_path.open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=LOG_FIELDS); w.writeheader(); w.writerows(out)
+    return rows, out

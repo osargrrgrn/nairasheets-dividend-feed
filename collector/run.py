@@ -54,6 +54,7 @@ STABLE_SKIP_STATES = {
     "not_dividend",
     "statement_noise",
     "non_actionable_noise",
+    "revision",
 }
 
 # ---------------------------------------------------------------------------
@@ -955,6 +956,13 @@ def main():
                 or (item.get("ticker") or "").upper().strip()
             )
 
+            from .revisions import is_revision_notice, record_notice
+            if is_revision_notice(title, provisional.dividend_per_share):
+                # A change, postponement or cancellation notice: read it, store what it says, and apply it to the event it is about.
+                record_notice(url, title, provisional.ticker, text)
+                processed[url] = "revision"
+                continue
+
             if is_obvious_statement_noise(title, provisional, text):
                 rejected_statement_noise += 1
                 processed[url] = "statement_noise"
@@ -1205,6 +1213,10 @@ def main():
     merged = dedupe_published_events(merged)
     merged, rejected_rows = finalize_published_rows(merged)
     unresolved_pending.extend(rejected_rows)
+    from .revisions import apply_all
+    merged, _revision_log = apply_all(merged)
+    if _revision_log:
+        print(f"[Revisions] {sum(r['result'] == 'applied' for r in _revision_log)} applied of {len(_revision_log)} notices", flush=True)
     published_duplicates_removed = before_dedupe - len(merged)
     
     # Patch 34: final integrity gate before publishing the buyer-facing feed.
