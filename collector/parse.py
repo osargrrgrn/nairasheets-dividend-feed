@@ -114,6 +114,8 @@ OCR_NAIRA_AS_EIGHT=re.compile(r"(?i)\b(in\s+the\s+sum\s+of|dividend\s+of|dividen
 # Scans also turn the naira sign into "&": "A Final Dividend of &3.50k", "Three Naira Fifty Kobo (&3.50k)".
 OCR_NAIRA_AS_AMPERSAND=re.compile(r"(?i)&\s?(?=\d{1,4}\.\d{2}\s*(?:k(?:obo)?\b|per\b))")
 
+_SPLIT_WORDS=re.compile(r"(?i)\b(?:"+"|".join(r"\s?".join(w) for w in ("dividends","dividend","distribution","payable","payment","qualification","register","shareholders","ordinary","interim","approved","credited"))+r")\b")
+
 def normalize_ngx_dividend_text(text: str) -> str:
     """Normalize common NGX/PDF extraction and OCR quirks."""
     text=OCR_NAIRA_AS_AMPERSAND.sub("N",text or "")
@@ -125,6 +127,12 @@ def normalize_ngx_dividend_text(text: str) -> str:
     text=NAIRA_WITH_KOBO_SUFFIX.sub(lambda m:"N"+(m.group(1) or m.group(2)),text or "")
     text=normalize_number_words(text or "")
     # "1 6th May 202 4", "24th May 2 02 4": digits of a day or year split by spaces
+    # "Ma y 9, 2025", "Nov ember 12": a month name split by the PDF
+    for _full in MONTHS.split("|"):
+        if len(_full)>=3: text=re.sub(r"\b"+r"\s?".join(_full)+r"\b(?=\s*,?\s*\d)",_full,text)
+    # Words the reader relies on, split by the PDF: "pa yable", "divi dend", "quali fication". Long words only, so nothing else can match.
+    text=_SPLIT_WORDS.sub(lambda m:re.sub(r"\s+","",m.group(0)),text)
+    text=re.sub(r"(?i)\b(on\s+or)\s+a\s+round\b",r"\1 around",text)
     _M="(?:January|February|March|April|May|June|July|August|September|October|November|December)"
     text=re.sub(r"\b([0-3])\s([0-9])(st|nd|rd|th)\b",r"\1\2\3",text)
     text=re.sub(rf"(?i)\b({_M})\s*,?\s+(2)\s?(0)\s?(\d)\s?(\d)\b",lambda m:f"{m.group(1)} {m.group(2)}{m.group(3)}{m.group(4)}{m.group(5)}",text)
@@ -217,6 +225,8 @@ def dividend_components(windows):
 NOT_THIS_DIVIDEND=re.compile(r"(?i)(declared\s+and\s+paid|(?:already|previously)\s+paid|(?:has|have)\s+(?:already\s+)?been\s+paid|(?:was|were)\s+(?:already\s+)?paid|paid\s+an?\s+(?:interim|final|special)\s+(?:dividend|distribution)|bringing\s+(?:the\s+)?total|total\s+(?:dividend|distribution)|in\s+addition\s+to\s+(?:the\s+)?(?:interim|final|special)|(?:with|together\s+with)\s+the\s+(?:interim|final|special)\s+(?:dividend|distribution)|having\s+paid\s+an?\s+(?:interim|final|special)|aggregate\s+(?:dividend|distribution))")
 _LAST_PREFIX=""
 PAID_CLAUSE=re.compile(r"(?i)(?:having\s+paid|already\s+paid|previously\s+paid|declared\s+and\s+paid|paid\s+an?|(?:in\s+addition\s+to|together\s+with|with)\s+the)\s+(?:an?\s+|the\s+)?(?:interim|final|special)\s+(?:dividend|distribution)[^.;]{0,90}")
+# the same said the other way round: "an interim dividend of 10 kobo per share had earlier been paid"
+PAID_CLAUSE_AFTER=re.compile(r"(?i)\b(?:interim|final|special)\s+(?:dividend|distribution)(?:(?!dividend|distribution)(?:[^.;]|\.(?=\d))){0,130}?(?:(?:had|has|have)\s+(?:earlier\s+|already\s+|previously\s+|also\s+)?been\s+paid|(?:was|were)\s+(?:earlier\s+|already\s+|previously\s+)?paid|(?:earlier|already|previously)\s+paid)")
 def _kobo_suffix_needs_review(match):
     """A naira sign, a decimal amount with exactly two decimal places and a trailing 'kobo' label ("N0.35 Kobo", "N 0.55 Kobo", "N1.05kobo") is a naira amount: the
     explicit naira sign wins over the trailing label. One decimal place ("N0.5 kobo") stays under review."""
@@ -230,6 +240,7 @@ NOMINAL_VALUE_BEFORE=re.compile(r"(?i)\bshares?\s+(?:of|at)\s+(?:₦|NGN|N)?\s*$
 def amount_not_this_dividend(window,start):
     before=window[max(0,start-110):start]
     if NOMINAL_VALUE_BEFORE.search(before): return True
+    if any(m.start()<=start<m.end() for m in PAID_CLAUSE_AFTER.finditer(window)): return True
     cut=max(before.rfind("."),before.rfind(";"))
     return bool(NOT_THIS_DIVIDEND.search(before[cut+1:] if cut>=0 else before))
 
@@ -243,7 +254,9 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=
     windows=dividend_context_windows(text)
     if doc_type in ("financial_statement","agm"): windows=[w for w in windows if window_has_current_dividend_evidence(w)]
     if not windows: return "",None
-    recipient=(r"(?:per\s+(?:every\s+)?(?:(?:\d+(?:\.\d+)?)\s*kobo\s+)?(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|for\s+every\s+(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|per\s+unit|for\s+every\s+unit)")
+    _face=r"(?:(?:₦|NGN|N)?\s*\d+(?:\.\d+)?\s*(?:k(?:obo)?|naira)?\s+)?"          # "per 50 kobo ordinary share", "per N1.00 ordinary share"
+    _one=r"(?:(?:1|one)\s*(?:\(\s*(?:1|one)\s*\)\s*)?)?"                            # "for every 1 (One) share"
+    recipient=(rf"(?:(?:per|for)\s+(?:every\s+|each\s+)?{_one}{_face}(?:ordinary\s+)?share(?:\s+of\s+(?:\d+(?:\.\d+)?)\s*kobo(?:\s+each)?)?|(?:per|for)\s+(?:every\s+|each\s+)?{_one}unit)")
     payout=r"(?:dividend|distribution)"; candidates=[]
     contexts={}
     def add(currency,value,score,window,matched="",pos=None,apos=None):
@@ -352,8 +365,25 @@ def _loose_qualification_date(text: str)->str:
     if result:return result
     return iso_date(first_match(wider_patterns,text))
 
+# How notices introduce the day the money goes out. "on or around", "by", "on Friday, the 30th of May".
+_WHEN=r"(?:on|by)\s+(?:or\s+(?:before|around|about)\s+)?(?:the\s+)?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day\s*,?\s*(?:the\s+)?)?"
+
 def extract_payment_date(text: str)->str:
-    patterns=[rf"dividend\s+of\s+[0-9.]+\s*kobo\s+each\s+on\s+(?:all\s+(?:the\s+)?)?(?:issued\s+)?(?:ordinary\s+)?shares?\s+on\s+{DATE_TOKEN}",rf"(?<![A-Za-z])j?on\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be|is\s+to\s+be)\s+['\u2018\u2019\"]?(?:paid|credited|remitted)",rf"(?:payment|distribution)\s+date[^.]{{0,100}}?(?:will\s+be|shall\s+be|is)\s+{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+(?:or\s+around\s+|the\s+)?|by\s+|around\s+|no\s+later\s+than\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+(?:the\s+)?{DATE_TOKEN}",
+    text=re.sub(r"(?i)\b(\d{1,2})\s*(?:[%*\u2122\u00ae\u00b0?|'\u2018\u2019\u201c\u201d\"]+)\s*(?=(?:day\s+of\s+)?(?:"+MONTHS+r")\b)",r"\1 ",text)   # 25% May, 22(tm) November: a scanned "th"
+    # A statement of when shareholders are paid. None of these may cross the register or qualification wording, a "dated this" line or an earlier dividend.
+    gap=r"(?:(?!register|close\s+of\s+business|dated|qualification|announcement|had\s+(?:earlier\s+)?been\s+paid)[^.])"
+    first=first_date([
+        rf"payment\s+date\s*[:\-]?\s*(?:is\s+)?{_WHEN}{DATE_TOKEN}",
+        rf"\b{_WHEN}{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|special\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will|shall)\s+be\s+(?:paid|credited|remitted)",
+        rf"(?:dividends?|distributions?|warrants)\b{gap}{{0,40}}?\b(?:will|shall|to|is|are)\s+(?:be\s+|become\s+)*(?:paid|payable|credited|remitted)\b{gap}{{0,60}}?\b{_WHEN}{DATE_TOKEN}",
+        rf"accounts?\s+(?:will\s+be\s+|shall\s+be\s+)?credited\b{gap}{{0,80}}?\b{_WHEN}{DATE_TOKEN}",
+        rf"\b(?:will|shall)\s+be\s+credited\s+{_WHEN}{DATE_TOKEN}",
+        rf"\bpay\s+the\s+same\s+{_WHEN}{DATE_TOKEN}",
+        rf"payment\s+date{gap}{{0,90}}?\b(?:will|shall)\s+be\s+{_WHEN}{DATE_TOKEN}",
+        rf"payment\s+date\s+of\s+(?:the\s+)?{DATE_TOKEN}",
+    ],text)
+    if first: return first
+    patterns=[rf"dividend\s+of\s+[0-9.]+\s*kobo\s+each\s+on\s+(?:all\s+(?:the\s+)?)?(?:issued\s+)?(?:ordinary\s+)?shares?\s+on\s+{DATE_TOKEN}",rf"(?<![A-Za-z])j?on\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be|is\s+to\s+be)\s+['\u2018\u2019\"]?(?:paid|credited|remitted)",rf"(?:payment|distribution)\s+date[^.]{{0,100}}?\b(?:will\s+be|shall\s+be|is)\s+(?:on\s+)?(?:the\s+)?{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+(?:or\s+around\s+|the\s+)?|by\s+|around\s+|no\s+later\s+than\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+(?:the\s+)?{DATE_TOKEN}",
         # Verb before date; do not cross register or qualification wording.
         rf"(?:dividends?|distributions?)\s+(?:will|shall|was|were)\s+(?:be\s+)?(?:paid|credited|remitted)(?:(?!register|close\s+of\s+business)[^.]){{0,60}}?\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}",
         # the subject can be far from the verb: "(bringing the total to N4.00K) will be paid via e-mandate on May 8th, 2024"
@@ -424,7 +454,7 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
         if abs(_w-float(_cm.group(1)))>0.0001: info['kobo_suffix']=_cm.group(0)+" (the amount in words disagrees with the figure)"
     if _o8 and not re.search(rf"(?i)(?:₦|NGN|\bN)\s*{re.escape(_o8.group(2))}(?!\d)",OCR_NAIRA_AS_EIGHT.sub("",_orig)): info['ocr_eight']=_o8.group(0)
     qualification=extract_qualification_date(text); payment=extract_payment_date(text); closure=extract_closure_date(text); announcement=extract_announcement_date(text)
-    company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(PAID_CLAUSE.sub("",text)) or infer_dividend_type(text)
+    company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(PAID_CLAUSE_AFTER.sub("",PAID_CLAUSE.sub("",text))) or infer_dividend_type(text)
     _near=set(re.findall(r"(?i)\b(interim|final|special)\s+(?:dividend|distribution)",_LAST_PREFIX))
     if len(_near)==1 and dtype not in ("distribution",): dtype=_near.pop().lower()
     status=infer_status(text)

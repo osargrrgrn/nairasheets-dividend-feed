@@ -39,6 +39,24 @@ def test_a_dividend_equal_to_the_face_value_is_kept(clause):
     ok(announcement(clause), 0.50)
 
 
+@pytest.mark.parametrize("unit", ["per N1.00 ordinary share", "per 50 kobo ordinary share", "for every 1 (One) share", "for each ordinary share", "per every ordinary share of 50 kobo each", "for every share", "per unit"])
+def test_ways_of_naming_the_share(unit):
+    ok(announcement(f"A Final Dividend of N1.70k {unit},", issuer=1), 1.70)
+    ok(announcement(f"A Final Dividend of 25kobo {unit},", issuer=1), 0.25)
+
+
+def test_split_key_words():
+    e = announcement("A Final Divi dend of N1.70 per ordi nary share,")
+    ok(e, 1.70)
+    from collector.parse import extract_payment_date, normalize_ngx_dividend_text
+    assert extract_payment_date(normalize_ngx_dividend_text("dividend of 9 kobo per share pa yable on 12 June 2031 to shareholders")) == "2031-06-12"
+
+
+@pytest.mark.parametrize("q", ["Ma y 14, 2031", "M ay 14, 2031", "14 Ma y 2031"])
+def test_split_month_names(q):
+    assert announcement("A Final Dividend of N1.70 per share,", q=q).qualification_date == "2031-05-14"
+
+
 # ---- already paid interims and annual totals ----
 @pytest.mark.parametrize("extra", [
     "in addition to the interim dividend of N0.40 already paid,", "bringing the total dividend for the year to N1.90 per share,", "having paid an interim dividend of 40 kobo per share,",
@@ -48,6 +66,11 @@ def test_previous_interim_and_annual_total_are_ignored(extra):
     e = announcement(f"A Final Dividend of N1.50 per ordinary share, {extra}", issuer=1)
     ok(e, 1.50)
     assert e.dividend_type == "final"
+
+
+def test_an_interim_paid_earlier_does_not_name_the_new_dividend():
+    e = announcement("A dividend of 15 kobo per ordinary share of 50 kobo each. Please note that an interim dividend of ten (10) kobo per ordinary share had earlier been paid on 27 August 2030. The dividend is", issuer=3, title="NOTICE")
+    assert e.dividend_per_share == 0.15 and "interim" not in e.dividend_type
 
 
 def test_a_new_interim_is_not_mistaken_for_a_paid_one():
@@ -98,6 +121,35 @@ def test_dollar_dividends_stay_in_dollars(wording, value):
 # ---- missing amounts and dates ----
 def test_no_amount_means_no_amount():
     held(announcement("A Final Dividend", issuer=1))
+
+
+# ---- when the money is paid ----
+@pytest.mark.parametrize("sentence", [
+    "Payment Date On or around 12 June, 2031 the interim dividend will be paid electronically to shareholders on the register.",
+    "If approved, dividend will be paid by 12 June, 2031.",
+    "Shareholders whose names appear on the Register of Members as at the close of business on 14 May, 2031, will be credited on Thursday, 12th June 2031.",
+    "Shareholders on the Register as at 14 May, 2031 will have their accounts credited immediately after the Annual General Meeting on 12th June 2031.",
+    "The dividend is payable electronically on 12 June 2031 to shareholders on the register.",
+    "The dividend shall be payable on Thursday , the 12th of June 2031.",
+    "The dividend will become payable on 12th June 2031 to shareholders.",
+    "The Dividend Payment date in respect of this Interim Dividend shall be on Thursday 12 June 2031.",
+    "On 12% June 2031, dividends will be paid electronically to shareholders.",
+    "the Directors are authorized to pay the same on Thursday, 12\u201d June 2031 to shareholders.",
+])
+def test_payment_date_wordings(sentence):
+    from collector.parse import extract_payment_date, normalize_ngx_dividend_text
+    assert extract_payment_date(normalize_ngx_dividend_text(sentence + " Dated this 3rd day of April 2031.")) == "2031-06-12"
+
+
+@pytest.mark.parametrize("sentence", [
+    "Dividend Payment Date Dated this 3rd day of April 2031 Signed: Company Secretary",
+    "Payment date will be announced in due course. Dated this 3rd day of April 2031.",
+    "Dividend Announcement Date April 3, 2031 Dividend An Interim Dividend of 9 kobo will be paid to shareholders whose names appear in the Register of Members as at the close of business on 14 May, 2031.",
+    "Payment Date To be communicated once AGM date has been fixed. The Register will be closed from 15 May, 2031.",
+])
+def test_no_payment_date_is_invented(sentence):
+    from collector.parse import extract_payment_date, normalize_ngx_dividend_text
+    assert extract_payment_date(normalize_ngx_dividend_text(sentence)) == ""
 
 
 # ==== building dividends from several documents ====
