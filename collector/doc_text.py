@@ -96,7 +96,7 @@ def main():
             print(f"  PIPELINEPATH amount={_ev2.dividend_per_share} {_ev2.currency} type={_ev2.dividend_type} conf={_ev2.confidence} newlines={_raw.count(chr(10))} title={title[:90]!r}")
             for _m in list(re.finditer(r"(?i)cents?|kobo", _raw))[:3]:
                 print("  RAWWIN " + repr(_raw[max(0,_m.start()-80):_m.end()+40]))
-            if os.environ.get("DOC_TEXT_FULL"): print("  FULLTEXT " + t[:3000])
+            if os.environ.get("DOC_TEXT_FULL"): print("  FULLTEXT " + t[:12000])
             print(f"  PARSED amount={ev.dividend_per_share} {ev.currency} type={ev.dividend_type} qual={ev.qualification_date} pay={ev.payment_date} status={ev.status} conf={ev.confidence} unverified={ev.unverified}")
             from .parse import infer_currency_and_dps, normalize_ngx_dividend_text, classify_document
             tr = []

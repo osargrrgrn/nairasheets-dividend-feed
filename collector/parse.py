@@ -264,6 +264,9 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=
     naira_patterns+=[(104,rf"(?:final|interim|special)\s+{payout}\s+of\s+(?:₦|NGN|N)\s*([0-9]+\.[0-9]{{1,4}})(?:\s*\([^)]*\))?\s*(?=,?\s*(?:subject|will\s+be\s+paid|payable))")]
     naira_patterns+=[(100,rf"(?:i\.e\.?,?|that\s+is,?|equivalent\s+to)\s+(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*(?:only\s+)?{recipient}")]
     kobo_patterns+=[(100,rf"(?:i\.e\.?,?|that\s+is,?|equivalent\s+to)\s+([0-9]+(?:\.[0-9]+)?)\s*kobo\s+{recipient}")]
+    # "A dividend payment of N1.2 billion, representing 60 kobo per ordinary share ... was approved": the aggregate's own decimal point stops the broader patterns.
+    kobo_patterns+=[(106,rf"(?:representing|being|working\s+out\s+to)\s+([0-9]+(?:\.[0-9]+)?)\s*kobo\s+{recipient}")]
+    naira_patterns+=[(106,rf"(?:representing|being|working\s+out\s+to)\s+(?:₦|NGN|N)\s*([0-9]+(?:\.[0-9]+)?)\s*{recipient}")]
     usd_patterns=[(110,rf"(?:approved|resolved|recommended|declared|proposed)?[^.\n]{{0,140}}?(?:final|interim|special|gross)?\s*{payout}[^.\n]{{0,220}}?(?:USD|US\$|US\s*)?([0-9]+(?:\.[0-9]+)?)\s*(?:US\s*)?cents?\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}")]
     for window in windows:
         for score,pattern in naira_patterns:

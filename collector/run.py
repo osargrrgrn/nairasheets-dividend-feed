@@ -596,6 +596,12 @@ def merge_published_rows(primary, secondary):
         merged.get("dividend_type", ""),
     )
 
+    # Lifecycle: the most advanced status among the documents wins (approved > declared > proposed). An earlier proposal must never hide a later approval.
+    rank = {"": 0, "proposed": 1, "declared": 2, "approved": 3}
+    best_status = max((primary.get("status") or "", secondary.get("status") or ""), key=lambda x: rank.get((x or "").lower(), 0))
+    if best_status:
+        merged["status"] = best_status
+
     merged["confidence"] = "high"
     return merged
 

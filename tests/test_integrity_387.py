@@ -252,3 +252,24 @@ def test_naira_kobo_amount_contradicted_by_words_stays_under_review():
     assert e.confidence != "high" and any("disagrees" in u for u in e.unverified)
     ok = _kobo("A final dividend of N0.50 Kobo (fifty kobo) per ordinary share of 50 kobo each, subject to withholding tax,")
     assert ok.dividend_per_share == 0.5 and not ok.unverified
+
+
+def test_afriprud_agm_resolutions_representing_60_kobo_is_read():
+    t = ("AFRICA PRUDENTIAL PLC Lagos, Nigeria April 9, 2025 RESOLUTIONS PASSED AT THE ANNUAL GENERAL MEETING At the Annual General Meeting of Africa Prudential Plc, held virtually on Monday, April 7, 2025, "
+         "the following resolutions were proposed and duly passed: 2. A dividend payment of ₦1.2 billion, representing 60 kobo per ordinary share of 50 kobo each, was approved for all shareholders whose names appeared in the "
+         "Company's Register of Members as of March 21, 2025.")
+    e = _one(t, "AFRICA PRUDENTIAL PLC-RESOLUTIONS PASSED AT ANNUAL GENERAL MEETING", "AFRIPRUD")
+    assert e.dividend_per_share == 0.6 and e.qualification_date == "2025-03-21"
+
+
+def test_later_approval_is_not_hidden_by_an_earlier_proposal():
+    from collector.run import merge_published_rows, dedupe_published_events
+    base = {"ticker": "UCAP", "company": "United Capital", "dividend_per_share": 0.5, "currency": "NGN", "dividend_type": "final", "qualification_date": "2025-03-14", "payment_date": "2025-04-04",
+            "confidence": "high", "source_url": "u"}
+    proposal = dict(base, status="proposed", source_title="UNITED CAPITAL PLC-PROPOSED DIVIDEND CORPORATE ACTIONS MARCH 2025", event_id="a")
+    approval = dict(base, status="declared", source_title="UNITED CAPITAL PLC AGM RESOLUTIONS CORPORATE ACTIONS APRIL 2025", event_id="b")
+    for rows in ([proposal, approval], [approval, proposal]):
+        out = dedupe_published_events(rows)
+        assert len(out) == 1 and out[0]["status"] == "declared"
+    approved = dict(approval, status="approved")
+    assert merge_published_rows(proposal, approved)["status"] == "approved"
