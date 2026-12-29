@@ -6,10 +6,6 @@ on:
   pull_request:
     paths: ["data/rebuild_trigger.txt"]
   workflow_dispatch:
-    inputs:
-      live:
-        description: "no = frozen rebuilds only"
-        default: "yes"
 
 permissions:
   contents: read
@@ -46,11 +42,11 @@ jobs:
           key: pdf-text-v1-${{ github.run_id }}
           restore-keys: pdf-text-v1-
       - name: Live rebuild (also refreshes the frozen document list)
-        if: github.event.inputs.live != 'no'
-        run: python -u -m collector.rebuild
+        # data/rebuild_mode.txt: "live" searches the sources again; "frozen" reuses the saved document list only.
+        run: if [ "$(cat data/rebuild_mode.txt)" != frozen ]; then python -u -m collector.rebuild; fi
       - name: Frozen rebuilds (same documents, different reading orders)
         run: |
-          for o in document document reverse shuffle:1; do python -u -m collector.rebuild --frozen $o; done
+          for o in document reverse shuffle:1; do python -u -m collector.rebuild --frozen $o; done
       - name: Save cached document text
         if: always()
         uses: actions/cache/save@v4

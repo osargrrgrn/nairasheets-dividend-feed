@@ -407,6 +407,9 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     if info.get('conflict'): event.unverified=[f"dividend_per_share: competing amounts {info['conflict']}"]
     if info.get('ocr_eight'): event.unverified=list(event.unverified)+[f"dividend_per_share: OCR read '{info['ocr_eight']}'; the leading 8 is taken as the naira sign"]
     if info.get('kobo_suffix'): event.unverified=list(event.unverified)+[f"dividend_per_share: wording '{info['kobo_suffix']}' read as naira, not kobo"]
+    if (currency or "").upper()=="NGN" and dps and float(dps)<0.10 and abs(float(dps)*100-round(float(dps)*100))>1e-6:
+        # "3.50 kobo" is far more often N3.50 whose naira sign the scan lost than three and a half kobo: a hundredfold error either way, so a person checks it.
+        event.unverified=list(event.unverified)+[f"dividend_per_share: a fraction of a kobo ({float(dps)*100:g} kobo); the naira sign may be missing"]
     try:
         _q=date.fromisoformat(qualification) if qualification else None; _p=date.fromisoformat(payment) if payment else None
         if _q and _p and not (-1<=(_p-_q).days<=150):

@@ -198,7 +198,8 @@ def is_shareholder_approval(row: Mapping) -> bool:
     state (borrowed or flagged) is not evidence that shareholders approved that amount."""
     title = re.sub(r"[_\-.]+", " ", row.get("source_title") or "")
     if not title or _NOT_APPROVAL_TITLE.search(title) or not _APPROVAL_TITLE.search(title): return False
-    if (row.get("status") or "").lower() in {"cancelled", "proposed"}: return False
+    # The row's own label is not consulted for "proposed": minutes say "the following resolutions were proposed and duly passed".
+    if (row.get("status") or "").lower() == "cancelled": return False
     return _float(row.get("dividend_per_share")) > 0 and "dividend_per_share" not in flagged_fields(row)
 
 def merged_status(rows) -> str:
@@ -218,6 +219,8 @@ def apply_shareholder_approvals(published, evidence):
     changed = []
     for row in published:
         if (row.get("status") or "").lower() != "proposed": continue
+        if is_shareholder_approval(row):
+            row["status"] = "declared"; changed.append(row); continue
         hits = []
         for a in approvals:
             if (a.get("ticker") or "").upper() != (row.get("ticker") or "").upper(): continue

@@ -392,3 +392,18 @@ def test_warnings_survive_being_saved_to_the_pending_file():
     assert flagged_fields(saved) == flagged_fields(row) == {"dividend_per_share", "payment_date"}
     promoted, remaining, _ = resolve_pending_events([saved], [])
     assert not promoted and len(remaining) == 1
+
+
+def test_resolutions_proposed_and_duly_passed_count_as_approval():
+    from collector.run import dedupe_published_events
+    from collector.reconcile import apply_shareholder_approvals
+    passed = _ev(status="proposed")        # the reader's label for "resolutions were proposed and duly passed"
+    prop = _ev(status="proposed", source_url="https://x/1.pdf", source_title="AAA PLC-DIVIDEND ANNOUNCEMENT")
+    assert dedupe_published_events([prop, passed])[0]["status"] == "declared"
+    alone = dict(passed); apply_shareholder_approvals([alone], []); assert alone["status"] == "declared"
+
+
+def test_a_fraction_of_a_kobo_is_held():
+    e = _kobo("A final dividend of 3.50 kobo per ordinary share of 50 kobo each, subject to withholding tax,")
+    assert any("dividend_per_share" in u for u in e.unverified) and e.confidence == "review"
+    assert not _kobo("A final dividend of 41.25 kobo per ordinary share of 50 kobo each, subject to withholding tax,").unverified
