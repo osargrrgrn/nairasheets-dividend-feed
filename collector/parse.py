@@ -130,6 +130,8 @@ def normalize_ngx_dividend_text(text: str) -> str:
     # "Ma y 9, 2025", "Nov ember 12": a month name split by the PDF
     for _full in MONTHS.split("|"):
         if len(_full)>=3: text=re.sub(r"\b"+r"\s?".join(_full)+r"\b(?=\s*,?\s*\d)",_full,text)
+    # An amount split at its decimal point: "N0. 22 per unit", "N1 .50k". Only after a naira or dollar sign and only when payout wording follows.
+    text=re.sub(r"(?i)((?:₦|NGN|(?<![A-Za-z])N|US\s?\$|USD)\s*\d{1,4})(?:\s+\.\s*|\.\s+)(\d{1,4})(?=\s*(?:k(?:obo)?\b|per\b|for\s+(?:every|each)\b|\())",r"\1.\2",text)
     # Words the reader relies on, split by the PDF: "pa yable", "divi dend", "quali fication". Long words only, so nothing else can match.
     text=_SPLIT_WORDS.sub(lambda m:re.sub(r"\s+","",m.group(0)),text)
     text=re.sub(r"(?i)\b(on\s+or)\s+a\s+round\b",r"\1 around",text)

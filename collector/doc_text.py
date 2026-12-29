@@ -68,13 +68,28 @@ def main():
                 if k.upper() in n.upper():
                     print("  ", n[:150], (r.get("TimeCreated") or "")[:10])
             continue
+        if w.startswith("url:"):
+            try:
+                if w.lower().endswith(".pdf"):
+                    from .parse import parse_dividend_pdf
+                    t = re.sub(r"\s+", " ", download_pdf_text(w[4:]) or "")
+                    print(f"\n### {w} chars={len(t)}\n  FULLTEXT {t[:5000]}")
+                    e = parse_dividend_pdf(t, w[4:], w.rsplit("/", 1)[-1], "")
+                    print(f"  PARSED amount={e.dividend_per_share} {e.currency} type={e.dividend_type} qual={e.qualification_date} pay={e.payment_date} {e.unverified}")
+                else:
+                    r = requests.get(w[4:], headers={"User-Agent": "Mozilla/5.0"}, timeout=40)
+                    print(f"\n### {w} -> {r.status_code} {len(r.content)} bytes")
+                    for u in sorted(set(re.findall(r"https?:[^\s\"'<>]+?\.pdf", r.text.replace("\\/", "/"))))[:200]: print("  PDF", u)
+            except Exception as exc:
+                print(f"\n### {w} -> {exc!r}")
+            continue
         if w.startswith("name:"):
             k = w[5:].upper()
             print(f"\n### names containing {k}")
             for r in rows:
                 n = r.get("Name") or ""
                 if k in n.upper() and n.lower().endswith(".pdf"):
-                    print("  ", n[:150])
+                    print("  ", n[:150], (r.get("TimeCreated") or "")[:10])
             continue
         r = by_num.get(w) or next((x for x in rows if (x.get("Name") or "").startswith(w)), None)
         if not r:

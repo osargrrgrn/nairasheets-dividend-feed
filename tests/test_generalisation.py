@@ -45,6 +45,18 @@ def test_ways_of_naming_the_share(unit):
     ok(announcement(f"A Final Dividend of 25kobo {unit},", issuer=1), 0.25)
 
 
+@pytest.mark.parametrize("wording,unit,value", [("₦0. 37", "per unit", 0.37), ("N0. 37", "for every unit held", 0.37), ("N4 .15k", "per ordinary share", 4.15), ("N12. 5", "per share", 12.5), ("US$0. 045", "per ordinary share", 0.045)])
+def test_an_amount_split_at_the_decimal_point(wording, unit, value):
+    """Funds, REITs and companies alike."""
+    ok(announcement(f"A Final Dividend of {wording} {unit},", issuer=1), value)
+
+
+@pytest.mark.parametrize("text", ["The minimum subscription is N5. 10 unitholders attended.", "Fees rose to N12. 30 June 2031 is the year end."])
+def test_separate_sentences_are_not_joined_into_an_amount(text):
+    from collector.parse import normalize_ngx_dividend_text
+    assert "5.10" not in normalize_ngx_dividend_text(text) and "12.30" not in normalize_ngx_dividend_text(text)
+
+
 def test_split_key_words():
     e = announcement("A Final Divi dend of N1.70 per ordi nary share,")
     ok(e, 1.70)

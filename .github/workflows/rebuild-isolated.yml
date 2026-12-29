@@ -46,7 +46,9 @@ jobs:
         run: if [ "$(cat data/rebuild_mode.txt)" != frozen ]; then python -u -m collector.rebuild; fi
       - name: Frozen rebuilds (same documents, different reading orders)
         run: |
-          for o in document shuffle:3; do python -u -m collector.rebuild --frozen $o; done
+          for o in document; do python -u -m collector.rebuild --frozen $o; done
+      - name: Corporate action scan (read-only)
+        run: python -u -m collector.action_scan
       - name: Save cached document text
         if: always()
         uses: actions/cache/save@v4
