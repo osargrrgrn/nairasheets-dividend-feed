@@ -345,6 +345,9 @@ def enrich_from_pending(candidate, pending):
         candidate.confidence = "review"
         return candidate
 
+    from .reconcile import inherit_flags, missing_fields
+    _missing = missing_fields(candidate)
+
     if float(candidate.dividend_per_share or 0) <= 0:
         from .reconcile import same_event_evidence
         if same_event_evidence(candidate, pending):
@@ -357,9 +360,8 @@ def enrich_from_pending(candidate, pending):
     if not candidate.currency:
         candidate.currency = pending.get("currency") or "NGN"
 
-    if pending.get("unverified"):
-        candidate.unverified = list(getattr(candidate, "unverified", None) or []) + [str(pending["unverified"])]
-        candidate.confidence = "review"
+    if float(candidate.dividend_per_share or 0) <= 0:
+        return candidate     # still no amount: do not dress it up with another record's dates
 
     if normalise_type(candidate.dividend_type) == "":
         candidate.dividend_type = pending.get("dividend_type") or candidate.dividend_type
@@ -378,6 +380,8 @@ def enrich_from_pending(candidate, pending):
         from .reconcile import is_shareholder_approval
         if is_shareholder_approval(pending):
             candidate.status = (pending.get("status") or "").lower()
+
+    inherit_flags(candidate, pending, _missing)
 
     candidate.event_id = make_event_id(
         candidate.ticker,

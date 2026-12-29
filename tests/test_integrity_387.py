@@ -172,15 +172,24 @@ def test_borrowing_compares_equivalent_dates_only():
     assert not same_event_evidence(c, far_payment)           # one pair agrees but another is months apart
 
 
-def test_undated_candidate_needs_a_close_unique_donor():
+def test_a_notice_with_no_amount_and_no_date_never_becomes_a_dividend():
+    """Zenith's July 2026 "interim under consideration" notice took the amount and date of the final dividend already paid in May."""
     from collector.reconcile import same_event_evidence, reconcile_evidence
     c = _Cand()
-    assert same_event_evidence(c, {"qualification_date": "2025-06-25", "payment_date": "2025-07-10"})
-    assert not same_event_evidence(c, {"qualification_date": "2025-12-05", "payment_date": "2026-01-10"})   # next quarter's dividend
-    rows = [{"ticker": "AAA", "dividend_per_share": 0.2, "currency": "NGN", "dividend_type": "interim", "qualification_date": "2025-06-25", "payment_date": "2025-07-10", "source_title": "AAA CORPORATE ACTION JUNE 2025", "event_id": "p"},
-            {"ticker": "AAA", "dividend_per_share": 0.3, "currency": "NGN", "dividend_type": "interim", "qualification_date": "2025-07-28", "payment_date": "2025-08-12", "source_title": "AAA CORPORATE ACTION JULY 2025", "event_id": "q"}]
-    out, _, _ = reconcile_evidence(c, rows, "AAA AGM RESOLUTIONS JULY 2025")
-    assert out.dividend_per_share == 0.0     # two different events fit: do not guess
+    row = {"ticker": "AAA", "dividend_per_share": 0.2, "currency": "NGN", "dividend_type": "interim", "qualification_date": "2025-06-25", "payment_date": "2025-07-10", "source_title": "AAA CORPORATE ACTION JUNE 2025", "event_id": "p"}
+    assert not same_event_evidence(c, row)
+    out, matched, _ = reconcile_evidence(c, [row], "AAA AGM RESOLUTIONS JULY 2025")
+    assert out.dividend_per_share == 0.0 and matched is None and out.qualification_date == ""
+
+
+def test_only_the_borrowed_field_inherits_a_warning():
+    from collector.reconcile import reconcile_evidence, flagged_fields
+    class C(_Cand):
+        dividend_per_share = 0.5; dividend_type = "final"; qualification_date = "2025-03-14"; source_title = "AAA CORPORATE ACTION MARCH 2025"; unverified = []
+    donor = _ev(unverified="dividend_per_share: competing amounts [0.5, 0.6]; payment_date: filled from a table", source_title="AAA PLC NOTICE OF AGM MARCH 2025", event_id="d")
+    out, matched, _ = reconcile_evidence(C(), [donor], "AAA CORPORATE ACTION MARCH 2025")
+    assert matched and out.payment_date == "2025-04-04"
+    assert flagged_fields({"unverified": out.unverified}) == {"payment_date"}
 
 
 def test_an_amount_never_crosses_a_currency():
@@ -354,3 +363,32 @@ def test_documents_are_read_oldest_first_in_a_fixed_order():
     for arr in (items, items[::-1]):
         got, _ = select_documents_for_run(arr, arr, {}, {})
         assert [g["url"][10:15] for g in got][:3] == ["43305", "43453", "43749"]
+
+
+def test_face_value_with_split_digits_is_not_the_dividend():
+    tail = " subject to appropriate withholding tax and approval, will be paid to Shareholders whose names appear in the Register of Members as at the close of business on {q}. Qualification Date {q} Payment Date On {p}, dividend will be paid electronically"
+    c = _one("Custodian Investment Plc hereby announces as follows: Period Ended December 31, 2023 Proposed Dividend A Final Dividend of 65kobo for every share of 5 0k each, (bringing the total dividend for the financial year ended December 31, 2023, to 80kobo),"
+             + tail.format(q="June 12, 2024", p="June 21, 2024"), "CUSTODIAN INVESTMENT PLC CORPORATE ACTION ANNOUNCEMENT", "CUSTODIAN")
+    assert c.dividend_per_share == 0.65 and not c.unverified
+    u = _one("UPDC Plc hereby announces as follows: Period Ended December 31, 2024 Proposed Dividend A Final Dividend of 1kobo for every share of 5 0k each" + tail.format(q="April 30, 2025", p="May 14, 2025"), "UPDC PLC CORPORATE ACTION", "UPDC")
+    assert u.dividend_per_share == 0.01 and not u.unverified
+
+
+def test_scanned_naira_sign_read_as_eight_before_a_kobo_label_is_flagged_not_published():
+    e = _one("Corporate Actions Announcement VITAFOAM NIGERIA PLC hereby announce as follows: Period Ended 30 September, 2025 Proposed Dividend A Final Dividend of 83.00kobo per 50 kobo ordinary share, subject to appropriate withholding tax and approval "
+             "will be paid to shareholders whose names appear in the Register of Members as at the close of business on Friday, 6 February, 2026. Qualification Date Friday 6 February, 2026. Payment Date On Thursday, 5 March 2026, dividends will be paid", "VITAFOAM NIG PLC. CORPORATE ACTIONS", "VITAFOAM")
+    assert e.dividend_per_share == 3.0 and e.confidence == "review" and any("dividend_per_share" in u for u in e.unverified)
+
+
+def test_warnings_survive_being_saved_to_the_pending_file():
+    import pathlib, tempfile
+    from collector.publish import write_csv, read_csv
+    from collector.reconcile import flagged_fields
+    from collector.pending_resolver import resolve_pending_events
+    row = _ev(unverified=["dividend_per_share: competing amounts [0.5, 0.65]", "payment_date: filled from a table"], source_title="AAA PLC-CORPORATE ACTION ANNOUNCEMENT MARCH 2025")
+    f = pathlib.Path(tempfile.mkdtemp()) / "p.csv"
+    write_csv(f, [row], with_provenance=True)
+    saved = read_csv(f)[0]
+    assert flagged_fields(saved) == flagged_fields(row) == {"dividend_per_share", "payment_date"}
+    promoted, remaining, _ = resolve_pending_events([saved], [])
+    assert not promoted and len(remaining) == 1

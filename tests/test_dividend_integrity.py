@@ -183,9 +183,11 @@ def test_pending_provenance_survives_csv_roundtrip(tmp_path):
     p = tmp_path / "p.csv"
     write_csv(p, [dict(row(), unverified="dividend_per_share: borrowed from x")], with_provenance=True)
     pend = read_csv(p)[0]
-    c = cand(dividend_per_share=7.03, qualification_date="2025-04-15", payment_date="2025-04-24", source_title="GTCO NOTICE APRIL 2025")
+    c = cand(dividend_per_share=0.0, qualification_date="2025-04-15", payment_date="2025-04-24", source_title="GTCO NOTICE APRIL 2025")
     c = enrich_from_pending(c, pend)
-    assert not decide(c)
+    assert not decide(c)                     # the amount comes from a flagged record: held
+    own = cand(dividend_per_share=7.03, qualification_date="2025-04-15", payment_date="2025-04-24", source_title="GTCO NOTICE APRIL 2025")
+    assert decide(enrich_from_pending(own, pend))     # the notice states everything itself: another record's warning does not taint it
     # published file never gains the column
     q = tmp_path / "d.csv"; write_csv(q, [row()])
     assert "unverified" not in q.read_text(encoding="utf-8-sig").splitlines()[0]

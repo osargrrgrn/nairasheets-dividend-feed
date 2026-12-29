@@ -109,7 +109,7 @@ def normalize_number_words(text: str) -> str:
 NAIRA_WITH_KOBO_SUFFIX=re.compile(r"(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})\s*kobo\b(?=\s+per\b)|(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})kobo\b(?=\s*(?:\(|,|;|subject\b|will\b|per\b|for\b|\.))",re.I)
 
 # OCR reads the naira sign as the digit 8: "Final Dividend in the sum of 87.03 per Ordinary Share" is N7.03.
-OCR_NAIRA_AS_EIGHT=re.compile(r"(?i)\b(in\s+the\s+sum\s+of|dividend\s+of|dividend\s+per\s+share\s+of)\s+8(\d{1,2}\.\d{2})(?=(?:\s*k(?:obo)?\b)?\s+per\s+(?:ordinary\s+)?share)")
+OCR_NAIRA_AS_EIGHT=re.compile(r"(?i)\b(in\s+the\s+sum\s+of|dividend\s+of|dividend\s+per\s+share\s+of)\s+8(\d{1,2}\.\d{2})(?=(?:\s*k(?:obo)?\b)?\s+per\s+(?:50\s*k(?:obo)?\s+)?(?:ordinary\s+)?share)")
 
 def normalize_ngx_dividend_text(text: str) -> str:
     """Normalize common NGX/PDF extraction and OCR quirks."""
@@ -128,7 +128,7 @@ def normalize_ngx_dividend_text(text: str) -> str:
     text=re.sub(r"(?i)\b(\d{1,2})\s+(st|nd|rd|th)\b(?=\s+(?:day\s+of\s+|of\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December))",r"\1\2",text)
     text=re.sub(r'(\d{1,2})[\u201c\u201d\u2018\u2019"\']+\s*(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)',lambda m:m.group(1)+"th "+m.group(2),text,flags=re.I)
     text=re.sub(r'(\d{1,2})[\u201c\u201d\u2018\u2019"\']+\s+day\s+of',lambda m:m.group(1)+"th day of",text,flags=re.I)
-    text=re.sub(r"(?i)\b(\d)\s+(\d)\s+(kobo|kobos|k)\b",lambda m:f"{m.group(1)}{m.group(2)} {m.group(3)}",text)
+    text=re.sub(r"(?i)(?<![\d.,])(\d)\s+(\d)\s*(kobo|kobos|k)\b",lambda m:f"{m.group(1)}{m.group(2)} {m.group(3)}",text)
     text=re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s*k\b",r"\1 kobo",text)
     text=re.sub(r"((?:January|February|March|April|May|June|July|August|September|October|November|December)),?\s*\n\s*(\d{4})",r"\1 \2",text,flags=re.I)
     text=re.sub(r'\$8(0\.\d+)',r'₦\1',text); text=re.sub(r'\$80\.',r'₦0.',text)
@@ -220,8 +220,12 @@ def _kobo_suffix_needs_review(match):
     num=match.group(1) or match.group(2) or ""
     return not re.fullmatch(r"\d+\.\d{2}",num)
 
+# "65 kobo for every share of 50 kobo", "per ordinary share of N0.50 each": what follows "share of" is the share's face value, never the dividend.
+NOMINAL_VALUE_BEFORE=re.compile(r"(?i)\bshares?\s+(?:of|at)\s+(?:₦|NGN|N)?\s*$")
+
 def amount_not_this_dividend(window,start):
     before=window[max(0,start-110):start]
+    if NOMINAL_VALUE_BEFORE.search(before): return True
     cut=max(before.rfind("."),before.rfind(";"))
     return bool(NOT_THIS_DIVIDEND.search(before[cut+1:] if cut>=0 else before))
 

@@ -298,9 +298,11 @@ def _conflicting_values(rows, field):
 
 def _merge_component(rows):
     """Build one merged row, taking the best value for each field."""
+    from .reconcile import flagged_fields
     ranked = sorted(
         rows,
         key=lambda row: (
+            "dividend_per_share" in flagged_fields(row),  # a record that does not itself state the amount never leads
             _get_tier(row),  # Lower tier number = higher quality
             -source_strength(row.get("source_title", "")),
             -sum(bool(row.get(field)) for field in MERGE_FIELDS),
@@ -413,11 +415,7 @@ def resolve_pending_events(pending_rows, published_rows=None):
 
         # A value a reader flagged as unverified (borrowed, misread, implausible dates) must not be promoted on the strength of that same flagged row.
         # It may be promoted only if another row in the cluster gives the same value without flagging that field.
-        def _flagged_fields(r):
-            out = set()
-            for u in (r.get("unverified") or []):
-                out.add(str(u).split(":", 1)[0].strip())
-            return out
+        from .reconcile import flagged_fields as _flagged_fields
         _unconfirmed = []
         for _f in {f for r in component for f in _flagged_fields(r)}:
             _same = [r for r in component if r.get(_f) and r.get(_f) == merged.get(_f)]

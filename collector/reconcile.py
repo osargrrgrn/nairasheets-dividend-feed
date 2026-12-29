@@ -170,8 +170,7 @@ def same_event_evidence(candidate, row: Mapping, tolerance: int = 7) -> bool:
     """Is there real evidence that this row describes the SAME dividend event as the candidate? Used before an amount is borrowed.
     Equivalent dates are compared (qualification with qualification, payment with payment, closure with closure), never one kind against another:
     one dividend's payment date can sit next to another's qualification date. At least one such pair must agree within a week and none may be far apart.
-    Candidate undated: the donor's qualification or payment date must fall close to the candidate document's own date (-45 to +60 days).
-    Without dates there is no evidence. A different currency is never the same event."""
+    Without a date of the same kind on both sides there is no evidence. A different currency is never the same event."""
     if currencies_conflict(candidate,row): return False
     pairs=[]
     for f in EQUIVALENT_DATE_FIELDS:
@@ -179,12 +178,16 @@ def same_event_evidence(candidate, row: Mapping, tolerance: int = 7) -> bool:
         if a and b: pairs.append(abs((a-b).days))
     if pairs:
         return min(pairs)<=tolerance and max(pairs)<=30
-    cand_any=[d for d in (_iso_date(getattr(candidate,f,"") or "") for f in DATE_FIELDS) if d]
-    if cand_any:
-        return False   # the candidate has dates but none of the same kind as the donor's: no linkage
-    donor=[d for d in (_iso_date(row.get(f,"") or "") for f in ("qualification_date","payment_date")) if d]
-    doc=document_date(candidate)
-    return bool(donor) and doc is not None and any(-45<=(d-doc).days<=60 for d in donor)
+    return False   # no date of the same kind on both sides. A notice with neither amount nor date states no dividend, so it may not become one.
+
+_FLAG_FIELDS = "dividend_per_share|qualification_date|payment_date|closure_date|currency|dividend_type"
+
+def flagged_fields(row: Mapping) -> set:
+    """Which fields of a row carry a warning. The list becomes one line of text when the pending file is saved ("field: why; field: why"), so both forms
+    are read. (Reading the saved text as if it were a list found no warnings at all, and flagged rows were published from the second run on.)"""
+    v = row.get("unverified") or ""
+    if isinstance(v, (list, tuple, set)): v = "; ".join(str(x) for x in v)
+    return set(re.findall(r"\b(%s)\s*:" % _FLAG_FIELDS, str(v)))
 
 _APPROVAL_TITLE = re.compile(r"(?i)(?:\b(?:resolutions?|outcome|results?|decisions?)\b.*\b(?:a\.?g\.?m|annual general|general meeting)|\b(?:a\.?g\.?m|annual general|general meeting)\b.*\b(?:resolutions?|outcome|results?|decisions?)\b|\bresolutions? passed\b)")
 _NOT_APPROVAL_TITLE = re.compile(r"(?i)\bboard\b|\bproposed resolutions?\b|\bnotices? of (?:the )?(?:\w+ )?(?:annual|extra|agm|general)")
@@ -196,7 +199,7 @@ def is_shareholder_approval(row: Mapping) -> bool:
     title = re.sub(r"[_\-.]+", " ", row.get("source_title") or "")
     if not title or _NOT_APPROVAL_TITLE.search(title) or not _APPROVAL_TITLE.search(title): return False
     if (row.get("status") or "").lower() in {"cancelled", "proposed"}: return False
-    return _float(row.get("dividend_per_share")) > 0 and "dividend_per_share" not in str(row.get("unverified") or "")
+    return _float(row.get("dividend_per_share")) > 0 and "dividend_per_share" not in flagged_fields(row)
 
 def merged_status(rows) -> str:
     """One status for several documents about the same event. A cancellation is never undone by a merge; approval by shareholders beats a proposal;
@@ -231,10 +234,20 @@ def apply_shareholder_approvals(published, evidence):
 
 def mark_unverified(candidate, field, why):
     """Field-level provenance that survives every later confidence recalculation. An unverified field blocks automatic publication."""
-    lst=list(getattr(candidate,"unverified",None) or [])
+    lst=getattr(candidate,"unverified",None) or []
+    lst=[lst] if isinstance(lst,str) else list(lst)
     lst.append(f"{field}: {why}")
     candidate.unverified=lst
     candidate.confidence="review"
+
+def missing_fields(candidate) -> set:
+    return {f for f in _FLAG_FIELDS.split("|") if not getattr(candidate, f, "")}
+
+def inherit_flags(candidate, donor: Mapping, was_missing: set):
+    """A value taken from a flagged record stays flagged; a field the notice stated for itself is not tainted by the other record's warnings."""
+    for f in sorted(flagged_fields(donor) & was_missing):
+        if getattr(candidate, f, "") and f not in flagged_fields({"unverified": getattr(candidate, "unverified", None)}):
+            mark_unverified(candidate, f, "taken from a flagged record (%s)" % str(donor.get("event_id", "")))
 
 def amounts_match(a, b) -> bool:
     a = _float(a)
@@ -385,6 +398,7 @@ def reconcile_evidence(
 
     matches.sort(key=lambda item: item[0], reverse=True)
     _, best = matches[0]
+    _missing = missing_fields(candidate)
 
     if _float(getattr(candidate, "dividend_per_share", 0)) <= 0:
         amount = _float(best.get("dividend_per_share"))
@@ -398,6 +412,9 @@ def reconcile_evidence(
         if amount > 0:
             candidate.dividend_per_share = amount
             mark_unverified(candidate, "dividend_per_share", "borrowed from " + str(best.get("event_id", "")))
+
+    if _float(getattr(candidate, "dividend_per_share", 0)) <= 0:
+        return candidate, None, False     # still no amount: do not dress it up with another record's dates
 
     if not getattr(candidate, "currency", ""):
         candidate.currency = best.get("currency") or "NGN"
@@ -419,6 +436,8 @@ def reconcile_evidence(
     old_status = (best.get("status") or "").lower()
     if not current_status or (current_status == "proposed" and is_shareholder_approval(best)):
         candidate.status = old_status or current_status
+
+    inherit_flags(candidate, best, _missing)
 
     # Independent strong-source support can rehabilitate an AGM/review source.
     candidate_row = {
