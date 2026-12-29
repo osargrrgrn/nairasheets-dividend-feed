@@ -15,7 +15,7 @@ MONTHS = (
 _WEEKDAY = r"(?:mon|tues|wednes|thurs|fri|satur|sun)day"
 _D = r"\d\s?\d?"
 _Y = r"(?:19|20)\s?\d\s?\d"
-_DATE_DMY = (rf"(?P<d1>{_D})(?:st|nd|rd|th)?\s*(?:day\s+)?(?:of\s+)?" rf"(?P<m1>{MONTHS})\s*,?\s*(?P<y1>{_Y})")
+_DATE_DMY = (rf"(?P<d1>{_D})(?:st|nd|rd|th)?\s*,?\s*(?:day\s+)?(?:of\s+)?" rf"(?P<m1>{MONTHS})\s*,?\s*(?P<y1>{_Y})")
 _DATE_MDY = (rf"(?P<m2>{MONTHS})\s*,?\s*(?P<d2>{_D})(?:st|nd|rd|th)?\s*,?\s*(?P<y2>{_Y})")
 _DATE_NUM = r"(?P<n>\d{1,2}[/-]\d{1,2}[/-]\d{2,4})"
 DATE_TOKEN = rf"(?:{_WEEKDAY})?\s*,?\s*(?:{_DATE_DMY}|{_DATE_MDY}|{_DATE_NUM})"
@@ -212,6 +212,7 @@ def dividend_components(windows):
             if u.startswith("cent"): cur,amt="USD",val/100.0
             elif u=="kobo": cur,amt="NGN",val/100.0
             elif sym in ("N","₦","NGN"): cur,amt="NGN",val
+            elif sym in ("US$","USD"): cur,amt="USD",val
             else: continue
             if amount_not_this_dividend(w,m.start(3)): continue
             found.append((m,kind,cur,amt))
@@ -478,5 +479,14 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
         if _q and _p and not (-1<=(_p-_q).days<=150):
             event.unverified=list(event.unverified)+[f"qualification_date: {qualification} is {(_p-_q).days} days from the payment date {payment}; one of the two dates is probably misprinted or misread"]
     except Exception: pass
+    if (currency or "").upper()=="USD" and not re.search(r"(?i)US\s?\$|\bUSD\b|\bcents?\b|US\s+dollars?|United\s+States\s+dollars?",text):
+        # A lone "$" with no other sign of US money is usually a naira sign the scan misread.
+        event.unverified=list(event.unverified)+["currency: a lone $ sign and nothing else says US dollars", "dividend_per_share: the currency sign is doubtful"]
+    if dps and not info.get('components') and "special" not in (dtype or ""):
+        for _sm in COMPONENT.finditer(text):
+            if _sm.group(1).lower()!="special" or amount_not_this_dividend(text,_sm.start(3)): continue
+            _u=(_sm.group(4) or "").lower(); _v=float(_sm.group(3))/(100.0 if _u.startswith("cent") or _u=="kobo" else 1.0)
+            if abs(_v-float(dps))>1e-6:
+                event.unverified=list(event.unverified)+[f"dividend_per_share: the notice also states a special dividend ({_sm.group(0).strip()[:60]}) that is not included"]; break
     if event.unverified: event.confidence="review"   # never publishable until independently verified
     return event

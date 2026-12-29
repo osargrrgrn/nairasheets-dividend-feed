@@ -118,6 +118,24 @@ def test_dollar_dividends_stay_in_dollars(wording, value):
     assert (e.currency, e.dividend_per_share) == ("USD", pytest.approx(value))
 
 
+def test_a_lone_dollar_sign_is_held():
+    assert announcement("A Final Dividend of $2.80 per ordinary share of 50 Kobo each,", issuer=1).unverified
+    assert not announcement("A Final Dividend of US$2.80 per ordinary share of 50 Kobo each,", issuer=1).unverified
+
+
+@pytest.mark.parametrize("one,two,total", [("US$0.025 (2.5 Cents)", "US$0.05 (5 Cents)", 0.075), ("US2.5 cents", "US5 cents", 0.075), ("N1.20", "N0.35", 1.55), ("120 kobo", "35 kobo", 1.55)])
+def test_a_special_dividend_beside_a_final_is_never_lost(one, two, total):
+    e = announcement(f"A Final Dividend of {one} per Ordinary Share of N0.50k each, and a Special Dividend of {two} per Ordinary Share of N0.50k each,", issuer=2)
+    assert e.dividend_per_share == pytest.approx(total) and "special" in e.dividend_type
+    far = announcement(f"A Final Dividend of {one} per Ordinary Share. " + "The Board thanks all shareholders for their patience and support during a demanding year for the industry. " * 3 + f"The Company also declares a Special Dividend of {two} per Ordinary Share. The dividends are", issuer=2)
+    assert far.unverified or far.dividend_per_share == pytest.approx(total)
+
+
+def test_comma_between_day_and_month():
+    e = announcement("A Final Dividend of 25 kobo per share,", q="Wednesday 14, May 2031", p="Friday 6 June, 2031")
+    assert (e.qualification_date, e.payment_date) == ("2031-05-14", "2031-06-06")
+
+
 # ---- missing amounts and dates ----
 def test_no_amount_means_no_amount():
     held(announcement("A Final Dividend", issuer=1))
