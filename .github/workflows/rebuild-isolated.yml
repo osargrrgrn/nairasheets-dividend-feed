@@ -6,6 +6,10 @@ on:
   pull_request:
     paths: ["data/rebuild_trigger.txt"]
   workflow_dispatch:
+    inputs:
+      live:
+        description: "no = frozen rebuilds only"
+        default: "yes"
 
 permissions:
   contents: read
@@ -24,7 +28,7 @@ jobs:
       PYTHONUNBUFFERED: "1"
       PYTHONHASHSEED: "0"
       TRACE_DOCS: "46798_BUA,43798_LAFARGE,41248_PRESCO,41495_CUSTODIAN,44115_UPDC,46235_VITAFOAM,45602_VITAFOAM,43910_BERGER,46740_BERGER,40893_ZENITH,41219_ZENITH,39542_PRESCO,43329_UNITED,46182_UNITED,44504_AXA,47177_HALDANE,46163_HALDANE,48257_PZ,47865_P_Z,43453_AFRICA"
-      TRACE_TICKERS: "PRESCO,UCAP,MANSARD,HMCALL,PZ,ZENITHBANK"
+      TRACE_TICKERS: "ZENITHBANK,PZ,GTCO,NASCON"
       OMP_THREAD_LIMIT: "1"
       PDF_TEXT_CACHE_DIR: ${{ github.workspace }}/.pdf_text_cache
     steps:
@@ -41,7 +45,12 @@ jobs:
           path: .pdf_text_cache
           key: pdf-text-v1-${{ github.run_id }}
           restore-keys: pdf-text-v1-
-      - run: python -u -m collector.rebuild
+      - name: Live rebuild (also refreshes the frozen document list)
+        if: github.event.inputs.live != 'no'
+        run: python -u -m collector.rebuild
+      - name: Frozen rebuilds (same documents, different reading orders)
+        run: |
+          for o in document document reverse shuffle:1; do python -u -m collector.rebuild --frozen $o; done
       - name: Save cached document text
         if: always()
         uses: actions/cache/save@v4

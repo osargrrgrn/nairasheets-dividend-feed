@@ -338,3 +338,19 @@ def test_the_four_verified_status_regressions():
         row = _ev(status="proposed", source_title="PROPOSED DIVIDEND", **t)
         apply_shareholder_approvals([row], [_ev(source_title=title, payment_date="", dividend_type="dividend", **t)])
         assert row["status"] == "declared", tk
+
+
+def test_change_of_agm_notice_is_a_candidate_document():
+    from collector.sharepoint_index import _tier
+    assert _tier("43453_AFRICA_PRUDENTIAL_PLC-CHANGE_IN_ANNUAL_GENERAL_MEETING_DATE_AND_AGENDA_CORPORATE_ACTIONS_MARCH_2025.pdf") == 1
+    assert _tier("50001_AAA_PLC-POSTPONEMENT_OF_AGM_CORPORATE_ACTIONS_MAY_2025.pdf") == 1
+    assert _tier("50002_AAA_PLC-CHANGE_OF_NAME_CORPORATE_ACTIONS_MAY_2025.pdf") is None
+
+
+def test_documents_are_read_oldest_first_in_a_fixed_order():
+    from collector.run import select_documents_for_run
+    names = ["43749_A_PLC-RESOLUTIONS_PASSED_APRIL_2025.pdf", "43305_A_PLC-CORPORATE_ACTION_MARCH_2025.pdf", "43453_A_PLC-CHANGE_IN_AGM_MARCH_2025.pdf", "A_PLC_AGM_RESOLUTIONS.pdf"]
+    items = [{"url": "https://x/" + n, "title": n} for n in names]
+    for arr in (items, items[::-1]):
+        got, _ = select_documents_for_run(arr, arr, {}, {})
+        assert [g["url"][10:15] for g in got][:3] == ["43305", "43453", "43749"]

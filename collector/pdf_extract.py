@@ -69,7 +69,8 @@ def download_pdf_text(url: str) -> str:
         with open(cp, encoding="utf-8") as f:
             return f.read()
     text = _download_pdf_text_uncached(url)
-    if cp and text and text.strip():
+    import os as _os
+    if cp and ((text and text.strip()) or _os.environ.get("REBUILD_FROZEN")):
         with open(cp + ".tmp", "w", encoding="utf-8") as f:
             f.write(text)
         os.replace(cp + ".tmp", cp)

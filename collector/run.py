@@ -663,6 +663,20 @@ def review_reason_codes(provisional, errors):
     return reasons
 
 
+_MONTHS = {m: i for i, m in enumerate("JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER".split(), 1)}
+
+
+def document_order(item):
+    """Oldest filing first, and the same order on every run: NGX's running document number, else the month in the title, then the address.
+    Reading order matters (a proposal, then its amendment, then its approval), so it must never depend on the order a website answers in."""
+    url = item.get("url", "")
+    name = url.rsplit("/", 1)[-1]
+    num = re.match(r"(\d{3,6})_", name)
+    m = re.search(r"(" + "|".join(_MONTHS) + r")[_ ]+(20\d\d)", (name + " " + (item.get("title") or "")).upper())
+    month = int(m.group(2)) * 12 + _MONTHS[m.group(1)] if m else 10 ** 6
+    return (month, int(num.group(1)) if num else 10 ** 9, url)
+
+
 def select_documents_for_run(archive, current_discovered, processed, state):
     """
     Process all newly discovered documents plus a bounded rotating sample of
@@ -688,11 +702,9 @@ def select_documents_for_run(archive, current_discovered, processed, state):
     selected_urls = set()
 
     # 1) New/current discovery always gets first priority.
-    for url in current_urls:
-        item = by_url.get(url)
-        if item and url not in selected_urls:
-            selected.append(item)
-            selected_urls.add(url)
+    for item in sorted((by_url[u] for u in current_urls if u in by_url), key=document_order):
+        selected.append(item)
+        selected_urls.add(item.get("url", ""))
 
     # 2) Patch 33: Priority recheck — high-value unprocessed documents jump
     #    the rotating queue so they are never starved by less useful items.

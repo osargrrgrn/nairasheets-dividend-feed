@@ -70,6 +70,9 @@ TIER1_RE = re.compile(
 TIER2_RE = re.compile(
     r"NOTICES?[_ ]OF[_ ]ANNUAL[_ ]GENERAL|AGM[_ ]RESOLUTION|RESOLUTIONS?[_ ]PASSED|RESOLUTIONS?[_ ](?:OF|AT)|OUTCOME[_ ]OF|"
     r"NOTICE[_ ]OF[_ ]DECISION|POST[_ ]BOARD|BOARD[_ ]APPROVAL|"
+    # A changed, postponed or cancelled meeting usually moves the dividend payment date, and its title rarely says "dividend".
+    r"(?:CHANGE|RE-?SCHEDUL\w*?|POSTPONE\w*?|ADJOURN\w*?|REVISED|AMENDED|CANCEL\w*?)[A-Z_ ]*?[_ ](?:AGM|ANNUAL[_ ]GENERAL)|"
+    r"(?:AGM|GENERAL[_ ]MEETING)[A-Z_ ]*?[_ ](?:CHANGE|RE-?SCHEDUL|POSTPONE|ADJOURN|REVISED|AMENDED|CANCEL)|"
     # Generic "ANNOUNCEMENT" titles (Zenith, GTCO use these for dividends and
     # for everything else). Fetched after explicit dividend titles so they
     # never crowd out the budget; the parser discards the non-dividend ones.

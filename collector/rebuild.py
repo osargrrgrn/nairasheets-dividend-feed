@@ -66,6 +66,67 @@ def run_collector(max_rounds=40, per_round=400, budget_s=17400):
         prev_archive = len(arch)
 
 
+# ---- Frozen input: the same document list, the same outside dates and the same order, so a difference between two runs can only come from code ----
+SIDE_FILES = ("known_dates.json", "data/aliases_dynamic.json")
+
+
+def _frozen_dir():
+    return Path(os.environ.get("PDF_TEXT_CACHE_DIR") or ROOT / ".pdf_text_cache") / "_frozen"
+
+
+def freeze():
+    """After a live rebuild: keep its document list (added to any earlier list) and the outside tables it used."""
+    d = _frozen_dir(); d.mkdir(parents=True, exist_ok=True)
+    f = d / "manifest.json"
+    items = {a["url"]: a for a in (json.loads(f.read_text()) if f.exists() else []) if a.get("url")}
+    items.update({a["url"]: a for a in json.loads((ROOT / "disclosure_archive.json").read_text()) if a.get("url")})
+    f.write_text(json.dumps([items[u] for u in sorted(items)]))
+    for name in SIDE_FILES:
+        if (ROOT / name).exists():
+            (d / Path(name).name).write_bytes((ROOT / name).read_bytes())
+    print(f"FROZEN input saved: {len(items)} documents")
+
+
+def run_frozen(order="document", max_rounds=8):
+    import hashlib
+    from . import run, symbol_changes
+    os.environ["REBUILD_FROZEN"] = "1"
+    d = _frozen_dir()
+    items = json.loads((d / "manifest.json").read_text())
+    for name in SIDE_FILES:
+        if (d / Path(name).name).exists():
+            (ROOT / name).write_bytes((d / Path(name).name).read_bytes())
+    normal = run.document_order
+    if order == "reverse":
+        pos = {a["url"]: -i for i, a in enumerate(sorted(items, key=normal))}
+        run.document_order = lambda a: pos.get(a.get("url"), 0)
+    elif order.startswith("shuffle"):
+        mixed = sorted(items, key=normal); random.Random(int(order.split(":")[1])).shuffle(mixed)
+        pos = {a["url"]: i for i, a in enumerate(mixed)}
+        run.document_order = lambda a: pos.get(a.get("url"), 0)
+    first = [True]
+
+    def documents():
+        out, first[0] = (items if first[0] else []), False
+        return list(out)
+    run.discover_official_pdfs = documents
+    run.BACKFILL_YEARS = ()
+    run.discover_ngx_api_backfill = lambda *a, **k: ([], {})
+    run.update_known_dates_from_trw = lambda *a, **k: 0
+    symbol_changes.update_ticker_renames = lambda *a, **k: 0
+    run.MAX_HISTORICAL_RECHECK = run.MAX_BACKFILL_PROCESS_PER_RUN = run.MAX_PRIORITY_RECHECK = 10 ** 6
+    ih = hashlib.sha1("\n".join(sorted(a["url"] for a in items)).encode()).hexdigest()[:16]
+    print(f"##### FROZEN order={order} documents={len(items)} inputhash={ih}", flush=True)
+    before = None
+    for n in range(1, max_rounds + 1):
+        t = time.time(); run.main()
+        now = hashlib.sha1((ROOT / "docs/dividends.csv").read_bytes()).hexdigest()[:16]
+        print(f"##### FROZEN order={order} round {n} feed {now} {time.time()-t:.0f}s", flush=True)
+        if now == before:
+            break
+        before = now
+
+
 def grade():
     from .check_coverage import compare
     ref = rows(ROOT / "audit/proposals/benchmark.csv")
@@ -122,7 +183,11 @@ def main():
     guard()
     if "--grade-only" not in sys.argv:
         blank()
-        run_collector()
+        if "--frozen" in sys.argv:
+            run_frozen(sys.argv[sys.argv.index("--frozen") + 1])
+        else:
+            run_collector()
+            freeze()
     pub, pend, ref = grade()
     stale(pub)
     sample(pub, ref)
