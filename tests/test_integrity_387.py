@@ -196,3 +196,15 @@ def test_a_qualification_date_a_year_before_payment_is_held():
          "will be paid to shareholders whose names appear in the Register of Members as at the close of business on the 22nd of April, 2025. Qualification Date 22nd of April, 2024. Payment Date On the 16th of May 2025, dividends will be paid electronically")
     e = _one(t, "TOTALENERGIES MARKETING NIGERIA PLC-CORPORATE ACTION APRIL 2025", "TOTAL")
     assert e.dividend_per_share == 40.0 and e.confidence == "review" and any("qualification_date" in u for u in e.unverified)
+
+
+def test_resolver_does_not_promote_a_value_only_a_flagged_row_supports():
+    from collector.pending_resolver import resolve_pending_events
+    base = {"ticker": "TOTAL", "company": "TotalEnergies", "dividend_per_share": 40.0, "currency": "NGN", "dividend_type": "final", "qualification_date": "2025-04-22", "payment_date": "2025-05-16",
+            "status": "declared", "source_title": "TOTALENERGIES MARKETING NIGERIA PLC-CORPORATE ACTION APRIL 2025", "source_url": "https://x/43708.pdf", "event_id": "t"}
+    clean, _, _ = [None] * 3
+    promoted, remaining, _ = resolve_pending_events([dict(base)], [])
+    assert any(r["ticker"] == "TOTAL" for r in promoted)          # unflagged: promoted as before
+    flagged = dict(base, qualification_date="2024-04-22", unverified=["qualification_date: 2024-04-22 is 389 days from the payment date 2025-05-16; probably misprinted"])
+    promoted, remaining, _ = resolve_pending_events([flagged], [])
+    assert not any(r["ticker"] == "TOTAL" for r in promoted) and any(r["ticker"] == "TOTAL" for r in remaining)

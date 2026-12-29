@@ -414,6 +414,23 @@ def resolve_pending_events(pending_rows, published_rows=None):
             remaining.extend(component)
             continue
 
+        # A value a reader flagged as unverified (borrowed, misread, implausible dates) must not be promoted on the strength of that same flagged row.
+        # It may be promoted only if another row in the cluster gives the same value without flagging that field.
+        def _flagged_fields(r):
+            out = set()
+            for u in (r.get("unverified") or []):
+                out.add(str(u).split(":", 1)[0].strip())
+            return out
+        _unconfirmed = []
+        for _f in {f for r in component for f in _flagged_fields(r)}:
+            _same = [r for r in component if r.get(_f) and r.get(_f) == merged.get(_f)]
+            if _same and all(_f in _flagged_fields(r) for r in _same):
+                _unconfirmed.append(_f)
+        if _unconfirmed:
+            blocked_safety += 1
+            remaining.extend(component)
+            continue
+
         currency = _currency(merged)
         amount = _float(merged.get("dividend_per_share"))
 
