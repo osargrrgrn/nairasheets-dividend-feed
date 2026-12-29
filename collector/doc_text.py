@@ -59,6 +59,30 @@ def main():
                     except Exception as exc:
                         print(f"\n### probe {path} -> {exc!r}")
             continue
+        if w.startswith("weekly:"):
+            # NGX's own weekly market report: price adjustments for bonus issues, and notices of bonus, reconstructed or additional shares being listed
+            folder = w[7:]
+            alt = [r for r in listing("2012-01-01T00:00:00Z", folder) if (r.get("Name") or "").lower().endswith(".pdf")]
+            print(f"\n### weekly folder {folder}: {len(alt)} files")
+            alt = [r for r in alt if re.search(r"20(?:22|23|24|25|26)", r["Name"])]
+            from concurrent.futures import ThreadPoolExecutor
+
+            def read(r):
+                try:
+                    return r["Name"], re.sub(r"\s+", " ", download_pdf_text(sp._to_url(r["ServerRelativeUrl"])) or "")
+                except Exception as exc:
+                    return r["Name"], "ERROR " + repr(exc)[:80]
+            with ThreadPoolExecutor(8) as ex:
+                got = list(ex.map(read, alt))
+            print("weekly reports read:", len(got), "empty or failed:", sum(1 for _, t in got if len(t) < 500))
+            for n, t in sorted(got):
+                for m in re.finditer(r"(?i)\b\d+\s+for\s+(?:every\s+)?\d+\b", t):
+                    c = t[max(0, m.start() - 110): m.end() + 60]
+                    if not re.search(r"(?i)proposed bonus", c): print("  WKADJ", n[-34:], "||", c)
+                for m in re.finditer(r"(?i)bonus\s+(?:issue|shares?)|share\s+(?:capital\s+)?reconstruct\w+|share\s+split|scrip\s+dividend", t):
+                    c = t[max(0, m.start() - 330): m.end() + 200]
+                    if re.search(r"(?i)listed|delist|suspension|additional", c): print("  WKLIST", n[-34:], "||", c)
+            continue
         if w.startswith("alt:"):
             folder, _, k = w[4:].partition("|")
             alt = listing("2023-01-01T00:00:00Z", folder)
