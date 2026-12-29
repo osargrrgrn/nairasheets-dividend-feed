@@ -83,6 +83,45 @@ def main():
                     c = t[max(0, m.start() - 330): m.end() + 200]
                     if re.search(r"(?i)listed|delist|suspension|additional", c): print("  WKLIST", n[-34:], "||", c)
             continue
+        if w.startswith("week:"):
+            # week:<words in the file name>|<words to find>: every mention of a company in one of NGX's weekly reports
+            folder = "/market_data-site/other-market-information-site/Week Market Report"
+            files, _, find = w[5:].partition("|")
+            if "_weekly" not in globals(): globals()["_weekly"] = listing("2012-01-01T00:00:00Z", folder, folder.rsplit("/", 1)[0])
+            for r in globals()["_weekly"]:
+                n = r.get("Name") or ""
+                if files not in n or not n.lower().endswith(".pdf"): continue
+                t = re.sub(r"\s+", " ", download_pdf_text(sp._to_url(r["ServerRelativeUrl"])) or "")
+                last = -999
+                for m in re.finditer("(?i)" + find, t):
+                    if m.start() - last < 260: continue
+                    last = m.start(); print("  WEEK", n[-34:], "||", t[max(0, m.start() - 160): m.end() + 260])
+            continue
+        if w.startswith("sample:"):
+            # sample:<how many>:<from>:<to>: documents picked by a fixed random seed among all dividend filings of a period, with what the reader makes of them
+            import random
+            from concurrent.futures import ThreadPoolExecutor
+            from .discover import _title_from_url
+            from .parse import parse_dividend_pdf
+            from .pdf_extract import compact as _c
+            _, k, a, b = w.split(":")
+            pool = sorted((r for r in rows if a <= (r.get("TimeCreated") or "")[:10] <= b and re.search(r"(?i)dividend|corporate_action|corporate action", r["Name"]) and re.search(r"(?i)divid|corporate_action_|corporate_actions_ann|corporate_action\b", r["Name"]) and r["Name"].lower().endswith(".pdf")), key=lambda r: r["Name"])
+            pick = random.Random(20261229).sample(pool, min(int(k), len(pool)))
+            print(f"\n### sample {w}: {len(pick)} of {len(pool)}")
+
+            def read(r):
+                try:
+                    url = sp._to_url(r["ServerRelativeUrl"]); raw = download_pdf_text(url) or ""
+                    return r["Name"], re.sub(r"\s+", " ", raw), parse_dividend_pdf(_c(raw), url, _title_from_url(url), "")
+                except Exception as exc:
+                    return r["Name"], "ERROR " + repr(exc)[:90], None
+            with ThreadPoolExecutor(4) as ex:
+                for n, t, e in ex.map(read, pick):
+                    got = f"{e.dividend_per_share} {e.currency} {e.dividend_type} Q {e.qualification_date or '-'} P {e.payment_date or '-'} conf={e.confidence} FLAG={','.join(e.unverified) if e.unverified else 'none'}" if e else "-"
+                    at = re.search(r"(?i)(?:dividend|distribution)\s+(?:payment\s+)?(?:of|in the sum|at the rate|:)|proposed dividend|\d+\s*kobo|[N\u20a6]\s?\d", t)
+                    i = max(0, at.start() - 120) if at else 0
+                    print("SMP", n[:80], "=>", got, "||", t[i:i + 1100], flush=True)
+            continue
         if w.startswith("alt:"):
             folder, _, k = w[4:].partition("|")
             alt = listing("2023-01-01T00:00:00Z", folder)

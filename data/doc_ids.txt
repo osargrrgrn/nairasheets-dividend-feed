@@ -1,6 +1,14 @@
-weekly:/market_data-site/other-market-information-site/Week Market Report
-36621
-37804
-41024
-name:LISTING
-name:DELISTING_OF
+week:15-07-2022|Fidson
+week:22-07-2022|Fidson|Aviation Handling|NAHCO
+week:29-07-2022|Fidson|Aviation Handling|NAHCO
+week:08-07-2022|Aviation Handling|NAHCO
+week:06-06-2025|Medical Gases|IMG
+week:13-06-2025|Medical Gases|IMG
+week:20-06-2025|Medical Gases|IMG
+week:03-06-2022|Multiverse
+week:10-06-2022|Multiverse
+week:17-06-2022|Multiverse
+week:24-06-2022|Multiverse
+week:01-11-2024|Transnational Corporation
+week:03-07-2026|Fortis
+sample:70:2017-01-01:2020-12-31
