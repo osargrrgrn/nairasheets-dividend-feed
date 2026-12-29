@@ -108,8 +108,8 @@ def _same_event(a, b):
     """Two documents that both state an amount describe one dividend: same amount and currency, compatible type, and dates that belong together."""
     if abs(a["dividend_per_share"] - b["dividend_per_share"]) > 1e-6 or a["currency"] != b["currency"] or not _types_ok(a, b): return False
     q, p = _gap(a, b, "qualification_date"), _gap(a, b, "payment_date")
-    if q is None and p is None: return False
-    if q == 0 or p == 0: return (q or 0) <= 92 and (p or 0) <= 92
+    if q is None and p is None: return False     # one gives only a qualification date and the other only a payment date: see _join_halves
+    if q == 0 or p == 0: return True     # same amount and one identical date; a far-off other date is a misprint or a conflict, and settle_date weighs it
     return all(g is None or g <= SAME_EVENT_DAYS for g in (q, p))
 
 
@@ -137,6 +137,31 @@ def _groups(rows):
     return out
 
 
+def _join_halves(clusters):
+    """One document states only the qualification date and another only the payment date. They are one dividend when each fits the other and nothing else."""
+    def dates(c, f): return [_d(r[f]) for r in c if _d(r[f])]
+    heads = [i for i, c in enumerate(clusters) if dates(c, "qualification_date") and not dates(c, "payment_date")]
+    tails = [i for i, c in enumerate(clusters) if dates(c, "payment_date") and not dates(c, "qualification_date")]
+    def fits(i, j):
+        a, b = clusters[i], clusters[j]
+        return (abs(a[0]["dividend_per_share"] - b[0]["dividend_per_share"]) <= 1e-6 and a[0]["currency"] == b[0]["currency"] and all(_types_ok(x, y) for x in a for y in b)
+                and all(1 <= (p - q).days <= 75 for q in dates(a, "qualification_date") for p in dates(b, "payment_date")))
+    gone = set()
+    for i in heads:
+        mine = [j for j in tails if fits(i, j)]
+        if len(mine) == 1 and [k for k in heads if fits(k, mine[0])] == [i]:
+            clusters[i] = clusters[i] + clusters[mine[0]]; gone.add(mine[0])
+    return [c for i, c in enumerate(clusters) if i not in gone]
+
+
+def _possible(field, value, cluster):
+    """Can this date stand next to any date of the other kind that the documents state? A payment on or before the qualification date cannot."""
+    other = "payment_date" if field == "qualification_date" else "qualification_date"
+    v, partners = _d(value), [_d(r[other]) for r in cluster if _d(r.get(other)) and other not in flagged_fields(r)]
+    if not v or not partners: return True
+    return any(1 <= ((w - v) if field == "qualification_date" else (v - w)).days <= 150 for w in partners)
+
+
 # ---- one dividend -------------------------------------------------------------------------------------------------------------------------------
 def settle_date(field, cluster):
     """(value, reason-held). A date stands when every document that states it agrees, or when an amendment replaced the earlier one and nothing filed
@@ -147,6 +172,11 @@ def settle_date(field, cluster):
         flagged = sorted({r[field] for r in cluster if r.get(field)})
         return (flagged[0] if len(flagged) == 1 else ""), f"{field}: no document states it without a warning"
     if len(values) == 1: return values[0], ""
+    # A misprint such as last year's date, or a payment date read as the qualification date, does not compete with a date that is possible.
+    can = [v for v in values if _possible(field, v, cluster)]
+    if can and len(can) < len(values):
+        values, said = can, [r for r in said if r[field] in can]
+        if len(values) == 1: return values[0], ""
     amendments = [r for r in said if is_amendment(r)]
     for v in values:
         backing = [r for r in amendments if r[field] == v]
@@ -198,9 +228,10 @@ def build(cluster):
     q, p = _d(out["qualification_date"]), _d(out["payment_date"])
     if q and p and not 1 <= (p - q).days <= 150: why.append(f"qualification_date: {q} is {(p - q).days} days from the payment date {p}")
     best = min(_tier(r) for r in clear) if clear else 9
-    weak = best >= 3 or all((r.get("confidence") or "") == "source_review" for r in clear) if clear else False
-    if weak and len({r["source_url"] for r in clear}) < 2: why.append("source: a single accounts or meeting notice; needs a second official document")
-    out["confidence"] = "review" if why else ("high" if best == 1 or any(is_shareholder_approval(r) for r in clear) else "medium")
+    # Accounts and meeting notices need a second official document stating the same amount. Minutes in which the shareholders passed it do not.
+    weak = bool(clear) and not any(is_shareholder_approval(r) for r in clear) and (best >= 3 or all((r.get("confidence") or "") == "source_review" for r in clear))
+    if weak and len({r["source_url"] for r in stating}) < 2: why.append("source: a single accounts or meeting notice; needs a second official document")
+    out["confidence"] = "review" if why else ("high" if any(is_shareholder_approval(r) or (r.get("confidence") or "") != "source_review" and _tier(r) < 3 for r in clear) else "medium")
     out["unverified"] = why
     out["documents"] = [r["source_url"] for r in cluster]
     return out
@@ -219,7 +250,7 @@ def assemble(readings):
         dated = [r for r in mine if r["dividend_per_share"] > 0 and (r["qualification_date"] or r["payment_date"])]
         undated = [r for r in mine if r["dividend_per_share"] > 0 and not (r["qualification_date"] or r["payment_date"])]
         silent = [r for r in mine if not r["dividend_per_share"] > 0]
-        clusters = _groups(dated)
+        clusters = _join_halves(_groups(dated))
         extra = [[] for _ in clusters]
         alone = []
         for r in undated:

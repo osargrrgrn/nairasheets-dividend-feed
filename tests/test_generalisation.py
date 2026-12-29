@@ -222,6 +222,38 @@ def test_a_single_accounts_document_is_not_enough():
     assert not pub and "second official document" in hold[0]["unverified"][0]
 
 
+def test_two_half_dated_documents_make_one_dividend_only_when_nothing_else_fits():
+    a = E(70001, "OUTCOME OF BOARD MEETING", 1.5, "", P); b = E(70050, AGM, 1.5, Q, "", status="declared", kind="dividend")
+    pub, hold = build(a, b)
+    assert not hold and (pub[0]["qualification_date"], pub[0]["payment_date"], pub[0]["status"]) == (Q, P, "declared")
+    pub, hold = build(a, b, E(70002, "OUTCOME OF BOARD MEETING", 1.5, "", "2031-07-20"))
+    assert not pub and len(hold) == 3
+    pub, hold = build(E(70001, "OUTCOME OF BOARD MEETING", 1.5, "", "2031-11-30"), b)
+    assert not pub and len(hold) == 2
+
+
+def test_an_impossible_date_does_not_compete_with_a_possible_one():
+    pub, hold = build(E(70001, ANN, 1.5, Q, P), E(70050, AGM, 1.5, Q, "2030-06-04", status="declared"))      # last year's payment date: a misprint
+    assert not hold and pub[0]["payment_date"] == P
+    pub, hold = build(E(70001, ANN, 1.5, Q, P), E(70002, NOTICE, 1.5, P, P))      # the payment date also given as the qualification date
+    assert not hold and pub[0]["qualification_date"] == Q
+
+
+def test_minutes_with_full_terms_are_enough_but_a_meeting_notice_is_not():
+    d = E(70050, AGM, 1.5, Q, P, status="declared"); d.confidence = "source_review"
+    assert build(d)[0][0]["status"] == "declared"
+    d = E(70020, NOTICE, 1.5, Q, P); d.confidence = "source_review"
+    assert not build(d)[0]
+
+
+def test_nothing_carries_over_from_the_document_read_before():
+    quiet = "CHANGE OF ANNUAL GENERAL MEETING DATE The meeting will now hold on 9 June, 2031. If approved, dividend will be paid on 12 June, 2031 to shareholders on the register at the close of business on 14 May, 2031."
+    def kind_after(clause):
+        announcement(clause)
+        return parse_dividend_pdf(quiet, "u", "ZUBARU MILLS PLC-CHANGE OF MEETING DATE", "ZUBARU").to_dict()
+    assert kind_after("An Interim Dividend of N0.40 per ordinary share,") == kind_after("A Final Dividend of N1.50 per ordinary share,") == kind_after("A Special Dividend of N9 per ordinary share,")
+
+
 def test_random_piles_of_documents_never_depend_on_order():
     rnd = random.Random(2031)
     for _ in range(60):

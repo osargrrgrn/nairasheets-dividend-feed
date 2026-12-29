@@ -234,6 +234,8 @@ def amount_not_this_dividend(window,start):
     return bool(NOT_THIS_DIVIDEND.search(before[cut+1:] if cut>=0 else before))
 
 def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=None):
+    global _LAST_PREFIX
+    _LAST_PREFIX=""     # nothing may carry over from the document read before this one
     if info is not None:
         m0=NAIRA_WITH_KOBO_SUFFIX.search(text or "")
         if m0 and _kobo_suffix_needs_review(m0): info['kobo_suffix']=m0.group(0)
@@ -297,7 +299,6 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=
     if comp and any(abs(v-value)<1e-9 for v in comp[1].values()) and comp[0]==currency:
         value=round(sum(comp[1].values()),6)
         if info is not None: info['components']=comp[1]
-    global _LAST_PREFIX
     _LAST_PREFIX=contexts.get((top,currency,value),"")
     if info is not None:
         parts=list((info.get('components') or {}).values())
