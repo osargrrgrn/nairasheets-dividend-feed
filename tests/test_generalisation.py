@@ -145,6 +145,7 @@ def test_payment_date_wordings(sentence):
     "Dividend Payment Date Dated this 3rd day of April 2031 Signed: Company Secretary",
     "Payment date will be announced in due course. Dated this 3rd day of April 2031.",
     "Dividend Announcement Date April 3, 2031 Dividend An Interim Dividend of 9 kobo will be paid to shareholders whose names appear in the Register of Members as at the close of business on 14 May, 2031.",
+    "Kindly be informed that the payment date for shareholders listed on the LSE is June 20, 2031.",
     "Payment Date To be communicated once AGM date has been fixed. The Register will be closed from 15 May, 2031.",
 ])
 def test_no_payment_date_is_invented(sentence):
@@ -218,6 +219,19 @@ def test_an_amendment_that_names_no_amount():
     rev = {1: dict(old_payment=P, new_payment="2031-07-02", cancelled=False)}
     pub, hold = build(E(70001, ANN, 1.5, Q, P), E(70030, "CHANGE IN ANNUAL GENERAL MEETING DATE", 0, "", "", kind=""), revisions=rev)
     assert not hold and (pub[0]["dividend_per_share"], pub[0]["payment_date"]) == (1.5, "2031-07-02")
+
+
+def test_a_notice_without_an_amount_has_no_say_in_the_type():
+    """The change notice mentions last year's interim. It still amends the final dividend whose qualification date it repeats."""
+    rev = {1: dict(old_payment="", new_payment="2031-07-02", cancelled=False)}
+    pub, hold = build(E(70001, ANN, 1.5, Q, P), E(70030, "CHANGE IN ANNUAL GENERAL MEETING DATE", 0, Q, "2031-07-02", kind="interim"), revisions=rev)
+    assert not hold and (pub[0]["dividend_type"], pub[0]["payment_date"]) == ("final", "2031-07-02")
+
+
+def test_an_amendment_that_could_concern_two_dividends_holds_both():
+    rev = {2: dict(old_payment=P, new_payment="2031-07-02", cancelled=False)}
+    pub, hold = build(E(70001, ANN, 1.5, Q, P), E(70002, ANN, 0.6, Q, P, kind="special"), E(70030, "CHANGE IN DIVIDEND PAYMENT DATE", 0, "", "", kind=""), revisions=rev)
+    assert not pub and len(hold) == 2
 
 
 def test_a_change_of_name_is_not_an_amendment():

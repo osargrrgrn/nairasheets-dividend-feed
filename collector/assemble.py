@@ -196,7 +196,7 @@ def settle_status(cluster):
     labels = {(r.get("status") or "").lower() for r in cluster if r["dividend_per_share"] > 0}
     if "proposed" in labels: return "proposed"
     # Without "proposed" wording the reader says "declared". That is right for an interim, which the board declares; a final dividend waits for the shareholders.
-    kinds = {_specific(r) for r in cluster} - {""}
+    kinds = {_specific(r) for r in cluster if r["dividend_per_share"] > 0} - {""}
     if any(k.startswith("final") for k in kinds): return "proposed"
     return "declared"
 
@@ -219,7 +219,7 @@ def build(cluster):
     for f in ("qualification_date", "payment_date"):
         out[f], reason = settle_date(f, cluster)
         if reason: why.append(reason)
-    kinds = sorted({_specific(r) for r in cluster} - {""})
+    kinds = sorted({_specific(r) for r in stating} - {""})     # a notice without an amount often mentions an earlier dividend, so its type proves nothing
     out["dividend_type"] = kinds[0] if kinds else ("distribution" if all((r.get("dividend_type") or "") == "distribution" for r in stating) else "dividend")
     for f in ("closure_date", "announcement_date", "registrar"):
         vals = sorted({r[f] for r in cluster if r.get(f)}); out[f] = vals[0] if len(vals) == 1 else ""
@@ -251,7 +251,7 @@ def assemble(readings):
         undated = [r for r in mine if r["dividend_per_share"] > 0 and not (r["qualification_date"] or r["payment_date"])]
         silent = [r for r in mine if not r["dividend_per_share"] > 0]
         clusters = _join_halves(_groups(dated))
-        extra = [[] for _ in clusters]
+        extra, doubts = [[] for _ in clusters], [[] for _ in clusters]
         alone = []
         for r in undated:
             fits = [i for i, c in enumerate(clusters) if abs(c[0]["dividend_per_share"] - r["dividend_per_share"]) <= 1e-6 and c[0]["currency"] == r["currency"]
@@ -260,7 +260,6 @@ def assemble(readings):
         for r in silent:      # a notice without an amount adds dates, an amendment or a cancellation, and only to the one dividend it can be about
             fits = []
             for i, c in enumerate(clusters):
-                if not all(_types_ok(r, x) for x in c): continue
                 old = (r.get("revision") or {}).get("old_payment")
                 exact = any((r["qualification_date"] and r["qualification_date"] == x["qualification_date"]) or (r["payment_date"] and r["payment_date"] == x["payment_date"])
                             or (old and old == x["payment_date"]) for x in c)
@@ -271,8 +270,11 @@ def assemble(readings):
                     gaps = [g for x in c for g in (_gap(r, x, "qualification_date"), _gap(r, x, "payment_date")) if g is not None]
                     if gaps and max(gaps) <= 30 and all(_types_ok(r, x) for x in c): fits.append(i)
             if len(fits) == 1: extra[fits[0]].append(r)
-        for c, more in zip(clusters, extra):
+            elif is_amendment(r):      # an amendment or cancellation is never dropped quietly
+                for i in fits: doubts[i].append(f"amendment: {r['source_url'].rsplit('/', 1)[-1][:60]} may change this dividend or another one")
+        for c, more, doubt in zip(clusters, extra, doubts):
             e = build(c + more)
+            e["unverified"] += doubt
             if suspicious_tiny_ngn(e["dividend_per_share"], e["currency"]): e["unverified"].append("dividend_per_share: below one kobo")
             (held if e["unverified"] else published).append(e)
         for r in alone:

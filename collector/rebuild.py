@@ -235,6 +235,23 @@ def independent_sample(pub, n=40):
               " .. ".join(t[max(0, i - 40): i + 330] for i in spots), flush=True)
 
 
+def unseen_documents(n=60):
+    """Documents about dividends paid before the feed starts (2024). They never enter the feed, so nobody has checked them or tuned the reader on them."""
+    from .assemble import load
+    from .pdf_extract import download_pdf_text
+    pool = [r for r in load().values() if r["dividend_per_share"] > 0 and (r["payment_date"] or r["qualification_date"]) and max(r["payment_date"], r["qualification_date"]) < "2024-01-01"]
+    pool.sort(key=lambda r: r["source_url"])
+    print(f"UNSEEN documents={len(pool)}")
+    for r in pool[:n]:
+        try: t = re.sub(r"\s+", " ", download_pdf_text(r["source_url"]) or "")
+        except Exception as exc: t = type(exc).__name__
+        def words(pattern, width):
+            m = re.search(pattern, t, re.I)
+            return t[max(0, m.start() - 30): m.end() + width] if m else "-"
+        print("UNSEEN", r["ticker"], r["dividend_per_share"], r["currency"], r["dividend_type"], "Q", r["qualification_date"], "P", r["payment_date"], "FLAG" if r["unverified"] else "ok", r["source_url"].split("/")[-1][:46], "|| A:",
+              words(r"(?:dividend|distribution)\s+(?:payment\s+)?(?:of|in the sum|at the rate)", 90), "|| Q:", words(r"close of business", 45), "|| P:", words(r"payment date|will be paid (?:on|by)|payable on|credited (?:on|by)", 70), flush=True)
+
+
 def audit_against_documents(pub):
     """Read every known document on its own and list published rows that another official filing contradicts."""
     from .pdf_extract import compact, download_pdf_text
@@ -273,6 +290,7 @@ def main():
         audit_against_documents(pub)
         verify_currencies(ref, pub)
         independent_sample(pub)
+        unseen_documents()
         from .assemble import load
         for u, r in sorted(load().items()):
             print("READING", json.dumps({k: v for k, v in r.items() if v and k not in ("company", "registrar")}, ensure_ascii=False))

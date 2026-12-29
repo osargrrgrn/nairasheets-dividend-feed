@@ -368,10 +368,13 @@ def _loose_qualification_date(text: str)->str:
 # How notices introduce the day the money goes out. "on or around", "by", "on Friday, the 30th of May".
 _WHEN=r"(?:on|by)\s+(?:or\s+(?:before|around|about)\s+)?(?:the\s+)?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day\s*,?\s*(?:the\s+)?)?"
 
+# "the payment date for shareholders listed on the London Stock Exchange is ...": a date for holders elsewhere is not the payment date in Nigeria.
+_OTHER_HOLDERS=r"(?:shareholders|holders|members|investors)\s+(?:listed\s+|registered\s+|holding\s+(?:shares\s+)?)?on\s+(?:the\s+)?(?:lse|jse|brvm|gse|london|johannesburg|ghana)|depositary"
+
 def extract_payment_date(text: str)->str:
     text=re.sub(r"(?i)\b(\d{1,2})\s*(?:[%*\u2122\u00ae\u00b0?|'\u2018\u2019\u201c\u201d\"]+)\s*(?=(?:day\s+of\s+)?(?:"+MONTHS+r")\b)",r"\1 ",text)   # 25% May, 22(tm) November: a scanned "th"
     # A statement of when shareholders are paid. None of these may cross the register or qualification wording, a "dated this" line or an earlier dividend.
-    gap=r"(?:(?!register|close\s+of\s+business|dated|qualification|announcement|had\s+(?:earlier\s+)?been\s+paid)[^.])"
+    gap=rf"(?:(?!{_OTHER_HOLDERS}|register|close\s+of\s+business|dated|qualification|announcement|had\s+(?:earlier\s+)?been\s+paid)[^.])"
     first=first_date([
         rf"payment\s+date\s*[:\-]?\s*(?:is\s+)?{_WHEN}{DATE_TOKEN}",
         rf"\b{_WHEN}{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|special\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will|shall)\s+be\s+(?:paid|credited|remitted)",
@@ -383,7 +386,7 @@ def extract_payment_date(text: str)->str:
         rf"payment\s+date\s+of\s+(?:the\s+)?{DATE_TOKEN}",
     ],text)
     if first: return first
-    patterns=[rf"dividend\s+of\s+[0-9.]+\s*kobo\s+each\s+on\s+(?:all\s+(?:the\s+)?)?(?:issued\s+)?(?:ordinary\s+)?shares?\s+on\s+{DATE_TOKEN}",rf"(?<![A-Za-z])j?on\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be|is\s+to\s+be)\s+['\u2018\u2019\"]?(?:paid|credited|remitted)",rf"(?:payment|distribution)\s+date[^.]{{0,100}}?\b(?:will\s+be|shall\s+be|is)\s+(?:on\s+)?(?:the\s+)?{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+(?:or\s+around\s+|the\s+)?|by\s+|around\s+|no\s+later\s+than\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+(?:the\s+)?{DATE_TOKEN}",
+    patterns=[rf"dividend\s+of\s+[0-9.]+\s*kobo\s+each\s+on\s+(?:all\s+(?:the\s+)?)?(?:issued\s+)?(?:ordinary\s+)?shares?\s+on\s+{DATE_TOKEN}",rf"(?<![A-Za-z])j?on\s+(?:or\s+before\s+)?{DATE_TOKEN}\s*,?\s*(?:the\s+)?(?:cash\s+|final\s+|interim\s+|total\s+)*(?:dividends?|distributions?)\s+(?:will\s+be|shall\s+be|is\s+to\s+be)\s+['\u2018\u2019\"]?(?:paid|credited|remitted)",rf"(?:payment|distribution)\s+date(?:(?!{_OTHER_HOLDERS})[^.]){{0,100}}?\b(?:will\s+be|shall\s+be|is)\s+(?:on\s+)?(?:the\s+)?{DATE_TOKEN}",rf"(?:cash\s+dividend\s+)?(?:payment|distribution)\s+date\s*[:\-]?\s*(?:on\s+(?:or\s+around\s+|the\s+)?|by\s+|around\s+|no\s+later\s+than\s+)?(?:or\s+before\s+)?{DATE_TOKEN}",rf"payable\s+on\s+(?:the\s+)?{DATE_TOKEN}",
         # Verb before date; do not cross register or qualification wording.
         rf"(?:dividends?|distributions?)\s+(?:will|shall|was|were)\s+(?:be\s+)?(?:paid|credited|remitted)(?:(?!register|close\s+of\s+business)[^.]){{0,60}}?\bon\s+(?:or\s+before\s+)?{DATE_TOKEN}",
         # the subject can be far from the verb: "(bringing the total to N4.00K) will be paid via e-mandate on May 8th, 2024"
