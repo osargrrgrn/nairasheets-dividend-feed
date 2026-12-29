@@ -1008,6 +1008,9 @@ def main():
                 processed[url] = "revision"
                 continue
 
+            from .revisions import record_approval
+            record_approval(provisional)
+
             if is_obvious_statement_noise(title, provisional, text):
                 rejected_statement_noise += 1
                 processed[url] = "statement_noise"
@@ -1271,7 +1274,8 @@ def main():
     if _revision_log:
         print(f"[Revisions] {sum(r['result'] == 'applied' for r in _revision_log)} applied of {len(_revision_log)} notices", flush=True)
     from .reconcile import apply_shareholder_approvals
-    _approved = apply_shareholder_approvals(merged, list(evidence_for_existing) + list(all_pending_healed) + list(accepted))
+    from .revisions import stored_approvals
+    _approved = apply_shareholder_approvals(merged, stored_approvals() + list(evidence_for_existing) + list(all_pending_healed) + list(accepted))
     if _approved:
         print(f"[Approvals] {len(_approved)} proposals confirmed by AGM resolutions", flush=True)
     published_duplicates_removed = before_dedupe - len(merged)

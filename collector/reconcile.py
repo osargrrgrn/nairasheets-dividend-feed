@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Iterable, Mapping, Optional
 import re
+from types import SimpleNamespace
 from datetime import date
 
 
@@ -232,6 +233,20 @@ def apply_shareholder_approvals(published, evidence):
             a = min(hits, key=lambda r: r.get("source_url") or "")
             row["status"] = "declared"; row["source_url"] = a.get("source_url", ""); row["source_title"] = a.get("source_title", "")
             changed.append(row)
+    # Minutes that approve an amount without restating any date: they confirm the status (nothing else) when exactly one event of that amount fits their month.
+    for a in approvals:
+        if a.get("qualification_date") or a.get("payment_date"): continue
+        day = document_date(SimpleNamespace(announcement_date="", source_title=a.get("source_title") or ""))
+        if not day: continue
+        fits = []
+        for row in published:
+            q, p = _iso_date(row.get("qualification_date") or ""), _iso_date(row.get("payment_date") or "")
+            if (q and p and (row.get("ticker") or "").upper() == (a.get("ticker") or "").upper() and (row.get("currency") or "").upper() == (a.get("currency") or "").upper()
+                    and abs(_float(a.get("dividend_per_share")) - _float(row.get("dividend_per_share"))) <= 1e-6 and -31 <= (day - q).days and (day - p).days <= 45):
+                fits.append(row)
+        if len(fits) == 1 and (fits[0].get("status") or "").lower() == "proposed":
+            fits[0]["status"] = "declared"; fits[0]["source_url"] = a.get("source_url", ""); fits[0]["source_title"] = a.get("source_title", "")
+            changed.append(fits[0])
     return changed
 
 

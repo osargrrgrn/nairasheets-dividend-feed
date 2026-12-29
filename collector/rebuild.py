@@ -27,7 +27,7 @@ def blank():
     (ROOT / "disclosure_archive.json").write_text("[]")
     (ROOT / "collector_state.json").write_text("{}")
     (ROOT / "review_queue.json").write_text("[]")
-    for f in ("forced_reprocess.json", "data/revision_notices.json", "docs/dividend_revisions.csv", "docs/dividend_series.csv", "docs/dividend_collisions.csv", "docs/dividend_superseded.csv"):
+    for f in ("forced_reprocess.json", "data/revision_notices.json", "data/approval_notices.json", "docs/dividend_revisions.csv", "docs/dividend_series.csv", "docs/dividend_collisions.csv", "docs/dividend_superseded.csv"):
         (ROOT / f).unlink(missing_ok=True)
 
 
@@ -89,13 +89,13 @@ def freeze():
 
 def run_frozen(order="document", max_rounds=8):
     import hashlib
-    from . import run, symbol_changes
     os.environ["REBUILD_FROZEN"] = "1"
     d = _frozen_dir()
     items = json.loads((d / "manifest.json").read_text())
     for name in SIDE_FILES:
         if (d / Path(name).name).exists():
             (ROOT / name).write_bytes((d / Path(name).name).read_bytes())
+    from . import run, symbol_changes      # only now: company aliases are read when the module loads
     normal = run.document_order
     if order == "reverse":
         pos = {a["url"]: -i for i, a in enumerate(sorted(items, key=normal))}

@@ -319,6 +319,24 @@ def extract_labeled_date(label: str,text: str)->str:
 def extract_qualification_date(text: str)->str:
     explicit=extract_labeled_date(r"(?:qualification\s+date|record\s+date)",text)
     if explicit:return explicit
+    text=re.sub(r"(?i)\b((?:mon|tues|wednes|thurs|fri|satur|sun)day)\s*\.\s*(?=\d|[a-z]+\s+\d)",r"\1, ",text)
+    # The register wording that defines entitlement: "... register of members at the close of business on April 25th". It outranks the day the register closes.
+    strict=first_date([rf"(?:register\s+of|registered\s+(?:in|on|as)|names?\s+(?:are\s+|were\s+)?(?:registered|appear))[^.]{{0,160}}?close\s+of\s+business\s*(?:on|as\s+at|as\s+of)?\s+(?:the\s+)?{DATE_TOKEN}"],text)
+    if strict:return strict
+    loose=_loose_qualification_date(text)
+    # Minutes open with "the Annual General Meeting held on Monday, April 27, 2026": the day of the meeting, or the day the register closes, is not the qualification date.
+    for other in (rf"(?:meeting|agm)[^.;]{{0,200}}?\bheld\b[^.;]{{0,60}}?\bon\s+(?:the\s+)?{DATE_TOKEN}", rf"\bdated\s+(?:this\s+)?(?:the\s+)?{DATE_TOKEN}"):
+        if loose and loose in _all_dates(other,text): return ""
+    return loose
+
+def _all_dates(pattern,text):
+    out=set()
+    for m in re.finditer(pattern,text,re.I):
+        try: out.add(str(date_from_match(m)))
+        except Exception: pass
+    return out
+
+def _loose_qualification_date(text: str)->str:
     entitlement=first_date([rf"(?:register\s+of\s+(?:members|shareholders|unit\s*holders|the\s+(?:bank|company))|names\s+are\s+registered)[^.]{{0,120}}?(?:close\s+of\s+business\s+on|as\s+at|as\s+of|on)\s+(?:the\s+)?{DATE_TOKEN}"],text)
     if entitlement:return entitlement
     entitlement_patterns=[rf"(?:dividend|distribution)[\s\S]{{0,500}}?(?:shareholders?\s+whose\s+names\s+appear\s+in\s+the\s+register|shareholders?\s+whose\s+names\s+are\s+registered|names\s+are\s+registered|register\s+of\s+members)[\s\S]{{0,320}}?(?:close\s+of\s+business\s+on|as\s+at\s+the\s+close\s+of\s+business\s+on|as\s+at|on)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)?\s*,?\s*(\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{MONTHS})\s+\d{{4}})",rf"(?:shareholders?\s+whose\s+names\s+appear\s+in\s+the\s+register|shareholders?\s+whose\s+names\s+are\s+registered|names\s+are\s+registered|register\s+of\s+members)[\s\S]{{0,320}}?(?:close\s+of\s+business\s+on|as\s+at\s+the\s+close\s+of\s+business\s+on|as\s+at|on)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)?\s*,?\s*(\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{MONTHS})\s+\d{{4}})[\s\S]{{0,400}}?(?:dividend|distribution)"]

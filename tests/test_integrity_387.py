@@ -421,3 +421,37 @@ def test_disputed_dates_and_missed_approvals_are_listed_not_changed():
     later = _ev(qualification_date="2025-03-18", source_url="https://x/8.pdf", source_title="AAA PLC-CORPORATE ACTION")
     before = dict(row); codes = {c for c, *_ in disputed([row], [same, later])}
     assert codes == {"approved_but_marked_proposed", "disputed_qualification_date"} and row == before
+
+
+def test_meeting_date_and_register_closing_date_are_not_the_qualification_date():
+    from collector.parse import extract_qualification_date as q
+    assert q("Resolutions of Members of Transcorp Power Plc at the 13th Annual General Meeting held on Monday, April 27, 2026, at Abuja. 2. A final dividend of N4.00 per ordinary share was approved. Dated 27th day of April 2026") == ""
+    zenith = ("3. Closure of Register of Members The Register of Members and Transfer Books of the Company will be closed on April 26, 2024, to enable the Registrar prepare for the payment of dividend. If approved, dividend will be paid "
+              "via e-mandate on May 8th, 2024, to shareholders whose names are registered in the register of members at the close of business on April 25th, 2024.")
+    assert q(zenith) == "2024-04-25"
+    assert q("be declared payable to the shareholders registered in the Company's books as at the close of business on Tuesday, November 25, 2025 subject to tax") == "2025-11-25"
+    assert q("paid to shareholders on the Register of Members at the close of business on Wednesday. 30th April 2025 be approved") == "2025-04-30"
+
+
+def test_stored_approvals_do_not_depend_on_reading_order(tmp_path):
+    from types import SimpleNamespace
+    from collector.revisions import record_approval, stored_approvals
+    from collector.reconcile import apply_shareholder_approvals
+    f = tmp_path / "a.json"
+    assert record_approval(SimpleNamespace(**_ev(payment_date="")), path=f)
+    assert not record_approval(SimpleNamespace(**_ev(source_title="AAA PLC NOTICE OF ANNUAL GENERAL MEETING")), path=f)
+    row = _ev(status="proposed", source_title="AAA PLC-CORPORATE ACTION", source_url="https://x/1.pdf")
+    apply_shareholder_approvals([row], stored_approvals(f))
+    assert row["status"] == "declared"
+
+
+def test_minutes_without_dates_confirm_status_only_when_one_event_fits():
+    from collector.reconcile import apply_shareholder_approvals
+    minutes = _ev(ticker="TRANSPOWER", dividend_per_share=4.0, qualification_date="", payment_date="", source_title="TRANSCORP POWER PLC-RESOLUTIONS OF THE 13TH ANNUAL GENERAL MEETING CORPORATE ACTIONS APRIL 2026")
+    mk = lambda **k: _ev(ticker="TRANSPOWER", dividend_per_share=4.0, qualification_date="2026-04-13", payment_date="2026-04-28", status="proposed", source_title="AMENDED CORPORATE ACTION", **k)
+    row = mk(); apply_shareholder_approvals([row], [minutes])
+    assert (row["status"], row["qualification_date"], row["payment_date"]) == ("declared", "2026-04-13", "2026-04-28")
+    a, b = mk(), mk(dividend_type="special"); apply_shareholder_approvals([a, b], [minutes])
+    assert a["status"] == b["status"] == "proposed"
+    old = _ev(ticker="TRANSPOWER", dividend_per_share=4.0, qualification_date="2025-04-13", payment_date="2025-04-28", status="proposed", source_title="X"); apply_shareholder_approvals([old], [minutes])
+    assert old["status"] == "proposed"

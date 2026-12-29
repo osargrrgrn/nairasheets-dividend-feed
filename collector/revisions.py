@@ -94,3 +94,25 @@ def apply_all(rows, path=None, log_path=None):
         with log_path.open("w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=LOG_FIELDS); w.writeheader(); w.writerows(out)
     return rows, out
+
+
+# ---- Shareholder approvals: stored as each document states them, so an approval counts whatever order the documents are read in --------------------
+APPROVALS = Path(__file__).resolve().parents[1] / "data" / "approval_notices.json"
+
+
+def record_approval(event, path=None):
+    """Keep what an AGM-resolutions document itself states (before anything is borrowed). Returns True when the document is such an approval."""
+    from .reconcile import is_shareholder_approval
+    row = {k: getattr(event, k, "") for k in ("ticker", "company", "dividend_per_share", "currency", "dividend_type", "qualification_date", "payment_date", "status", "source_url", "source_title")}
+    row["unverified"] = list(getattr(event, "unverified", None) or [])
+    if not (row["ticker"] and is_shareholder_approval(row)): return False
+    path = path or APPROVALS
+    data = json.loads(path.read_text()) if path.exists() else {}
+    data[row["source_url"]] = row
+    path.write_text(json.dumps(data, indent=1, sort_keys=True))
+    return True
+
+
+def stored_approvals(path=None):
+    path = path or APPROVALS
+    return list(json.loads(path.read_text()).values()) if path.exists() else []
