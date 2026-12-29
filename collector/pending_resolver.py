@@ -340,11 +340,8 @@ def _merge_component(rows):
                     merged[field] = row.get(field)
                     break
 
-    statuses = [(row.get("status") or "").lower().strip() for row in rows]
-    if "approved" in statuses:
-        merged["status"] = "approved"
-    elif "declared" in statuses:
-        merged["status"] = "declared"
+    from .reconcile import merged_status
+    merged["status"] = merged_status(rows) or merged.get("status", "")
 
     return merged, conflicts
 

@@ -186,6 +186,49 @@ def same_event_evidence(candidate, row: Mapping, tolerance: int = 7) -> bool:
     doc=document_date(candidate)
     return bool(donor) and doc is not None and any(-45<=(d-doc).days<=60 for d in donor)
 
+_APPROVAL_TITLE = re.compile(r"(?i)(?:\b(?:resolutions?|outcome|results?|decisions?)\b.*\b(?:a\.?g\.?m|annual general|general meeting)|\b(?:a\.?g\.?m|annual general|general meeting)\b.*\b(?:resolutions?|outcome|results?|decisions?)\b|\bresolutions? passed\b)")
+_NOT_APPROVAL_TITLE = re.compile(r"(?i)\bboard\b|\bproposed resolutions?\b|\bnotices? of (?:the )?(?:\w+ )?(?:annual|extra|agm|general)")
+
+def is_shareholder_approval(row: Mapping) -> bool:
+    """Does this row come from a document reporting that shareholders PASSED the dividend? A status of "declared" alone proves nothing: the reader
+    gives that label to any document without "proposed" wording, including AGM notices and quarterly accounts. An amount the document did not itself
+    state (borrowed or flagged) is not evidence that shareholders approved that amount."""
+    title = re.sub(r"[_\-.]+", " ", row.get("source_title") or "")
+    if not title or _NOT_APPROVAL_TITLE.search(title) or not _APPROVAL_TITLE.search(title): return False
+    if (row.get("status") or "").lower() in {"cancelled", "proposed"}: return False
+    return _float(row.get("dividend_per_share")) > 0 and "dividend_per_share" not in str(row.get("unverified") or "")
+
+def merged_status(rows) -> str:
+    """One status for several documents about the same event. A cancellation is never undone by a merge; approval by shareholders beats a proposal;
+    without an approval document a proposal stays a proposal, whatever default label the other documents carry."""
+    rows = list(rows); st = [(r.get("status") or "").lower().strip() for r in rows]
+    if "cancelled" in st: return "cancelled"
+    if "approved" in st: return "approved"
+    if any(is_shareholder_approval(r) for r in rows): return "declared"
+    if "proposed" in st: return "proposed"
+    return next((x for x in st if x), "")
+
+def apply_shareholder_approvals(published, evidence):
+    """Mark a published proposal as declared when an AGM-resolutions document states the same issuer, currency, amount and qualification date (payment date when
+    either has no qualification date). The row then cites that document, so the approval survives later runs. Amounts and dates are never changed here."""
+    approvals = [r for r in evidence if is_shareholder_approval(r)]
+    changed = []
+    for row in published:
+        if (row.get("status") or "").lower() != "proposed": continue
+        hits = []
+        for a in approvals:
+            if (a.get("ticker") or "").upper() != (row.get("ticker") or "").upper(): continue
+            if (a.get("currency") or "").upper() != (row.get("currency") or "").upper(): continue
+            if abs(_float(a.get("dividend_per_share")) - _float(row.get("dividend_per_share"))) > 1e-6: continue
+            aq, rq, ap, rp = a.get("qualification_date"), row.get("qualification_date"), a.get("payment_date"), row.get("payment_date")
+            if (aq == rq) if (aq and rq) else bool(ap and ap == rp): hits.append(a)
+        if hits:
+            a = min(hits, key=lambda r: r.get("source_url") or "")
+            row["status"] = "declared"; row["source_url"] = a.get("source_url", ""); row["source_title"] = a.get("source_title", "")
+            changed.append(row)
+    return changed
+
+
 def mark_unverified(candidate, field, why):
     """Field-level provenance that survives every later confidence recalculation. An unverified field blocks automatic publication."""
     lst=list(getattr(candidate,"unverified",None) or [])
@@ -374,8 +417,8 @@ def reconcile_evidence(
 
     current_status = (getattr(candidate, "status", "") or "").lower()
     old_status = (best.get("status") or "").lower()
-    if current_status in {"", "proposed"} and old_status in {"declared", "approved"}:
-        candidate.status = old_status
+    if not current_status or (current_status == "proposed" and is_shareholder_approval(best)):
+        candidate.status = old_status or current_status
 
     # Independent strong-source support can rehabilitate an AGM/review source.
     candidate_row = {

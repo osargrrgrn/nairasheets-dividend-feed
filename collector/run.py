@@ -375,9 +375,9 @@ def enrich_from_pending(candidate, pending):
             setattr(candidate, field, pending.get(field))
 
     if (candidate.status or "").lower() == "proposed":
-        old_status = (pending.get("status") or "").lower()
-        if old_status in {"declared", "approved"}:
-            candidate.status = old_status
+        from .reconcile import is_shareholder_approval
+        if is_shareholder_approval(pending):
+            candidate.status = (pending.get("status") or "").lower()
 
     candidate.event_id = make_event_id(
         candidate.ticker,
@@ -596,11 +596,11 @@ def merge_published_rows(primary, secondary):
         merged.get("dividend_type", ""),
     )
 
-    # Lifecycle: the most advanced status among the documents wins (approved > declared > proposed). An earlier proposal must never hide a later approval.
-    rank = {"": 0, "proposed": 1, "declared": 2, "approved": 3}
-    best_status = max((primary.get("status") or "", secondary.get("status") or ""), key=lambda x: rank.get((x or "").lower(), 0))
-    if best_status:
-        merged["status"] = best_status
+    # Lifecycle: only a document reporting shareholder approval lifts a proposal; a cancellation is never undone. When approval wins, cite its document.
+    from .reconcile import merged_status, is_shareholder_approval
+    merged["status"] = merged_status([primary, secondary]) or merged.get("status", "")
+    if (primary.get("status") or "").lower() == "proposed" and is_shareholder_approval(secondary):
+        merged["source_url"], merged["source_title"] = secondary.get("source_url", ""), secondary.get("source_title", "")
 
     merged["confidence"] = "high"
     return merged
@@ -1254,6 +1254,10 @@ def main():
     merged, _revision_log = apply_all(merged)
     if _revision_log:
         print(f"[Revisions] {sum(r['result'] == 'applied' for r in _revision_log)} applied of {len(_revision_log)} notices", flush=True)
+    from .reconcile import apply_shareholder_approvals
+    _approved = apply_shareholder_approvals(merged, list(evidence_for_existing) + list(all_pending_healed) + list(accepted))
+    if _approved:
+        print(f"[Approvals] {len(_approved)} proposals confirmed by AGM resolutions", flush=True)
     published_duplicates_removed = before_dedupe - len(merged)
     
     # Patch 34: final integrity gate before publishing the buyer-facing feed.

@@ -290,3 +290,51 @@ def test_afriprud_change_of_agm_notice_moves_the_payment_date_to_7_april():
     row = {"ticker": "AFRIPRUD", "company": "Africa Prudential", "dividend_per_share": 0.6, "currency": "NGN", "dividend_type": "final", "qualification_date": "2025-03-21", "payment_date": "2025-03-31", "status": "declared"}
     out, log = apply_all([row], path=d / "n.json", log_path=d / "log.csv")
     assert out[0]["payment_date"] == "2025-04-07"
+
+
+def _ev(**k):
+    b = {"ticker": "AAA", "company": "AAA Plc", "dividend_per_share": 0.5, "currency": "NGN", "dividend_type": "final", "qualification_date": "2025-03-14", "payment_date": "2025-04-04",
+         "status": "declared", "source_url": "https://x/9.pdf", "source_title": "AAA PLC-AGM RESOLUTIONS CORPORATE ACTIONS APRIL 2025", "confidence": "high", "event_id": "e"}
+    b.update(k); return b
+
+
+def test_default_declared_label_does_not_make_a_proposal_approved():
+    from collector.run import dedupe_published_events
+    from collector.pending_resolver import _merge_component
+    prop = _ev(status="proposed", source_url="https://x/1.pdf", source_title="AAA PLC-CORPORATE ACTION ANNOUNCEMENT MARCH 2025")
+    for title in ("AAA PLC-_NOTICES_OF_ANNUAL_GENERAL_MEETING_(AGM)_MARCH_2025", "AAA PLC-OUTCOME OF BOARD MEETING", "AAA PLC-_QUARTER_5_-_FINANCIAL_STATEMENT_FOR_2024"):
+        other = _ev(source_url="https://x/2.pdf", source_title=title)
+        assert dedupe_published_events([prop, other])[0]["status"] == "proposed", title
+        assert _merge_component([prop, other])[0]["status"] == "proposed", title
+    done = dedupe_published_events([prop, _ev()])[0]
+    assert done["status"] == "declared" and done["source_url"] == "https://x/9.pdf"
+    assert dedupe_published_events([done, prop])[0]["status"] == "declared"      # and it survives the next run
+
+
+def test_a_cancellation_is_never_undone_by_a_merge():
+    from collector.run import dedupe_published_events
+    assert dedupe_published_events([_ev(status="cancelled", source_title="AAA PLC CANCELLATION OF DIVIDEND"), _ev()])[0]["status"] == "cancelled"
+
+
+def test_approval_needs_the_same_terms_and_an_amount_the_document_states():
+    from collector.reconcile import apply_shareholder_approvals
+    prop = dict(status="proposed", source_url="https://x/1.pdf", source_title="AAA PLC-CORPORATE ACTION ANNOUNCEMENT")
+    def run(**k):
+        row = _ev(**prop); apply_shareholder_approvals([row], [_ev(payment_date="", **k)]); return row["status"]
+    assert run() == "declared"
+    assert run(dividend_per_share=0.6) == "proposed"
+    assert run(currency="USD") == "proposed"
+    assert run(qualification_date="2024-03-14") == "proposed"
+    assert run(unverified=["dividend_per_share: borrowed from z"]) == "proposed"
+
+
+def test_the_four_verified_status_regressions():
+    from collector.reconcile import apply_shareholder_approvals
+    for tk, amt, q, title in [("AFRIPRUD", 0.6, "2025-03-21", "43749_AFRICA_PRUDENTIAL_PLC-RESOLUTIONS_PASSED_AT_ANNUAL_GENERAL_MEETING_CORPORATE_ACTIONS_APRIL_2025"),
+                              ("UCAP", 0.5, "2025-03-14", "43712_UNITED_CAPITAL_PLC-UNITED_CAPITAL_PLC_AGM_RESOLUTIONS_CORPORATE_ACTIONS_APRIL_2025"),
+                              ("UCAP", 0.7, "2026-04-07", "46771_UNITED_CAPITAL_PLC-UNITED_CAPITAL_PLC_-_2026_AGM_RESOLUTIONS"),
+                              ("ETERNA", 0.5, "2026-04-13", "46997_ETERNA_PLC.-ETERNA_PLC_33RD_AGM_RESOLUTIONS_CORPORATE_ACTIONS_MAY_2026")]:
+        t = dict(ticker=tk, dividend_per_share=amt, qualification_date=q)
+        row = _ev(status="proposed", source_title="PROPOSED DIVIDEND", **t)
+        apply_shareholder_approvals([row], [_ev(source_title=title, payment_date="", dividend_type="dividend", **t)])
+        assert row["status"] == "declared", tk
