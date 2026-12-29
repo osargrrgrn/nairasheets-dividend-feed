@@ -1,6 +1,6 @@
 import re
 import hashlib
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from dateutil import parser as dateparser
 from .schema import DividendEvent
 
@@ -390,5 +390,10 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     if info.get('conflict'): event.unverified=[f"dividend_per_share: competing amounts {info['conflict']}"]
     if info.get('ocr_eight'): event.unverified=list(event.unverified)+[f"dividend_per_share: OCR read '{info['ocr_eight']}'; the leading 8 is taken as the naira sign"]
     if info.get('kobo_suffix'): event.unverified=list(event.unverified)+[f"dividend_per_share: wording '{info['kobo_suffix']}' read as naira, not kobo"]
+    try:
+        _q=date.fromisoformat(qualification) if qualification else None; _p=date.fromisoformat(payment) if payment else None
+        if _q and _p and not (-1<=(_p-_q).days<=150):
+            event.unverified=list(event.unverified)+[f"qualification_date: {qualification} is {(_p-_q).days} days from the payment date {payment}; one of the two dates is probably misprinted or misread"]
+    except Exception: pass
     if event.unverified: event.confidence="review"   # never publishable until independently verified
     return event

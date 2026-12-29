@@ -189,3 +189,10 @@ def test_an_amount_never_crosses_a_currency():
     usd = {"ticker": "AAA", "dividend_per_share": 0.0357, "currency": "USD", "dividend_type": "", "qualification_date": "2024-11-08", "source_title": "AAA NOTICE NOVEMBER 2024", "event_id": "u"}
     out, matched, _ = reconcile_evidence(c, [usd], "AAA NOTICE NOVEMBER 2024")
     assert out.dividend_per_share == 0.0 and matched is None
+
+
+def test_a_qualification_date_a_year_before_payment_is_held():
+    t = ("Corporate Action Announcement TOTALENERGIES MARKETING NIGERIA PLC : Period Ended 31st December, 2024 Proposed Dividend A final Dividend of ₦40.00 per 50 kobo ordinary share, subject to appropriate withholding tax and approval "
+         "will be paid to shareholders whose names appear in the Register of Members as at the close of business on the 22nd of April, 2025. Qualification Date 22nd of April, 2024. Payment Date On the 16th of May 2025, dividends will be paid electronically")
+    e = _one(t, "TOTALENERGIES MARKETING NIGERIA PLC-CORPORATE ACTION APRIL 2025", "TOTAL")
+    assert e.dividend_per_share == 40.0 and e.confidence == "review" and any("qualification_date" in u for u in e.unverified)
