@@ -225,12 +225,12 @@ def test_split_ordinals_and_old_year_notice():
     assert e.dividend_per_share == 13.0 and e.qualification_date == "2025-08-21" and e.payment_date == "2025-09-11"
 
 
-def test_naira_with_kobo_suffix_is_read_as_naira_but_flagged():
+def test_naira_with_kobo_suffix_is_read_as_naira_and_accepted():
     from collector.parse import parse_dividend_pdf
     t = ("NOTES: (a) Dividend Payment The Board of Directors has recommended a dividend payment of N1.56kobo per ordinary share of 50kobo each for approval by shareholders. "
          "If approved at the meeting, the dividend will be credited on Thursday, 7 March, 2024 to shareholders whose names appear in the Register of Members at the close of business on Monday, 12 February, 2024.")
     e = parse_dividend_pdf(t, "u", "VITAFOAM NIG PLC.- NOTICES OF ANNUAL GENERAL MEETING (AGM)", "VITAFOAM")
-    assert e.dividend_per_share == 1.56 and e.confidence != "high" and any("kobo" in u for u in e.unverified)
+    assert e.dividend_per_share == 1.56 and not e.unverified
     assert e.payment_date == "2024-03-07"
 
 

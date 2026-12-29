@@ -213,6 +213,13 @@ def dividend_components(windows):
 NOT_THIS_DIVIDEND=re.compile(r"(?i)(declared\s+and\s+paid|(?:already|previously)\s+paid|(?:has|have)\s+(?:already\s+)?been\s+paid|(?:was|were)\s+(?:already\s+)?paid|paid\s+an?\s+(?:interim|final|special)\s+(?:dividend|distribution)|bringing\s+(?:the\s+)?total|total\s+(?:dividend|distribution)|in\s+addition\s+to\s+(?:the\s+)?(?:interim|final|special)|(?:with|together\s+with)\s+the\s+(?:interim|final|special)\s+(?:dividend|distribution)|having\s+paid\s+an?\s+(?:interim|final|special)|aggregate\s+(?:dividend|distribution))")
 _LAST_PREFIX=""
 PAID_CLAUSE=re.compile(r"(?i)(?:having\s+paid|already\s+paid|previously\s+paid|declared\s+and\s+paid|paid\s+an?|(?:in\s+addition\s+to|together\s+with|with)\s+the)\s+(?:an?\s+|the\s+)?(?:interim|final|special)\s+(?:dividend|distribution)[^.;]{0,90}")
+def _kobo_suffix_needs_review(match):
+    """A naira sign, a decimal amount with exactly two decimal places and a trailing 'kobo' label ("N0.35 Kobo", "N 0.55 Kobo", "N1.05kobo") is a naira amount: the
+    explicit naira sign wins over the trailing label. One decimal place ("N0.5 kobo") stays under review."""
+    if not match: return False
+    num=match.group(1) or match.group(2) or ""
+    return not re.fullmatch(r"\d+\.\d{2}",num)
+
 def amount_not_this_dividend(window,start):
     before=window[max(0,start-110):start]
     cut=max(before.rfind("."),before.rfind(";"))
@@ -221,7 +228,7 @@ def amount_not_this_dividend(window,start):
 def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=None):
     if info is not None:
         m0=NAIRA_WITH_KOBO_SUFFIX.search(text or "")
-        if m0: info['kobo_suffix']=m0.group(0)
+        if m0 and _kobo_suffix_needs_review(m0): info['kobo_suffix']=m0.group(0)
     text=normalize_number_words(text or "")
     windows=dividend_context_windows(text)
     if doc_type in ("financial_statement","agm"): windows=[w for w in windows if window_has_current_dividend_evidence(w)]
@@ -374,7 +381,10 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     text=re.sub(r"\s+"," ",text or "")
     _ks=NAIRA_WITH_KOBO_SUFFIX.search(text or ""); _o8=OCR_NAIRA_AS_EIGHT.search(text or ""); _orig=text or ""
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); info={}; currency,dps=infer_currency_and_dps(text,doc_type,None,info)
-    if _ks: info['kobo_suffix']=_ks.group(0)
+    if _ks and _kobo_suffix_needs_review(_ks): info['kobo_suffix']=_ks.group(0)
+    for _cm in re.finditer(r"(?i)(?:₦|NGN|\bN)\s*(\d+\.\d{2})\s*kobo\s*\(\s*(?:₦|NGN|N)?\s*([\d.]+)\s*(kobo|naira)?\s*\)",normalize_number_words(_orig)):
+        _w=float(_cm.group(2)) / (100.0 if (_cm.group(3) or "").lower()=="kobo" else 1.0)
+        if abs(_w-float(_cm.group(1)))>0.0001: info['kobo_suffix']=_cm.group(0)+" (the amount in words disagrees with the figure)"
     if _o8 and not re.search(rf"(?i)(?:₦|NGN|\bN)\s*{re.escape(_o8.group(2))}(?!\d)",OCR_NAIRA_AS_EIGHT.sub("",_orig)): info['ocr_eight']=_o8.group(0)
     qualification=extract_qualification_date(text); payment=extract_payment_date(text); closure=extract_closure_date(text); announcement=extract_announcement_date(text)
     company=infer_company(text,source_title,ticker=ticker); dtype=infer_dividend_type(PAID_CLAUSE.sub("",text)) or infer_dividend_type(text)

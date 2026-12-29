@@ -78,7 +78,7 @@ def test_gtco_agm_rate_wording_is_read():
          "Thursday, May 9, 2024, at the rate of ₦2.70 Kobo per every 50 Kobo ordinary share, to Shareholders whose names appear in the Register of Members at the "
          "close of business on Friday, April 26, 2024. ordinary shares of ₦0.50 (fifty Kobo) each ranking pari-passu with the existing ordinary shares")
     e = parse_dividend_pdf(t, "https://x/40890_GTCO_AGM.pdf", "GTCO NOTICES OF ANNUAL GENERAL MEETING", "GTCO")
-    assert e.dividend_per_share == 2.7 and e.unverified     # read, but flagged: "N2.70 Kobo" wording
+    assert e.dividend_per_share == 2.7 and not e.unverified     # "N2.70 Kobo": the naira sign wins over the trailing label (decision 3.8.7)
 
 
 def test_more_real_wordings():

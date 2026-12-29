@@ -208,3 +208,47 @@ def test_resolver_does_not_promote_a_value_only_a_flagged_row_supports():
     flagged = dict(base, qualification_date="2024-04-22", unverified=["qualification_date: 2024-04-22 is 389 days from the payment date 2025-05-16; probably misprinted"])
     promoted, remaining, _ = resolve_pending_events([flagged], [])
     assert not any(r["ticker"] == "TOTAL" for r in promoted) and any(r["ticker"] == "TOTAL" for r in remaining)
+
+
+def _kobo(sentence, title="FCMB GROUP PLC - CORPORATE ACTION ANNOUNCEMENT"):
+    t = ("Corporate Action Announcement Period Ended December 31, 2025 Proposed Dividend " + sentence +
+         " will be paid to shareholders whose names appear in the Register of Members as at the close of business on April 14, 2026. Qualification Date April 14, 2026 Payment Date April 28, 2026")
+    return _one(t, title, "FCMB")
+
+
+def test_naira_sign_with_two_decimals_and_kobo_label_is_accepted_as_naira():
+    for wording, value in [("A final dividend of N0.35 Kobo per ordinary share of 50 kobo each, subject to withholding tax,", 0.35),
+                           ("A final dividend of N 0.55 Kobo per ordinary share of 50 kobo each, subject to withholding tax,", 0.55),
+                           ("A final dividend of N1.05kobo per ordinary share of 50 kobo each, subject to withholding tax,", 1.05),
+                           ("A final dividend of ₦0.35 Kobo per ordinary share of 50 kobo each, subject to withholding tax,", 0.35)]:
+        e = _kobo(wording)
+        assert e.dividend_per_share == value and e.dividend_type == "final" and not e.unverified, wording
+
+
+def test_plain_kobo_without_naira_sign_keeps_normal_conversion():
+    assert _kobo("A final dividend of 35 kobo per ordinary share of 50 kobo each, subject to withholding tax,").dividend_per_share == 0.35
+    assert _kobo("A final dividend of 105 kobo per ordinary share of 50 kobo each, subject to withholding tax,").dividend_per_share == 1.05
+
+
+def test_one_decimal_and_integer_naira_plus_kobo_stay_under_review():
+    one = _kobo("A final dividend of N0.5 kobo per ordinary share of 50 kobo each, subject to withholding tax,")
+    assert one.confidence != "high" or one.unverified or one.dividend_per_share != 0.5
+    integer = _kobo("A final dividend of N35 Kobo per ordinary share of 50 kobo each, subject to withholding tax,")
+    assert integer.dividend_per_share != 0.35 or integer.confidence != "high" or integer.unverified
+
+
+def test_nominal_share_value_with_kobo_label_is_not_the_dividend():
+    e = _kobo("A final dividend of N0.35 Kobo per ordinary share of N0.50 Kobo each, subject to withholding tax,")
+    assert e.dividend_per_share == 0.35
+
+
+def test_kobo_amount_still_ignores_previously_paid_interim():
+    e = _kobo("A final dividend of N0.35 Kobo per ordinary share, in addition to the interim dividend of N0.20 Kobo already paid, subject to withholding tax,")
+    assert e.dividend_per_share == 0.35 and e.dividend_type == "final"
+
+
+def test_naira_kobo_amount_contradicted_by_words_stays_under_review():
+    e = _kobo("A final dividend of N1.05 Kobo (fifty kobo) per ordinary share of 50 kobo each, subject to withholding tax,")
+    assert e.confidence != "high" and any("disagrees" in u for u in e.unverified)
+    ok = _kobo("A final dividend of N0.50 Kobo (fifty kobo) per ordinary share of 50 kobo each, subject to withholding tax,")
+    assert ok.dividend_per_share == 0.5 and not ok.unverified
