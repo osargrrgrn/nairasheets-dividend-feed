@@ -179,7 +179,7 @@ def stale(pub):
         print("NEW", r["ticker"], r["dividend_per_share"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["source_url"].split("/")[-1][:50])
 
 
-MONEY = r"(?:₦|=N=|NGN|\\bN|#)\\s?"
+MONEY = r"(?:₦|=N=|NGN|\bN|#)\s?"
 
 
 def currency_words(text, amount, currency):
