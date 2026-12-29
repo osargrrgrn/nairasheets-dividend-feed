@@ -407,3 +407,17 @@ def test_a_fraction_of_a_kobo_is_held():
     e = _kobo("A final dividend of 3.50 kobo per ordinary share of 50 kobo each, subject to withholding tax,")
     assert any("dividend_per_share" in u for u in e.unverified) and e.confidence == "review"
     assert not _kobo("A final dividend of 41.25 kobo per ordinary share of 50 kobo each, subject to withholding tax,").unverified
+
+
+def test_ampersand_for_the_naira_sign():
+    e = _kobo("A Final Dividend of &3.50k for every share of 50 kobo subject to appropriate withholding tax and approval")
+    assert e.dividend_per_share == 3.5 and not e.unverified
+
+
+def test_disputed_dates_and_missed_approvals_are_listed_not_changed():
+    from collector.feed_checks import disputed
+    row = _ev(status="proposed", source_title="AAA PLC-CORPORATE ACTION")
+    same = _ev(payment_date="", source_url="https://x/7.pdf")
+    later = _ev(qualification_date="2025-03-18", source_url="https://x/8.pdf", source_title="AAA PLC-CORPORATE ACTION")
+    before = dict(row); codes = {c for c, *_ in disputed([row], [same, later])}
+    assert codes == {"approved_but_marked_proposed", "disputed_qualification_date"} and row == before

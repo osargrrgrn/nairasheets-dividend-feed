@@ -49,3 +49,25 @@ def check(rows):
         if r["status"] != "received" and title and not any(w in title for w in ("dividend", "distribution", "corporate action", "agm", "annual general", "resolutions", "financial", "interim", "final", "notice", "announcement", "report")):
             out.append(("source_title_not_about_dividends", r["event_id"], f"{r['ticker']} {title[:80]}"))
     return out
+
+
+def disputed(published, readings):
+    """Published rows that another official filing contradicts. `readings` is every document read on its own, so nothing here depends on the order the
+    pipeline worked in. Same issuer, currency and amount; one date agrees and the other differs by 1 to 92 days. Also: a row still marked proposed
+    although a document reports shareholder approval of those terms. Read-only: it lists, it never changes a row."""
+    from .reconcile import is_shareholder_approval
+    out, by = [], defaultdict(list)
+    for r in readings:
+        by[((r.get("ticker") or "").upper(), (r.get("currency") or "").upper())].append(r)
+    for p in published:
+        pq, pp = _d(p.get("qualification_date")), _d(p.get("payment_date"))
+        for r in by[((p.get("ticker") or "").upper(), (p.get("currency") or "").upper())]:
+            if abs(float(r.get("dividend_per_share") or 0) - float(p.get("dividend_per_share") or 0)) > 1e-6: continue
+            rq, rp = _d(r.get("qualification_date")), _d(r.get("payment_date"))
+            name = (r.get("source_url") or "").split("/")[-1][:70]
+            if pq and pp and rq and rp:
+                if pp == rp and 0 < abs((pq - rq).days) <= 92: out.append(("disputed_qualification_date", p, str(rq), name))
+                if pq == rq and 0 < abs((pp - rp).days) <= 92: out.append(("disputed_payment_date", p, str(rp), name))
+            elif pq and rq and not rp and 0 < abs((pq - rq).days) <= 21: out.append(("disputed_qualification_date", p, str(rq), name))
+            if (p.get("status") or "").lower() == "proposed" and is_shareholder_approval(r) and rq and rq == pq: out.append(("approved_but_marked_proposed", p, str(rq), name))
+    return out

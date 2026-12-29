@@ -179,6 +179,28 @@ def stale(pub):
         print("NEW", r["ticker"], r["dividend_per_share"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["source_url"].split("/")[-1][:50])
 
 
+def audit_against_documents(pub):
+    """Read every known document on its own and list published rows that another official filing contradicts."""
+    from .pdf_extract import compact, download_pdf_text
+    from .parse import parse_dividend_pdf
+    from .tickers import resolve_ticker
+    from .feed_checks import disputed
+    readings = []
+    for a in json.loads((ROOT / "disclosure_archive.json").read_text()):
+        try:
+            t = compact(download_pdf_text(a["url"]) or "")
+            if "dividend" not in t.lower() and "distribution" not in t.lower(): continue
+            e = parse_dividend_pdf(t, a["url"], a.get("title", ""), "")
+        except Exception:
+            continue
+        if e.dividend_per_share > 0:
+            readings.append(dict(e.to_dict(), ticker=resolve_ticker(e.company, a.get("title", "")) or e.ticker or a.get("ticker") or ""))
+    out = disputed(pub, readings)
+    print(f"DISPUTES readings={len(readings)}", dict(Counter(c for c, *_ in out)), "rows", len({(p['ticker'], p['dividend_per_share'], p['qualification_date']) for _, p, *_ in out}))
+    for c, p, v, name in out:
+        print("DISPUTE", c, p["ticker"], p["dividend_per_share"], p["qualification_date"], p["payment_date"], p["status"], "| other:", v, name)
+
+
 def main():
     guard()
     if "--grade-only" not in sys.argv:
@@ -191,6 +213,8 @@ def main():
     pub, pend, ref = grade()
     stale(pub)
     sample(pub, ref)
+    if "--frozen" in sys.argv and sys.argv[-1] == "document":
+        audit_against_documents(pub)
     from .feed_checks import check
     findings = check(pub)
     from collections import Counter as C

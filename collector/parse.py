@@ -111,8 +111,12 @@ NAIRA_WITH_KOBO_SUFFIX=re.compile(r"(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2
 # OCR reads the naira sign as the digit 8: "Final Dividend in the sum of 87.03 per Ordinary Share" is N7.03.
 OCR_NAIRA_AS_EIGHT=re.compile(r"(?i)\b(in\s+the\s+sum\s+of|dividend\s+of|dividend\s+per\s+share\s+of)\s+8(\d{1,2}\.\d{2})(?=(?:\s*k(?:obo)?\b)?\s+per\s+(?:50\s*k(?:obo)?\s+)?(?:ordinary\s+)?share)")
 
+# Scans also turn the naira sign into "&": "A Final Dividend of &3.50k", "Three Naira Fifty Kobo (&3.50k)".
+OCR_NAIRA_AS_AMPERSAND=re.compile(r"(?i)&\s?(?=\d{1,4}\.\d{2}\s*(?:k(?:obo)?\b|per\b))")
+
 def normalize_ngx_dividend_text(text: str) -> str:
     """Normalize common NGX/PDF extraction and OCR quirks."""
+    text=OCR_NAIRA_AS_AMPERSAND.sub("N",text or "")
     text=OCR_NAIRA_AS_EIGHT.sub(lambda m:m.group(1)+" N"+m.group(2),text or "")
     # "N1:10kobo" is N1.10 (the colon is a misread decimal point and kobo a stray suffix), not 10 kobo.
     text=re.sub(r"(?i)\bd\s+ividends?\b",lambda m:"dividend"+("s" if m.group(0).lower().endswith("s") else ""),text)  # a broken word: "d ividend"
@@ -386,6 +390,7 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     # PDF text carries hard line breaks (often " \n" in the middle of a sentence). Every pattern below assumes single spaces, so a break between the
     # amount and its wording used to hide the amount entirely and let another document lend its own. Read the text as one line.
     text=re.sub(r"\s+"," ",text or "")
+    text=OCR_NAIRA_AS_AMPERSAND.sub("N",text)
     _ks=NAIRA_WITH_KOBO_SUFFIX.search(text or ""); _o8=OCR_NAIRA_AS_EIGHT.search(text or ""); _orig=text or ""
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); info={}; currency,dps=infer_currency_and_dps(text,doc_type,None,info)
     if _ks and _kobo_suffix_needs_review(_ks): info['kobo_suffix']=_ks.group(0)
