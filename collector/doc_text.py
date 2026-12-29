@@ -104,7 +104,7 @@ def main():
             from .discover import _title_from_url
             from .parse import parse_dividend_pdf
             from .pdf_extract import compact as _c
-            _, k, a, b = w.split(":")
+            _, k, a, b, *rest = w.split(":"); skip = int(rest[0]) if rest else 0
             pool = sorted((r for r in rows if a <= (r.get("TimeCreated") or "")[:10] <= b and re.search(r"(?i)dividend|corporate_action|corporate action", r["Name"]) and re.search(r"(?i)divid|corporate_action_|corporate_actions_ann|corporate_action\b", r["Name"]) and r["Name"].lower().endswith(".pdf")), key=lambda r: r["Name"])
             pick = random.Random(20261229).sample(pool, min(int(k), len(pool)))
             print(f"\n### sample {w}: {len(pick)} of {len(pool)}")
@@ -116,7 +116,7 @@ def main():
                 except Exception as exc:
                     return r["Name"], "ERROR " + repr(exc)[:90], None
             with ThreadPoolExecutor(4) as ex:
-                for n, t, e in ex.map(read, pick):
+                for n, t, e in ex.map(read, pick[skip:]):
                     got = f"{e.dividend_per_share} {e.currency} {e.dividend_type} Q {e.qualification_date or '-'} P {e.payment_date or '-'} conf={e.confidence} FLAG={','.join(e.unverified) if e.unverified else 'none'}" if e else "-"
                     at = re.search(r"(?i)(?:dividend|distribution)\s+(?:payment\s+)?(?:of|in the sum|at the rate|:)|proposed dividend|\d+\s*kobo|[N\u20a6]\s?\d", t)
                     i = max(0, at.start() - 120) if at else 0
