@@ -273,3 +273,20 @@ def test_later_approval_is_not_hidden_by_an_earlier_proposal():
         assert len(out) == 1 and out[0]["status"] == "declared"
     approved = dict(approval, status="approved")
     assert merge_published_rows(proposal, approved)["status"] == "approved"
+
+
+def test_afriprud_change_of_agm_notice_moves_the_payment_date_to_7_april():
+    from collector.revisions import read_revision, apply_all, is_revision_notice
+    text = ("Lagos, Nigeria, March 27, 2025 NOTICE OF CHANGE IN ANNUAL GENERAL MEETING DATE AND AGENDA The AGM originally scheduled for Monday, 31st March 2025, has been rescheduled. "
+            "5. DIVIDEND If the dividend recommended by the Directors is approved by the shareholders at the AGM, dividend will be paid on April 7, 2025. to shareholders whose names appear in the Company's Register of Members "
+            "at the close of business on March 21, 2025.")
+    title = "AFRICA PRUDENTIAL PLC-CHANGE IN ANNUAL GENERAL MEETING DATE AND AGENDA CORPORATE ACTIONS MARCH 2025"
+    assert is_revision_notice(title, 0.0)
+    r = read_revision(text)
+    assert r["new_payment"] == "2025-04-07" and not r["cancelled"]
+    import json, tempfile, pathlib
+    d = pathlib.Path(tempfile.mkdtemp())
+    (d / "n.json").write_text(json.dumps({"https://x/43453.pdf": dict(title=title, ticker="AFRIPRUD", **r)}))
+    row = {"ticker": "AFRIPRUD", "company": "Africa Prudential", "dividend_per_share": 0.6, "currency": "NGN", "dividend_type": "final", "qualification_date": "2025-03-21", "payment_date": "2025-03-31", "status": "declared"}
+    out, log = apply_all([row], path=d / "n.json", log_path=d / "log.csv")
+    assert out[0]["payment_date"] == "2025-04-07"
