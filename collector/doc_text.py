@@ -14,8 +14,8 @@ from .pdf_extract import download_pdf_text
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _page(session, folder, since, skip):
-    url = (f"{sp.BASE}/_api/web/GetFolderByServerRelativeUrl('{folder}')/Files?$select=Name,ServerRelativeUrl,TimeCreated"
+def _page(session, folder, since, skip, web=""):
+    url = (f"{sp.BASE}{web}/_api/web/GetFolderByServerRelativeUrl('{folder}')/Files?$select=Name,ServerRelativeUrl,TimeCreated"
            f"&$filter=TimeCreated ge datetime'{since}'&$top={sp.PAGE}&$skip={skip}")
     r = session.get(url, headers=sp.HEADERS, timeout=sp.TIMEOUT)
     if r.status_code != 200:
@@ -23,12 +23,12 @@ def _page(session, folder, since, skip):
     return r.json().get("d", {}).get("results", []), 200
 
 
-def listing(since="2024-01-01T00:00:00Z", folder=sp.FOLDER):
+def listing(since="2024-01-01T00:00:00Z", folder=sp.FOLDER, web=""):
     out = []
     with requests.Session() as s:
         skip = 0
         for _ in range(200):
-            rows, status = _page(s, folder, since, skip)
+            rows, status = _page(s, folder, since, skip, web)
             if rows is None:
                 print("listing error", status)
                 break
@@ -62,7 +62,7 @@ def main():
         if w.startswith("weekly:"):
             # NGX's own weekly market report: price adjustments for bonus issues, and notices of bonus, reconstructed or additional shares being listed
             folder = w[7:]
-            alt = [r for r in listing("2012-01-01T00:00:00Z", folder) if (r.get("Name") or "").lower().endswith(".pdf")]
+            alt = [r for r in listing("2012-01-01T00:00:00Z", folder, folder.rsplit("/", 1)[0]) if (r.get("Name") or "").lower().endswith(".pdf")]
             print(f"\n### weekly folder {folder}: {len(alt)} files")
             alt = [r for r in alt if re.search(r"20(?:22|23|24|25|26)", r["Name"])]
             from concurrent.futures import ThreadPoolExecutor
