@@ -23,7 +23,7 @@
     "pdfs_seen": 474,
     "wrong_year": 64
   },
-  "historical_recheck_cursor": 217,
+  "historical_recheck_cursor": 257,
   "ngx_api_backfill_2024_candidates_added": 397,
   "ngx_api_backfill_2024_completed": true,
   "ngx_api_backfill_2024_stats": {
@@ -1967,7 +1967,7 @@
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48521_CRITICAL_MINERALS_FINANCING_CORP_PLC-PRESS_RELEASE_CORPORATE_ACTIONS_DECEMBER_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48522_CRITICAL_MINERALS_FINANCING_CORP_PLC-PRESS_RELEASE_CORPORATE_ACTIONS_DECEMBER_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48523_SOVEREIGN_TRUST_INSURANCE_PLC-STI_PLC_NOTICE_OF_AGM_POSTPONEMENT_CORPORATE_ACTIONS_DECEMBER_2026.pdf": "not_dividend",
-    "https://doclib.ngxgroup.com/Financial_NewsDocs/48524_VITAFOAM_NIGERIA_PLC-OUTCOME_OF_BOARD_MEETING_CORPORATE_ACTIONS_DECEMBER_2026.pdf": "pending",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/48524_VITAFOAM_NIGERIA_PLC-OUTCOME_OF_BOARD_MEETING_CORPORATE_ACTIONS_DECEMBER_2026.pdf": "accepted",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48526_SUNU_ASSURANCES_NIGERIA_PLC-SUNU_ASSURANCES-BOARD_RESOLUTION_CORPORATE_ACTIONS_DECEMBER_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48527_MTN_NIGERIA_COMMUNICATIONS_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf": "not_dividend",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/48529_GUINNESS_NIGERIA_PLC-GUINNESS_NIGERIA_PLC._-_NOTICE_OF_CHANGE_OF_EXECUTIVE_DIRECTOR_CORPORATE_ACTIONS_DECEMBER_2026.pdf": "not_dividend",
