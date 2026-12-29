@@ -67,7 +67,7 @@ def run_collector(max_rounds=40, per_round=400, budget_s=17400):
 
 
 # ---- Frozen input: the same document list, the same outside dates and the same order, so a difference between two runs can only come from code ----
-SIDE_FILES = ("known_dates.json", "data/aliases_dynamic.json")
+SIDE_FILES = ("known_dates.json", "data/aliases_dynamic.json", "data/ticker_renames.json")
 
 
 def _frozen_dir():
