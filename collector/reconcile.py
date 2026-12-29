@@ -213,43 +213,6 @@ def merged_status(rows) -> str:
     if "proposed" in st: return "proposed"
     return next((x for x in st if x), "")
 
-def apply_shareholder_approvals(published, evidence):
-    """Mark a published proposal as declared when an AGM-resolutions document states the same issuer, currency, amount and qualification date (payment date when
-    either has no qualification date). The row then cites that document, so the approval survives later runs. Amounts and dates are never changed here."""
-    approvals = [r for r in evidence if is_shareholder_approval(r)]
-    changed = []
-    for row in published:
-        if (row.get("status") or "").lower() != "proposed": continue
-        if is_shareholder_approval(row):
-            row["status"] = "declared"; changed.append(row); continue
-        hits = []
-        for a in approvals:
-            if (a.get("ticker") or "").upper() != (row.get("ticker") or "").upper(): continue
-            if (a.get("currency") or "").upper() != (row.get("currency") or "").upper(): continue
-            if abs(_float(a.get("dividend_per_share")) - _float(row.get("dividend_per_share"))) > 1e-6: continue
-            aq, rq, ap, rp = a.get("qualification_date"), row.get("qualification_date"), a.get("payment_date"), row.get("payment_date")
-            if (aq == rq) if (aq and rq) else bool(ap and ap == rp): hits.append(a)
-        if hits:
-            a = min(hits, key=lambda r: r.get("source_url") or "")
-            row["status"] = "declared"; row["source_url"] = a.get("source_url", ""); row["source_title"] = a.get("source_title", "")
-            changed.append(row)
-    # Minutes that approve an amount without restating any date: they confirm the status (nothing else) when exactly one event of that amount fits their month.
-    for a in approvals:
-        if a.get("qualification_date") or a.get("payment_date"): continue
-        day = document_date(SimpleNamespace(announcement_date="", source_title=a.get("source_title") or ""))
-        if not day: continue
-        fits = []
-        for row in published:
-            q, p = _iso_date(row.get("qualification_date") or ""), _iso_date(row.get("payment_date") or "")
-            if (q and p and (row.get("ticker") or "").upper() == (a.get("ticker") or "").upper() and (row.get("currency") or "").upper() == (a.get("currency") or "").upper()
-                    and abs(_float(a.get("dividend_per_share")) - _float(row.get("dividend_per_share"))) <= 1e-6 and -31 <= (day - q).days and (day - p).days <= 45):
-                fits.append(row)
-        if len(fits) == 1 and (fits[0].get("status") or "").lower() == "proposed":
-            fits[0]["status"] = "declared"; fits[0]["source_url"] = a.get("source_url", ""); fits[0]["source_title"] = a.get("source_title", "")
-            changed.append(fits[0])
-    return changed
-
-
 def mark_unverified(candidate, field, why):
     """Field-level provenance that survives every later confidence recalculation. An unverified field blocks automatic publication."""
     lst=getattr(candidate,"unverified",None) or []

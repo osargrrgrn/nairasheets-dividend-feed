@@ -27,7 +27,7 @@ def blank():
     (ROOT / "disclosure_archive.json").write_text("[]")
     (ROOT / "collector_state.json").write_text("{}")
     (ROOT / "review_queue.json").write_text("[]")
-    for f in ("forced_reprocess.json", "data/revision_notices.json", "data/approval_notices.json", "docs/dividend_revisions.csv", "docs/dividend_series.csv", "docs/dividend_collisions.csv", "docs/dividend_superseded.csv"):
+    for f in ("forced_reprocess.json", "data/revision_notices.json", "data/document_readings.json", "docs/dividend_revisions.csv", "docs/dividend_series.csv", "docs/dividend_collisions.csv", "docs/dividend_superseded.csv"):
         (ROOT / f).unlink(missing_ok=True)
 
 
@@ -179,6 +179,62 @@ def stale(pub):
         print("NEW", r["ticker"], r["dividend_per_share"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["source_url"].split("/")[-1][:50])
 
 
+MONEY = r"(?:₦|=N=|NGN|\\bN|#)\\s?"
+
+
+def currency_words(text, amount, currency):
+    """Does the document itself write this amount in this currency? A separate, simple check that shares nothing with the reader."""
+    t = re.sub(r"\s+", " ", text or "")
+    a = float(amount); forms = {f"{a:.2f}", f"{a:g}", f"{a:,.2f}"}
+    if currency == "NGN":
+        kobo = {f"{a*100:g}", f"{a*100:.2f}"}
+        pats = [MONEY + re.escape(f) + r"(?!\d)" for f in forms] + [r"(?<![\d.])" + re.escape(k) + r"\s*k(?:obo)?\b" for k in kobo]
+    else:
+        cents = {f"{a*100:g}", f"{a*100:.2f}"}
+        pats = [r"(?:US\s?\$|USD|\$)\s?" + re.escape(f"{a:g}") + r"(?!\d)"] + [r"(?<![\d.])" + re.escape(c) + r"\s*(?:US\s*)?cents?\b" for c in cents]
+    for pat in pats:
+        m = re.search(pat, t, re.I)
+        if m: return t[max(0, m.start() - 50): m.end() + 40]
+    return ""
+
+
+def verify_currencies(ref, pub):
+    """For every benchmark event: the words in an official document that state the amount and its currency."""
+    from .pdf_extract import download_pdf_text
+    from .assemble import load
+    docs = {}
+    for r in load().values(): docs.setdefault(r["ticker"], []).append(r["source_url"])
+    feed = {(r["ticker"], float(r["dividend_per_share"]), r["payment_date"]): r for r in pub}
+    n = 0
+    for b in ref:
+        row = feed.get((b["ticker"], float(b["amount"]), b["pay"])) or {}
+        found = {}
+        for cur in ("NGN", "USD"):
+            for u in [b["url"], row.get("source_url")] + sorted(docs.get(b["ticker"], [])):
+                if not u or cur in found: continue
+                try: w = currency_words(download_pdf_text(u), b["amount"], cur)
+                except Exception: w = ""
+                if w: found[cur] = (u.split("/")[-1][:40], w)
+        verdict = "VERIFIED" if len(found) == 1 else ("BOTH" if found else "NONE")
+        n += verdict == "VERIFIED"
+        print("CURRENCY", b["ticker"], b["amount"], b["pay"], verdict, " || ".join(f"{c}: {d}: {w}" for c, (d, w) in found.items()))
+    print(f"CURRENCIES verified={n} of {len(ref)}")
+
+
+def independent_sample(pub, n=40):
+    """Every dividend of companies nobody has looked at yet, with the words around the amount in its own document."""
+    from .pdf_extract import download_pdf_text
+    seen = {l.strip() for l in (ROOT / "audit/reviewed_companies.txt").read_text().splitlines() if l and not l.startswith("#")}
+    pool = [r for r in pub if r["ticker"] not in seen]
+    print(f"INDEPENDENT companies={len({r['ticker'] for r in pool})} events={len(pool)} (companies already reviewed are left out)")
+    for r in pool[:n]:
+        try: t = re.sub(r"\s+", " ", download_pdf_text(r["source_url"]) or "")
+        except Exception as exc: t = type(exc).__name__
+        spots = [m.start() for m in re.finditer(r"(?i)(?:dividend|distribution)[^.]{0,80}?(?:₦|N|kobo|k\b|cent|\d)", t)][:2]
+        print("IND", r["ticker"], r["dividend_per_share"], r["currency"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["source_url"].split("/")[-1][:60], "||",
+              " .. ".join(t[max(0, i - 40): i + 330] for i in spots), flush=True)
+
+
 def audit_against_documents(pub):
     """Read every known document on its own and list published rows that another official filing contradicts."""
     from .pdf_extract import compact, download_pdf_text
@@ -215,6 +271,11 @@ def main():
     sample(pub, ref)
     if "--frozen" in sys.argv and sys.argv[-1] == "document":
         audit_against_documents(pub)
+        verify_currencies(ref, pub)
+        independent_sample(pub)
+        from .assemble import load
+        for u, r in sorted(load().items()):
+            print("READING", json.dumps({k: v for k, v in r.items() if v and k not in ("company", "registrar")}, ensure_ascii=False))
     from .feed_checks import check
     findings = check(pub)
     from collections import Counter as C

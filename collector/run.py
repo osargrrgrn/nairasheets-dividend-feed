@@ -962,6 +962,9 @@ def main():
     tiny_amount_rows_held = 0
     gap_suspect_rows_held = 0
 
+    from .assemble import assemble, load as load_readings, make_reading, save as save_readings
+    readings = load_readings()
+
     for item in discovered:
         url = item["url"]
         title = item.get("title", "")
@@ -1004,12 +1007,12 @@ def main():
             from .revisions import is_revision_notice, record_notice
             if is_revision_notice(title, provisional.dividend_per_share):
                 # A change, postponement or cancellation notice: read it, store what it says, and apply it to the event it is about.
-                record_notice(url, title, provisional.ticker, text)
+                readings[url] = make_reading(provisional, record_notice(url, title, provisional.ticker, text))
                 processed[url] = "revision"
                 continue
 
-            from .revisions import record_approval
-            record_approval(provisional)
+            # What this document says by itself, before anything is borrowed. The dividends are built from these records only (collector.assemble).
+            readings[url] = make_reading(provisional)
 
             if is_obvious_statement_noise(title, provisional, text):
                 rejected_statement_noise += 1
@@ -1266,18 +1269,21 @@ def main():
     # Patch 17: different official PDFs can describe the same corporate action.
     # Collapse them into one published dividend event.
     before_dedupe = len(merged)
+    # Build the dividends from the full set of document readings, independent of reading order. Records from before readings were kept stay as they are,
+    # unless a reading now covers the same issuer, currency and qualification or payment date.
+    save_readings(readings)
+    _published, _held = assemble(readings.values())
+    _known = {(r["ticker"], r["currency"], d) for r in readings.values() for d in (r["qualification_date"], r["payment_date"]) if d}
+
+    def _legacy(row):
+        return (row.get("source_url") not in readings and not any(
+            ((row.get("ticker") or "").upper(), (row.get("currency") or "").upper(), row.get(f)) in _known for f in ("qualification_date", "payment_date")))
+    merged = [r for r in merged if _legacy(r)] + _published
+    unresolved_pending = [r for r in unresolved_pending if _legacy(r)]
+    print(f"[Assemble] readings={len(readings)} published={len(_published)} held={len(_held)}", flush=True)
     merged = dedupe_published_events(merged)
     merged, rejected_rows = finalize_published_rows(merged)
     unresolved_pending.extend(rejected_rows)
-    from .revisions import apply_all
-    merged, _revision_log = apply_all(merged)
-    if _revision_log:
-        print(f"[Revisions] {sum(r['result'] == 'applied' for r in _revision_log)} applied of {len(_revision_log)} notices", flush=True)
-    from .reconcile import apply_shareholder_approvals
-    from .revisions import stored_approvals
-    _approved = apply_shareholder_approvals(merged, stored_approvals() + list(evidence_for_existing) + list(all_pending_healed) + list(accepted))
-    if _approved:
-        print(f"[Approvals] {len(_approved)} proposals confirmed by AGM resolutions", flush=True)
     published_duplicates_removed = before_dedupe - len(merged)
     
     # Patch 34: final integrity gate before publishing the buyer-facing feed.
@@ -1342,6 +1348,7 @@ def main():
         unresolved_pending,
         promoted_keys=promoted_pending_keys,
     )
+    merged_pending = merged_pending + _held     # every held dividend is listed with its reason, never folded into another one
     write_csv(PENDING_FEED, merged_pending, with_provenance=True)
 
     (ROOT / "review_queue.json").write_text(

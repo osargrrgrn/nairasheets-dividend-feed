@@ -325,30 +325,6 @@ def test_a_cancellation_is_never_undone_by_a_merge():
     assert dedupe_published_events([_ev(status="cancelled", source_title="AAA PLC CANCELLATION OF DIVIDEND"), _ev()])[0]["status"] == "cancelled"
 
 
-def test_approval_needs_the_same_terms_and_an_amount_the_document_states():
-    from collector.reconcile import apply_shareholder_approvals
-    prop = dict(status="proposed", source_url="https://x/1.pdf", source_title="AAA PLC-CORPORATE ACTION ANNOUNCEMENT")
-    def run(**k):
-        row = _ev(**prop); apply_shareholder_approvals([row], [_ev(payment_date="", **k)]); return row["status"]
-    assert run() == "declared"
-    assert run(dividend_per_share=0.6) == "proposed"
-    assert run(currency="USD") == "proposed"
-    assert run(qualification_date="2024-03-14") == "proposed"
-    assert run(unverified=["dividend_per_share: borrowed from z"]) == "proposed"
-
-
-def test_the_four_verified_status_regressions():
-    from collector.reconcile import apply_shareholder_approvals
-    for tk, amt, q, title in [("AFRIPRUD", 0.6, "2025-03-21", "43749_AFRICA_PRUDENTIAL_PLC-RESOLUTIONS_PASSED_AT_ANNUAL_GENERAL_MEETING_CORPORATE_ACTIONS_APRIL_2025"),
-                              ("UCAP", 0.5, "2025-03-14", "43712_UNITED_CAPITAL_PLC-UNITED_CAPITAL_PLC_AGM_RESOLUTIONS_CORPORATE_ACTIONS_APRIL_2025"),
-                              ("UCAP", 0.7, "2026-04-07", "46771_UNITED_CAPITAL_PLC-UNITED_CAPITAL_PLC_-_2026_AGM_RESOLUTIONS"),
-                              ("ETERNA", 0.5, "2026-04-13", "46997_ETERNA_PLC.-ETERNA_PLC_33RD_AGM_RESOLUTIONS_CORPORATE_ACTIONS_MAY_2026")]:
-        t = dict(ticker=tk, dividend_per_share=amt, qualification_date=q)
-        row = _ev(status="proposed", source_title="PROPOSED DIVIDEND", **t)
-        apply_shareholder_approvals([row], [_ev(source_title=title, payment_date="", dividend_type="dividend", **t)])
-        assert row["status"] == "declared", tk
-
-
 def test_change_of_agm_notice_is_a_candidate_document():
     from collector.sharepoint_index import _tier
     assert _tier("43453_AFRICA_PRUDENTIAL_PLC-CHANGE_IN_ANNUAL_GENERAL_MEETING_DATE_AND_AGENDA_CORPORATE_ACTIONS_MARCH_2025.pdf") == 1
@@ -396,11 +372,9 @@ def test_warnings_survive_being_saved_to_the_pending_file():
 
 def test_resolutions_proposed_and_duly_passed_count_as_approval():
     from collector.run import dedupe_published_events
-    from collector.reconcile import apply_shareholder_approvals
     passed = _ev(status="proposed")        # the reader's label for "resolutions were proposed and duly passed"
     prop = _ev(status="proposed", source_url="https://x/1.pdf", source_title="AAA PLC-DIVIDEND ANNOUNCEMENT")
     assert dedupe_published_events([prop, passed])[0]["status"] == "declared"
-    alone = dict(passed); apply_shareholder_approvals([alone], []); assert alone["status"] == "declared"
 
 
 def test_a_fraction_of_a_kobo_is_held():
@@ -433,25 +407,3 @@ def test_meeting_date_and_register_closing_date_are_not_the_qualification_date()
     assert q("paid to shareholders on the Register of Members at the close of business on Wednesday. 30th April 2025 be approved") == "2025-04-30"
 
 
-def test_stored_approvals_do_not_depend_on_reading_order(tmp_path):
-    from types import SimpleNamespace
-    from collector.revisions import record_approval, stored_approvals
-    from collector.reconcile import apply_shareholder_approvals
-    f = tmp_path / "a.json"
-    assert record_approval(SimpleNamespace(**_ev(payment_date="")), path=f)
-    assert not record_approval(SimpleNamespace(**_ev(source_title="AAA PLC NOTICE OF ANNUAL GENERAL MEETING")), path=f)
-    row = _ev(status="proposed", source_title="AAA PLC-CORPORATE ACTION", source_url="https://x/1.pdf")
-    apply_shareholder_approvals([row], stored_approvals(f))
-    assert row["status"] == "declared"
-
-
-def test_minutes_without_dates_confirm_status_only_when_one_event_fits():
-    from collector.reconcile import apply_shareholder_approvals
-    minutes = _ev(ticker="TRANSPOWER", dividend_per_share=4.0, qualification_date="", payment_date="", source_title="TRANSCORP POWER PLC-RESOLUTIONS OF THE 13TH ANNUAL GENERAL MEETING CORPORATE ACTIONS APRIL 2026")
-    mk = lambda **k: _ev(ticker="TRANSPOWER", dividend_per_share=4.0, qualification_date="2026-04-13", payment_date="2026-04-28", status="proposed", source_title="AMENDED CORPORATE ACTION", **k)
-    row = mk(); apply_shareholder_approvals([row], [minutes])
-    assert (row["status"], row["qualification_date"], row["payment_date"]) == ("declared", "2026-04-13", "2026-04-28")
-    a, b = mk(), mk(dividend_type="special"); apply_shareholder_approvals([a, b], [minutes])
-    assert a["status"] == b["status"] == "proposed"
-    old = _ev(ticker="TRANSPOWER", dividend_per_share=4.0, qualification_date="2025-04-13", payment_date="2025-04-28", status="proposed", source_title="X"); apply_shareholder_approvals([old], [minutes])
-    assert old["status"] == "proposed"

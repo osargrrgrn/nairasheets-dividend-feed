@@ -286,6 +286,9 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=
                 raw_kobo=float(raw_value)
                 if raw_kobo<1: continue
                 add("NGN",raw_kobo/100.0,score,window,m.group(0),m.span(),m.span(1))
+        # "US$0.045 per ordinary share", "USD 0.045 per share": whole dollars, not cents
+        for m in re.finditer(rf"(?:{payout})[^.\n]{{0,220}}?(?:US\s?\$|USD|\$)\s*([0-9]+(?:\.[0-9]+)?)(?!\s*(?:US\s*)?cents?\b)\s*(?:\([^)]*\)\s*)?(?:only\s+)?{recipient}",window,re.I|re.S):
+            add("USD",float(m.group(1)),126,window,m.group(0),m.span(),m.span(1))
         for score,pattern in usd_patterns:
             for m in re.finditer(pattern,window,re.I|re.S): add("USD",float(m.group(1))/100.0,score,window,m.group(0),m.span(),m.span(1))
     if not candidates: return "",None
@@ -412,6 +415,9 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     _ks=NAIRA_WITH_KOBO_SUFFIX.search(text or ""); _o8=OCR_NAIRA_AS_EIGHT.search(text or ""); _orig=text or ""
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); info={}; currency,dps=infer_currency_and_dps(text,doc_type,None,info)
     if _ks and _kobo_suffix_needs_review(_ks): info['kobo_suffix']=_ks.group(0)
+    # "N45 Kobo": forty-five naira or forty-five kobo. The document does not say, so neither do we.
+    _ik=re.search(r"(?i)(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+)\s*k(?:obo)?\b(?!\s*each)",_orig)
+    if _ik and dps and round(float(dps),8) in (float(_ik.group(1)),float(_ik.group(1))/100.0): info['kobo_suffix']=_ik.group(0)
     for _cm in re.finditer(r"(?i)(?:₦|NGN|\bN)\s*(\d+\.\d{2})\s*kobo\s*\(\s*(?:₦|NGN|N)?\s*([\d.]+)\s*(kobo|naira)?\s*\)",normalize_number_words(_orig)):
         _w=float(_cm.group(2)) / (100.0 if (_cm.group(3) or "").lower()=="kobo" else 1.0)
         if abs(_w-float(_cm.group(1)))>0.0001: info['kobo_suffix']=_cm.group(0)+" (the amount in words disagrees with the figure)"
