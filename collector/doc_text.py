@@ -82,6 +82,30 @@ def main():
                     for l in ls:
                         if l.get("ItemCount") and not l.get("Hidden"): print("LIB", web or "/", "|", l["Title"], "|", l["ItemCount"], "|", l.get("BaseTemplate"), "|", l["RootFolder"]["ServerRelativeUrl"])
             continue
+        if w.startswith("survey:"):
+            # survey:<list title>|<how many examples>: names, folders and years only. Nothing is opened.
+            from collections import Counter
+            title, _, k = w[7:].partition("|"); k = int(k or 12)
+            url = f"{sp.BASE}/_api/web/lists/getbytitle('{title}')/items?$select=FileLeafRef,FileRef,Created,Modified&$top=5000"
+            got = []
+            with requests.Session() as sess:
+                while url and len(got) < 120000:
+                    r = sess.get(url, headers=sp.HEADERS, timeout=(10, 120))
+                    if r.status_code != 200: print("survey status", r.status_code, r.text[:200]); break
+                    d = r.json()["d"]; got += d["results"]; url = d.get("__next")
+            files = [g for g in got if re.search(r"\.\w{2,5}$", g.get("FileLeafRef") or "")]
+            print(f"\n### survey {title}: {len(got)} items, {len(files)} files")
+            print("  created", dict(sorted(Counter((g["Created"] or "")[:4] for g in files).items())))
+            print("  modified", dict(sorted(Counter((g["Modified"] or "")[:4] for g in files).items())))
+            print("  years in names", dict(sorted(Counter(y for g in files for y in set(re.findall(r"(?<!\d)(?:19[89]\d|20[0-2]\d)(?!\d)", g["FileLeafRef"]))).items())))
+            print("  types", Counter(g["FileLeafRef"].rsplit(".", 1)[-1].lower() for g in files).most_common(8))
+            print("  folders", Counter(g["FileRef"].rsplit("/", 1)[0] for g in files).most_common(25))
+            step = max(1, len(files) // k)
+            for g in files[::step][:k]: print("   EX", g["Created"][:10], g["FileRef"][:170])
+            hits = [g for g in files if re.search(r"(?i)bonus|reconstruct|scrip|dividend|corporate.?action|daily.?official|price.?list|weekly.?(?:market)?.?report", g["FileLeafRef"])]
+            print("  action or price titles", len(hits), dict(sorted(Counter((g["Created"] or "")[:4] for g in hits).items())))
+            for g in hits[::max(1, len(hits) // 25)][:25]: print("   HIT", g["Created"][:10], g["FileRef"][:170])
+            continue
         if w.startswith("names:"):
             # names:<folder>|<web>: every file name of one library, to compare what each holds
             folder, _, web = w[6:].partition("|")

@@ -1,4 +1,9 @@
 # read-only helper; put document numbers here
-libraries
-names:/Listings-site/corporate-disclosure-site/Documents|/Listings-site/corporate-disclosure-site
-url:https://doclib.ngxgroup.com/Listings-site/corporate-disclosure-site/Documents/VFD_GROUP_PLC_CORPORATE_ACTIONS_.pdf
+survey:DownloadsContent|25
+survey:EfilingDocuments|15
+survey:XIssuerDocumentList|15
+survey:CompanyAnnouncements|15
+survey:Reports|15
+survey:Corporate Disclosure|6
+survey:Documents|20
+survey:Daily Official List (Equities)|3
