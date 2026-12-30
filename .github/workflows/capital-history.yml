@@ -1,0 +1,36 @@
+name: Share capital history (read-only)
+
+# Reads accounts, annual reports and offer documents for share numbers. No secrets, no commits, no schedule, nothing published.
+on:
+  pull_request:
+    paths: ["data/capital_history_trigger.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capital-history
+  cancel-in-progress: true
+
+jobs:
+  read:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    env:
+      PYTHONUNBUFFERED: "1"
+      OMP_THREAD_LIMIT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: pip install -r requirements.txt
+      - run: python -u -m collector.capital_history ${{ matrix.shard }} 10
+

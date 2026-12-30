@@ -226,7 +226,11 @@ def build(cluster):
     out["status"] = settle_status(cluster)
     if out["status"] == "cancelled": why.append("status: a document cancels this dividend")
     q, p = _d(out["qualification_date"]), _d(out["payment_date"])
-    if q and p and not 1 <= (p - q).days <= 150: why.append(f"qualification_date: {q} is {(p - q).days} days from the payment date {p}")
+    together = {r["source_url"] for r in cluster if r.get("qualification_date") == out["qualification_date"] and r.get("payment_date") == out["payment_date"]
+                and not {"qualification_date", "payment_date"} & set(flagged_fields(r))} if q and p else set()
+    out["date_evidence"] = "one_document" if together else "linked" if q and p else ""
+    # A payment can be delayed for months. A very long wait is accepted when two documents each state both dates; one could be a slip.
+    if q and p and not (1 <= (p - q).days <= 150 or (p > q and len(together) >= 2)): why.append(f"qualification_date: {q} is {(p - q).days} days from the payment date {p}")
     best = min(_tier(r) for r in clear) if clear else 9
     # Accounts and meeting notices need a second official document stating the same amount. Minutes in which the shareholders passed it do not.
     weak = bool(clear) and not any(is_shareholder_approval(r) for r in clear) and (best >= 3 or all((r.get("confidence") or "") == "source_review" for r in clear))

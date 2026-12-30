@@ -247,7 +247,7 @@ def main():
                 if not re.search(r"(?i)divid|corporate[_ ]action[_ ](?!s)|corporate[_ ]actions?[_ ]ann|declaration", n): continue
                 if sp._to_url(r["ServerRelativeUrl"]).rsplit("/", 1)[-1].lower() in old or (m and m[1] in numbers) or any(n.startswith(x) for x in before): continue
                 pool.append(r)
-            pool.sort(key=lambda r: r["Name"]); random.Random("fresh-389" + a).shuffle(pool)
+            pool.sort(key=lambda r: r["Name"]); random.Random("fresh-3810" + a).shuffle(pool)
             seen, new, rest = set(), [], []
             for r in pool:
                 i = who(r["Name"])

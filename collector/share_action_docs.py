@@ -15,6 +15,8 @@ TITLES = re.compile(r"BONUS|RECONSTRUCT|SHARE_?_SPLIT|STOCK_SPLIT|SUB.?DIVISION|
 TALKS = re.compile(r"(?i)bonus|re-?construct\w*|\bshare\s+split|stock\s+split|sub-?divi(?:de|sion)|scrip|fractional\s+(?:shares?|entitle\w*)|consolidat\w+\s+(?:of\s+)?(?:every|the\s+(?:issued|existing|ordinary)?\s*shares|ordinary\s+shares|and\s+divi)"
                    r"|(?:one|two|three|four|five|1|2|3|4|5)\s*(?:\(\s*\w+\s*\)\s*)?(?:new|additional|fully\s+paid|ordinary)[^.]{0,60}?for\s+(?:every|each)")
 NOTHING = re.compile(r"(?i)^bonus\W{0,8}(?:nil|none|n\s*/?\s*a\b|not\s+applicable|no\b|-)")
+# "Notification of share dealing by insiders": a director bought or sold. Never a corporate action.
+INSIDER = re.compile(r"(?i)insider|share[_\s]*dealing|dealings?\s+in\s+(?:the\s+)?(?:issuer|shares)|persons?\s+discharging\s+managerial")
 WEEK = re.compile(r"(?i)price\s+adjust\w*|adjusted\s+price|mark(?:ed)?\s+down|ex-?\s?div|bonus|re-?construct\w*|share\s+split|scrip")
 
 
@@ -46,7 +48,10 @@ def _job(r):
     rows = []
     # a bulletin is read passage by passage, so two companies are never read together; a company's own filing is read whole
     for part in (found if weekly else [t] if found else []): rows += read_document(name, url, day, weekly, part)
-    return name, url, day, weekly, found, dict(chars=len(t), head=t[:160], rows=rows)
+    from .share_actions import document_issuer, issuer
+    who = "" if weekly else (lambda x: issuer(x)[0] or x)(document_issuer(name, t))
+    form = "" if weekly else "insider" if INSIDER.search(name) or INSIDER.search(t[:1500]) else ""
+    return name, url, day, weekly, found, dict(chars=len(t), head=t[:160], rows=rows, who=who[:80], form=form)
 
 
 def candidates():
@@ -76,8 +81,8 @@ def main():
     with ProcessPoolExecutor(int(os.environ.get("READERS", "4"))) as ex:
         for name, url, day, weekly, found, info in ex.map(_job, mine, chunksize=2):
             if found is None: failed += 1; print("FAILED", name[:100], info, flush=True); continue
-            if info["chars"] < 80: empty += 1; print("EMPTY", name[:100], flush=True); continue
-            print("DOC", json.dumps([name, day, weekly, bool(found)]), flush=True)
+            if info["chars"] < 80: empty += 1; print("EMPTY", json.dumps([name, day, url]), flush=True); continue
+            print("DOC", json.dumps([name, day, weekly, bool(found), info["who"], info["form"]]), flush=True)
             for r in info["rows"]: print("READING", json.dumps(r, ensure_ascii=False), flush=True)
             if found:
                 kept += 1; print("PASSAGE", json.dumps({"name": name, "url": url, "filed": day, "weekly": weekly, "head": info["head"], "text": found}, ensure_ascii=False), flush=True)

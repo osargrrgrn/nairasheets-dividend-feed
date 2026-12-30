@@ -16,7 +16,9 @@ import json
 import re
 from collections import defaultdict
 from datetime import date
+from functools import lru_cache
 from math import gcd
+from pathlib import Path
 
 WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
 WORDS.update({"thirty": 30, "forty": 40, "fifty": 50, "everyone": 1, "every one": 1, "hundred": 100, "ninety": 90, "ninety nine": 99, "ninety-nine": 99})
@@ -129,6 +131,19 @@ def share_counts(text, stated=None):
 _NOISE = {"PLC", "LTD", "LIMITED", "NIGERIA", "NIGERIAN", "NIG", "COMPANY", "CO", "THE", "OF", "AND", "INC", "INCORPORATED"}
 _JUNK = {"NEWS", "VENUE", "ADVISED", "LAGOS", "ABUJA", "STATE", "ROAD", "STREET", "SUITES", "ACTION", "ACTIONS", "ACCOUNT", "ACCOUNTS", "EXCHANGE", "REPORT", "LIST", "COURT", "LISTING", "ISLAND", "DECLINERS", "GAINERS", "EACH"}
 _index = None
+OFFICIAL = Path(__file__).resolve().parent.parent / "data" / "official"
+
+
+@lru_cache(None)
+def official_names():
+    """{today's or last symbol: {symbols, names, first, last, listed}}: every company on the exchange's own lists since 2000, renamed ones joined by their shares."""
+    try: return json.loads((OFFICIAL / "official_names.json").read_text(encoding="utf-8"))
+    except FileNotFoundError: return {}
+
+
+@lru_cache(None)
+def _current():
+    return {s: i for i, v in official_names().items() for s in v["symbols"]}
 
 
 def _tokens(name):
@@ -146,6 +161,15 @@ def _aliases():
             if not k: continue
             by.setdefault(k, set()).add(t); squashed.setdefault("".join(k), set()).add(t); squashed.setdefault(t, set()).add(t)
             squashed.setdefault(re.sub(r"[^A-Z0-9]", "", n.upper().replace("&", "AND")), set()).add(t)
+        # the exchange's own names, old and new: a filing made under a former name belongs to the same company
+        for i, v in official_names().items():
+            for n in v["names"] + v["symbols"]:
+                k = tuple(_tokens(n))
+                if not k: continue
+                by.setdefault(k, set()).add(i); squashed.setdefault("".join(k), set()).add(i)
+        now = _current()
+        for d in (by, squashed):
+            for k in d: d[k] = {now.get(t, t) for t in d[k]}
         _index = by, squashed
     return _index
 
@@ -157,7 +181,7 @@ def issuer(name):
     parts = re.split(r"(?i)\bcorporate[_ ]actions?\b", (name or "").replace("_", " "))
     raw = next((x for x in reversed(parts) if re.search(r"(?i)\bplc\b", x)), parts[0])
     t = _tokens(raw)
-    if not t: return "", ""
+    if not t or (all(w.isdigit() for w in t) and not re.search(r"(?i)\bplc\b", raw)): return "", ""
     one = lambda s: next(iter(s)) if s and len(s) == 1 else ""
     hit = one(squashed.get("".join(t))) or one(squashed.get(re.sub(r"[^A-Z0-9]", "", raw.upper().replace("&", "AND"))))
     if hit: return hit, " ".join(t)
@@ -168,7 +192,16 @@ def issuer(name):
     if t[:2] == ["N", "A"] and len(t) > 2: t = t[2:]
     while len(t) > 1 and len(t[0]) == 1 and len(t[1]) > 3: t = t[1:]
     hit = one(by.get(tuple(t))) or one({x for k, v in by.items() if len(k) == len(t) >= 2 and k[:-1] == tuple(t[:-1]) and len(t[-1]) >= 4 and k[-1].startswith(t[-1]) for x in v})
-    return hit, " ".join(t)
+    return hit or _shortened(t, by), " ".join(t)
+
+
+def _shortened(t, by):
+    """A name cut short or abbreviated ("Law Union & Rock Ins", "Regency Alliance"). Every word must agree, in order, from the first word on, and only one company
+    may fit; one everyday word is never enough."""
+    if not t or (len(t) == 1 and (len(t[0]) < 6 or t[0] in GENERIC)): return ""
+    same = lambda a, b: a == b or (min(len(a), len(b)) >= 3 and (a.startswith(b) or b.startswith(a)) and (a in GENERIC or b in GENERIC or min(len(a), len(b)) >= 5))
+    fits = {x for k, v in by.items() if len(k) >= len(t) and k[0] == t[0] and all(same(a, b) for a, b in zip(t, k)) for x in v}
+    return next(iter(fits)) if len(fits) == 1 else ""
 
 
 GENERIC = {"INSURANCE", "ASSURANCE", "CORPORATION", "BANK", "HOLDINGS", "GROUP", "INTERNATIONAL", "INDUSTRIES", "COMMUNICATIONS", "HOTEL", "HOTELS", "OIL", "FUND", "TRUST", "PRODUCTS", "GREAT", "ENERGY", "CEMENT", "FOODS"}
@@ -286,12 +319,24 @@ def weekly_calendar(t):
     return out
 
 
+def _own_sentence(s):
+    """The sentence that speaks of the bonus, with the one before it only when it continues it ("This arose from ..."). Two companies' news often stand side by side in
+    a report; without this, one company's listing is joined to the next company's bonus."""
+    parts = re.split(r"(?<=[a-z0-9)]{2})\.\s+(?=[A-Z…•])|…|•", s)
+    for i, x in enumerate(parts):
+        if not re.search(r"(?i)\b(?:bonus|scrip)\b", x): continue
+        added = r"(?i)\b(?:added|listed|admitted)\b"
+        if re.search(added, x): return x
+        if i and re.match(r"(?i)\s*(?:this|these|the\s+(?:additional\s+|new\s+)?shares)\b", x) and re.search(added, parts[i - 1]): return parts[i - 1] + ". " + x
+    return ""
+
+
 def weekly_listing(t, day):
     """Bonus shares added to the exchange's list."""
     out = []
     for m in re.finditer(r"(?i)[^.•]*?\b(?:bonus|scrip)\s+(?:issue|shares?)[^•]{0,260}?(?:\badded\b|\blisted\b|\badmitted\b)[^•]{0,260}?(?:\.\s|$)|(?:total|additional)[^•]{0,220}?(?:\badded\b|\blisted\b|\badmitted\b)[^•]{0,260}?\b(?:bonus|scrip)\s+(?:issue|shares?)?[^•]{0,120}?(?:\.\s|$)|total\s+of[^.•]{0,120}?added[^.•]{0,140}?\d+\s+for\s+\d+\s+bonus[^•]{0,60}?(?:\.\s|$)", t):
-        s = m[0]
-        if re.search(r"(?i)scrip\s+(?:dividend|unit)|rights\s+issue|proposed\s+bonus|bonus\s+ex-?|last\s+close", s): continue
+        s = _own_sentence(m[0])
+        if not s or re.search(r"(?i)scrip\s+(?:dividend|unit)|rights\s+issue|proposed\s+bonus|bonus\s+ex-?|last\s+close", s): continue
         r = ratio(s)
         units = re.search(r"(?i)(?:total\s+(?:volume|quantity)?\s*(?:of)?|additional)\s*([\d,]{6,})", s)
         names = re.findall(r"((?:[A-Z][A-Za-z0-9&'.()-]*\s+(?:(?:and|of|for|&)\s+)?){1,8}(?:PLC|Plc))", s)
@@ -299,7 +344,7 @@ def weekly_listing(t, day):
         if not names:
             names = [company_before(t, m.start(), 200)]
         d = re.search(rf"(?i)\b(?:on|in)\s+(?:the\s+)?({DATE})", s)
-        out.append(dict(kind="BONUS", role="listed", company=names[0], ratio=r, listing=to_date(d, 1) if d else "", week_ended=day, units=int(units[1].replace(",", "")) if units else None, quote=s.strip()[:420]))
+        out.append(dict(kind="BONUS", role="listed", company=names[0], ratio=r, listing=to_date(d, 1) if d else "", choice=bool(CHOICE.search(s)), week_ended=day, units=int(units[1].replace(",", "")) if units else None, quote=s.strip()[:420]))
     return out
 
 
@@ -370,6 +415,13 @@ def credit_day(text):
     return to_date(m, 2) if m else ""
 
 
+ACCOUNTS = re.compile(r"(?i)financial[_ -]*statement|annual[_ -]*report|half[_ -]*year|quarter|\bq[1-4]\b|_q[1-4]_|audited|unaudited")
+# the holder could take cash instead: the shares went only to those who asked, so nobody's holding can be worked out from the ratio
+CHOICE = re.compile(r"(?i)bonus\s+or\s+[N₦\d][\d.,]*\s*(?:kobo|naira|per)|chose\s+the\s+option\s+of\s+(?:bonus|scrip)|(?:option|elect\w*)\s+(?:to\s+receive|of\s+receiving)[^.]{0,60}(?:scrip|shares\s+(?:instead|in\s+lieu))|scrip\s+dividend\s+election")
+# a prospectus or rights circular lists past bonuses in its share capital history ("1 for 4 bonus issue 2013 1,000,000,000.00 ..."). That is history, not news
+_HISTORY = re.compile(rf"(?i){N}\s+for\s+(?:every\s+)?{N}\s+bonus(?:\s+issue)?\s*(?:in\s+)?(?:19|20)\d\d\b(?=[\s\d,.\-–]*\d{{1,3}}(?:,\d{{3}}){{2}})")
+
+
 def filing(name, text, filed, who=None):
     """What one company filing says about a bonus issue. Any wording that gives a ratio next to a bonus, or a capitalisation of reserves, is read."""
     out = []
@@ -380,6 +432,7 @@ def filing(name, text, filed, who=None):
     if re.search(r"(?i)\bbonus\b", t): talks = r"(?i)bonus|capitali[sz]"
     elif not RECON.search(t): talks = r"(?i)capitali[sz]"
     else: return out
+    t = _HISTORY.sub(" ", t)
     # "... be capitalised ... and appropriated to members in the proportion of one share for every six": the ratio can be a long sentence away from "bonus"
     for m in re.finditer(r"(?i)\bbonus\b|\bin\s+(?:the\s+)?proportion\s+of\b|\b(?:ratio|basis)\s+of\b|\bbeing\s+(?=\d+\s+new\s+shares)", t):
         if m[0].lower() != "bonus" and (not re.search(talks, t[max(0, m.start() - 1500):m.end() + 700]) or re.search(r"(?i)\brights?\s+(?:issue|offer)|re-?construct|consolidat\w+\s+of\s+(?:every|the)", t[max(0, m.start() - 400):m.end() + 200])): continue
@@ -387,6 +440,7 @@ def filing(name, text, filed, who=None):
         r = ratio(t[m.start():m.end() + 330]) or ratio(t[max(0, m.start() - 170):m.end() + 40])
         if not r or r[0] > max(20, r[1]): continue
         near = t[max(0, m.start() - 90):m.start() + 60]
+        if re.search(r"(?i)\brights?\s+(?:issue|offer)\w*\s+(?:was|were|is)\b[^.]{0,60}$", t[max(0, m.start() - 20):m.start() + 340].split(" for ")[0]) and m[0].lower() == "bonus": continue      # the ratio belongs to a rights issue
         gone = re.search(r"(?i)\b(?:hereby\s+)?(?:cancels?|cancell?ed|cancellation\s+of|rescinds?|rescinded|withdraws?|withdrawn|reversal\s+of)\s+(?:the\s+)?(?:previously\s+)?(?:approved\s+|proposed\s+)?(?:issue\s+of\s+)?bonus|bonus[^.]{0,60}(?:has\s+been|is\s+hereby|was)\s+(?:cancell?ed|rescinded|withdrawn)", t[max(0, m.start() - 90):m.end() + 160])
         paid = re.search(rf"(?i)bonus\s+(?:shares?|issue)[^.]{{0,140}}(?:have|has|were|was)\s+(?:been\s+)?(?:duly\s+)?credited[^.]{{0,160}}", w)
         lst = re.search(rf"(?i)(?:were|was|have\s+been|has\s+been)\s+(?:(?:on\s+)?{DATE}\s*,?\s*)?(?:duly\s+)?listed", w) and re.search(r"(?i)LISTING", name)
@@ -399,7 +453,10 @@ def filing(name, text, filed, who=None):
         r2 = re.search(r"(?i)from\s+(\d+)\s+for\s+(\d+)\s+to\s+(\d+)\s+for\s+(\d+)", w)
         if r2: r = (int(r2[3]), int(r2[4]))
         rule, words = fraction_rule(t)
-        out.append(dict(kind="BONUS", role=role, company=who, ratio=r, qualification=to_date(q, 1) if q else "", credit=credit_day(w), confirmed=filed if paid or given else "", listing=find_date(w) if role == "listed" else "", fractions=rule, fraction_words=words[:300], amended=bool(amended), quote=w[:480]))
+        # "Proposed Bonus / Qualification Date" printed as two column heads above "1 for 4   24 May 2013"
+        if not q: q = re.search(rf"(?i)bonus\s+qualification\s+date\s+{N}\s+for\s+{N}\s+(?:every\s+\w+\s+)?({DATE})", w)
+        if not q and role == "proposed" and ACCOUNTS.search(name): continue          # accounts look back on a bonus already given; they are read as evidence, not as an announcement
+        out.append(dict(kind="BONUS", role=role, choice=bool(CHOICE.search(w)), company=who, ratio=r, qualification=to_date(q, 1) if q else "", credit=credit_day(w), confirmed=filed if paid or given else "", listing=find_date(w) if role == "listed" else "", fractions=rule, fraction_words=words[:300], amended=bool(amended), quote=w[:480]))
     # a scheme document or prospectus lists every bonus since the company began: that is history, not an announcement
     if len({r["ratio"] for r in out if r["role"] in ("proposed", "approved")}) >= 3: out = [r for r in out if r["role"] not in ("proposed", "approved")]
     no = REFUSED.search(t)
@@ -589,6 +646,7 @@ def build(readings):
             if checks and not all(checks): hold.append("exchange_price_does_not_match_ratio")
             if "cancelled" in roles and "credited" in roles: hold.append("cancelled_but_credited")
             if "cancel_proposed" in roles: hold.append("cancellation_proposed")
+            if any(r.get("choice") for r in live): hold.append("holders_chose_cash_or_shares")
             if "cancelled" in roles: hold = [h for h in hold if h == "cancelled_but_credited"]
             confirmed = min((r["confirmed"] for r in live if r.get("confirmed")), default="")
             counts = sorted((r for r in live if r.get("before") and r.get("after")), key=lambda r: (RANK[r["role"]], r["filed"], r["url"]))   # the completion notice counts most

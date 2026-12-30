@@ -142,7 +142,7 @@ class Reconstructions(unittest.TestCase):
 
 class Names(unittest.TestCase):
     def test_shared_first_word_is_not_a_match(self):
-        self.assertEqual(S.issuer("FORTIS MICROFINANCE BANK PLC")[0], "")
+        self.assertNotEqual(S.issuer("FORTIS MICROFINANCE BANK PLC")[0], S.issuer("FORTIS GLOBAL INSURANCE PLC")[0])
 
     def test_two_spellings_join_only_with_proof(self):
         a = filing("1_SILVER OAK MILLS PLC-X.pdf", "Proposed Bonus: 1 new share for every 7 shares. Qualification Date: 10th June 2020")

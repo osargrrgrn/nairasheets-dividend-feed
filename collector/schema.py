@@ -19,6 +19,9 @@ class DividendEvent:
     source_title: str = ""
     last_verified: str = ""
     confidence: str = "high"
+    # How the two dates are tied together: "one_document" when a single official document states both, "linked" when they come from different documents.
+    # A long wait between them is normal for a delayed payment and suspicious for two dividends joined by mistake; this says which it can be.
+    date_evidence: str = ""
     unverified: list = field(default_factory=list)  # field-level provenance: fields not read from this document or in conflict
 
     def to_dict(self):
@@ -43,4 +46,5 @@ CSV_FIELDS = [
     "source_title",
     "last_verified",
     "confidence",
+    "date_evidence",
 ]
