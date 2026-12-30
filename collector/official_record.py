@@ -93,13 +93,15 @@ def build(log):
         for d, v in seq:
             if v["exDiv"] or v["exScrip"]: marks[chain(s, nxt)].append([d, {k: x for k, x in v.items() if x}, "daily"])
     marks = {k: sorted(v, key=lambda q: (q[0], q[2])) for k, v in sorted(marks.items())}
-    return names, dict(sorted(counts.items())), marks, {"share_count_days": [days[0], days[-1], len(days)], "list_days": [ldays[0], ldays[-1], len(ldays)]}
+    renames = [dict(old=a, new=b, day=shares[b][0][0], lastDay=last[a][0], sameShares=abs(shares[b][0][1][0] - last[a][1][0]) <= last[a][1][0] * 1e-6, name=shares[b][0][1][1]) for a, b in sorted(nxt.items())]
+    return names, dict(sorted(counts.items())), marks, renames, {"share_count_days": [days[0], days[-1], len(days)], "list_days": [ldays[0], ldays[-1], len(ldays)]}
 
 
 def main():
-    names, counts, marks, info = build(sys.argv[1]); out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
+    names, counts, marks, renames, info = build(sys.argv[1]); out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
     line = lambda d: "{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in d.items()) + "\n}\n"
     (out / "official_names.json").write_text(line(names), encoding="utf-8"); (out / "share_counts.json").write_text(line(counts), encoding="utf-8"); (out / "list_dates.json").write_text(line(marks), encoding="utf-8")
+    (out / "symbol_changes.json").write_text(json.dumps(renames, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(info, "companies", len(names), "listed now", sum(v["listed"] for v in names.values()), "with several symbols", sum(len(v["symbols"]) > 1 for v in names.values()))
 
 

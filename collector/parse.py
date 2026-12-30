@@ -114,10 +114,10 @@ def normalize_number_words(text: str) -> str:
         if n is None or k is None or k>99: return m.group(0)
         return f"N{n}.{k:02d}"
     text=re.sub(r"\bNO(?=0?\.\d{1,4}\b)","N",text)
-    text=re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+naira\s+(?:and\s+)?(?P<k>{_NUMWORDS})\s+kobo\b",naira_kobo,text)
+    text=re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+naira\s*,?\s+(?:and\s+)?(?P<k>{_NUMWORDS})\s+kobo\b",naira_kobo,text)
     def naira_only(m):
         n=words_to_int(m.group("n")); return f"N{n}" if n is not None else m.group(0)
-    text=re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+naira\b(?!\s+\w*\s*kobo)",naira_only,text)
+    text=re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+naira\b(?!\s*,?\s*(?:and\s+)?{_NUMWORDS}\s*kobo)(?!\s+\w*\s*kobo)",naira_only,text)
     def kobo_only(m):
         n=words_to_int(m.group("n")); return f"{n} kobo" if n is not None else m.group(0)
     # "twenty-five (25) kobo": the figure and the words say the same thing twice. Only when they agree.
