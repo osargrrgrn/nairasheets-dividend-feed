@@ -252,7 +252,7 @@ def dividend_components(windows):
     return None
 
 # An amount that is written as already paid, as the year's running total, or as a different earlier dividend is not the dividend this notice announces.
-NOT_THIS_DIVIDEND=re.compile(r"(?i)(declared\s+and\s+paid|(?:already|previously)\s+paid|(?:has|have)\s+(?:already\s+)?been\s+paid|(?:was|were)\s+(?:already\s+)?paid|paid\s+an?\s+(?:interim|final|special)\s+(?:dividend|distribution)|bringing\s+(?:the\s+)?total|total\s+(?:dividend|distribution)|in\s+addition\s+to\s+(?:the\s+)?(?:interim|final|special)|(?:with|together\s+with)\s+the\s+(?:interim|final|special)\s+(?:dividend|distribution)|having\s+paid\s+an?\s+(?:interim|final|special)|aggregate\s+(?:dividend|distribution))")
+NOT_THIS_DIVIDEND=re.compile(r"(?i)(declared\s+and\s+paid|(?:already|previously)\s+paid|(?:has|have)\s+(?:already\s+)?been\s+paid|(?:was|were)\s+(?:already\s+)?paid|paid\s+an?\s+(?:interim|final|special)\s+(?:dividend|distribution)|br(?:ing|ings|inging|ought)\s+(?:the\s+|our\s+|its\s+)?total|total\s+(?:of\s+)?(?:the\s+)?(?:dividends?|distributions?)|in\s+addition\s+to\s+(?:the\s+)?(?:interim|final|special)|(?:with|together\s+with)\s+the\s+(?:interim|final|special)\s+(?:dividend|distribution)|having\s+paid\s+an?\s+(?:interim|final|special)|aggregate\s+(?:dividend|distribution))")
 _LAST_PREFIX=""
 PAID_CLAUSE=re.compile(r"(?i)(?:having\s+paid|already\s+paid|previously\s+paid|declared\s+and\s+paid|paid\s+an?|(?:in\s+addition\s+to|together\s+with|with)\s+the)\s+(?:an?\s+|the\s+)?(?:interim|final|special)\s+(?:dividend|distribution)[^.;]{0,90}")
 # the same said the other way round: "an interim dividend of 10 kobo per share had earlier been paid"

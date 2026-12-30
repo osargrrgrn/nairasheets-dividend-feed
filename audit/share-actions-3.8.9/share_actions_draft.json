@@ -30,6 +30,7 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -91,6 +92,9 @@
    "ratiosSeen": [
     "(1, 4)"
    ],
+   "qualificationDatesSeen": [
+    "2022-09-16"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -150,6 +154,9 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [
+    "2025-10-16"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -199,6 +206,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 1)"
+   ],
+   "qualificationDatesSeen": [
+    "2025-03-21"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -277,6 +287,9 @@
    "ratiosSeen": [
     "(1, 5)",
     "(1, 8)"
+   ],
+   "qualificationDatesSeen": [
+    "2020-11-30"
    ],
    "hold": [],
    "pendingCredit": false,
@@ -400,6 +413,9 @@
    "ratiosSeen": [
     "(4, 3)"
    ],
+   "qualificationDatesSeen": [
+    "2021-11-23"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -454,6 +470,7 @@
    "exchangePriceMatches": null,
    "approvalFrom": "",
    "ratiosSeen": [],
+   "qualificationDatesSeen": [],
    "hold": [
     "effective_date_missing",
     "ratio_not_stated"
@@ -500,6 +517,7 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -551,6 +569,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 5)"
+   ],
+   "qualificationDatesSeen": [
+    "2022-06-10"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -629,6 +650,7 @@
    "ratiosSeen": [
     "(1, 4)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -646,178 +668,6 @@
    ]
   },
   {
-   "issuer": "CAP",
-   "has_symbol": true,
-   "kind": "BONUS",
-   "ratio": [
-    1,
-    1
-   ],
-   "status": "ANNOUNCED",
-   "qualificationDate": "",
-   "exDate": "",
-   "closureDate": "",
-   "listingDate": "",
-   "listingDates": [],
-   "creditDate": "",
-   "creditConfirmedBy": "",
-   "refusedByRegulator": false,
-   "effectiveDate": "",
-   "sharesBefore": null,
-   "sharesAfter": null,
-   "fractions": "ROUND_UP",
-   "exchangeAdjusted": false,
-   "exchangePriceMatches": null,
-   "approvalFrom": "",
-   "ratiosSeen": [
-    "(1, 1)"
-   ],
-   "hold": [
-    "qualification_date_missing"
-   ],
-   "pendingCredit": true,
-   "evidence": [
-    {
-     "role": "proposed",
-     "stated": "1 for 1",
-     "anchor": "",
-     "filed": "2021-01-19",
-     "name": "32187_CHEMICAL_AND_ALLIED_PRODUCTS_PLC SCHEME_OF_MERGER_BETW.pdf",
-     "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/32187_CHEMICAL_AND_ALLIED_PRODUCTS_PLC%20SCHEME_OF_MERGER_BETW.pdf",
-     "quote": "00,000 0 84,000,000 2004 0 150,000,000 21,000,000 105,000,000 Bonus Issue 1:4 2010 0 150,000,000 0 105,000,000 Bonus Issue 1:3 2011 270,000,000 420,000,000 0 280,000,000 Bonus Issue 1:1 APPENDIX I – FURTHER INFORMATION ON CHEMICAL AND ALLIED PRODUCTS PLC 33 2012 0 420,000,000 0 280,000,000 2013 0 420,000,000 0 280,000,000 Bonus Issue 1:4 2014 0 420,000,000 70,000,000 350,000,000 2017 330,000,000 750,000,000 0 350,000"
-    }
-   ]
-  },
-  {
-   "issuer": "CAP",
-   "has_symbol": true,
-   "kind": "BONUS",
-   "ratio": [
-    1,
-    3
-   ],
-   "status": "ANNOUNCED",
-   "qualificationDate": "",
-   "exDate": "",
-   "closureDate": "",
-   "listingDate": "",
-   "listingDates": [],
-   "creditDate": "",
-   "creditConfirmedBy": "",
-   "refusedByRegulator": false,
-   "effectiveDate": "",
-   "sharesBefore": null,
-   "sharesAfter": null,
-   "fractions": "ROUND_UP",
-   "exchangeAdjusted": false,
-   "exchangePriceMatches": null,
-   "approvalFrom": "",
-   "ratiosSeen": [
-    "(1, 3)"
-   ],
-   "hold": [
-    "qualification_date_missing"
-   ],
-   "pendingCredit": true,
-   "evidence": [
-    {
-     "role": "proposed",
-     "stated": "1 for 3",
-     "anchor": "",
-     "filed": "2021-01-19",
-     "name": "32187_CHEMICAL_AND_ALLIED_PRODUCTS_PLC SCHEME_OF_MERGER_BETW.pdf",
-     "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/32187_CHEMICAL_AND_ALLIED_PRODUCTS_PLC%20SCHEME_OF_MERGER_BETW.pdf",
-     "quote": "997 0 100,000,000 10,000,000 52,000,000 1999 0 100,000,000 11,000,000 63,000,000 Scrip Issue 1:5 2000 0 100,000,000 0 63,000,000 2002 0 100,000,000 21,000,000 84,000,000 Bonus Issue 1:3 2003 50,000,000 150,000,000 0 84,000,000 2004 0 150,000,000 21,000,000 105,000,000 Bonus Issue 1:4 2010 0 150,000,000 0 105,000,000 Bonus Issue 1:3 2011 270,000,000 420,000,000 0 280,000,000 Bonus Issue 1:1 APPENDIX I – FURTHER INFORM"
-    }
-   ]
-  },
-  {
-   "issuer": "CAP",
-   "has_symbol": true,
-   "kind": "BONUS",
-   "ratio": [
-    1,
-    4
-   ],
-   "status": "ANNOUNCED",
-   "qualificationDate": "",
-   "exDate": "",
-   "closureDate": "",
-   "listingDate": "",
-   "listingDates": [],
-   "creditDate": "",
-   "creditConfirmedBy": "",
-   "refusedByRegulator": false,
-   "effectiveDate": "",
-   "sharesBefore": null,
-   "sharesAfter": null,
-   "fractions": "ROUND_UP",
-   "exchangeAdjusted": false,
-   "exchangePriceMatches": null,
-   "approvalFrom": "",
-   "ratiosSeen": [
-    "(1, 4)"
-   ],
-   "hold": [
-    "qualification_date_missing"
-   ],
-   "pendingCredit": true,
-   "evidence": [
-    {
-     "role": "proposed",
-     "stated": "1 for 4",
-     "anchor": "",
-     "filed": "2021-01-19",
-     "name": "32187_CHEMICAL_AND_ALLIED_PRODUCTS_PLC SCHEME_OF_MERGER_BETW.pdf",
-     "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/32187_CHEMICAL_AND_ALLIED_PRODUCTS_PLC%20SCHEME_OF_MERGER_BETW.pdf",
-     "quote": "00 0 100,000,000 0 63,000,000 2002 0 100,000,000 21,000,000 84,000,000 Bonus Issue 1:3 2003 50,000,000 150,000,000 0 84,000,000 2004 0 150,000,000 21,000,000 105,000,000 Bonus Issue 1:4 2010 0 150,000,000 0 105,000,000 Bonus Issue 1:3 2011 270,000,000 420,000,000 0 280,000,000 Bonus Issue 1:1 APPENDIX I – FURTHER INFORMATION ON CHEMICAL AND ALLIED PRODUCTS PLC 33 2012 0 420,000,000 0 280,000,000 2013 0 420,000,000 0 "
-    }
-   ]
-  },
-  {
-   "issuer": "CAP",
-   "has_symbol": true,
-   "kind": "BONUS",
-   "ratio": [
-    1,
-    5
-   ],
-   "status": "ANNOUNCED",
-   "qualificationDate": "",
-   "exDate": "",
-   "closureDate": "",
-   "listingDate": "",
-   "listingDates": [],
-   "creditDate": "",
-   "creditConfirmedBy": "",
-   "refusedByRegulator": false,
-   "effectiveDate": "",
-   "sharesBefore": null,
-   "sharesAfter": null,
-   "fractions": "ROUND_UP",
-   "exchangeAdjusted": false,
-   "exchangePriceMatches": null,
-   "approvalFrom": "",
-   "ratiosSeen": [
-    "(1, 5)"
-   ],
-   "hold": [
-    "qualification_date_missing"
-   ],
-   "pendingCredit": true,
-   "evidence": [
-    {
-     "role": "proposed",
-     "stated": "1 for 5",
-     "anchor": "",
-     "filed": "2021-01-19",
-     "name": "32187_CHEMICAL_AND_ALLIED_PRODUCTS_PLC SCHEME_OF_MERGER_BETW.pdf",
-     "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/32187_CHEMICAL_AND_ALLIED_PRODUCTS_PLC%20SCHEME_OF_MERGER_BETW.pdf",
-     "quote": " 25,000,000 14,000,000 14,000,000 1992 0 25,000,000 0 14,000,000 1993 25,000,000 50,000,000 19,352,000 33,352,000 Rights Issue 3:2 1994 0 50,000,000 8,619,000 41,971,000 Bonus Issue 1:5 1995 0 50,000,000 4,971,000 42,000,000 1996 50,000,000 100,000,000 0 42,000,000 1997 0 100,000,000 10,000,000 52,000,000 1999 0 100,000,000 11,000,000 63,000,000 Scrip Issue 1:5 2000 0 100,000,000 0 63,000,000 2002 0 100,000,000 21,00"
-    }
-   ]
-  },
-  {
    "issuer": "CHAMPION",
    "has_symbol": true,
    "kind": "BONUS",
@@ -825,7 +675,7 @@
     1,
     7
    ],
-   "status": "ANNOUNCED",
+   "status": "APPROVED",
    "qualificationDate": "2024-05-10",
    "exDate": "",
    "closureDate": "2024-06-27",
@@ -840,9 +690,13 @@
    "fractions": "",
    "exchangeAdjusted": true,
    "exchangePriceMatches": true,
-   "approvalFrom": "",
+   "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 7)"
+   ],
+   "qualificationDatesSeen": [
+    "2024-05-10",
+    "2024-06-26"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -884,7 +738,7 @@
      "quote": "2.30 NIL N24.10 4 Champion Brew. Plc N3.60 NIL 1 FOR 7 N3.15"
     },
     {
-     "role": "proposed",
+     "role": "approved",
      "stated": "1 for 7",
      "anchor": "2024-05-10",
      "filed": "2024-05-23",
@@ -922,6 +776,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(2, 3)"
+   ],
+   "qualificationDatesSeen": [
+    "2024-01-04"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -1000,6 +857,9 @@
    "ratiosSeen": [
     "(1, 4)"
    ],
+   "qualificationDatesSeen": [
+    "2018-12-12"
+   ],
    "hold": [],
    "pendingCredit": false,
    "evidence": [
@@ -1058,6 +918,10 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 15)"
+   ],
+   "qualificationDatesSeen": [
+    "2020-08-18",
+    "2020-08-19"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -1127,6 +991,7 @@
    "ratiosSeen": [
     "(7, 30)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -1179,6 +1044,9 @@
    "ratiosSeen": [
     "(1, 1)"
    ],
+   "qualificationDatesSeen": [
+    "2018-10-12"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -1228,6 +1096,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 1)"
+   ],
+   "qualificationDatesSeen": [
+    "2021-11-12"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -1315,6 +1186,9 @@
    "ratiosSeen": [
     "(1, 1)"
    ],
+   "qualificationDatesSeen": [
+    "2024-08-16"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -1401,6 +1275,7 @@
    "ratiosSeen": [
     "(1, 2)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -1455,6 +1330,7 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -1507,6 +1383,7 @@
    "ratiosSeen": [
     "(1, 1)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [],
    "pendingCredit": false,
    "evidence": [
@@ -1575,6 +1452,9 @@
    "ratiosSeen": [
     "(3, 2)"
    ],
+   "qualificationDatesSeen": [
+    "2023-03-13"
+   ],
    "hold": [],
    "pendingCredit": false,
    "evidence": [
@@ -1625,6 +1505,7 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "effective_date_missing"
    ],
@@ -1668,6 +1549,7 @@
    "ratiosSeen": [
     "(1, 15)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -1738,6 +1620,7 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -1799,6 +1682,9 @@
    "ratiosSeen": [
     "(1, 25)"
    ],
+   "qualificationDatesSeen": [
+    "2013-06-04"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -1839,6 +1725,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 10)"
+   ],
+   "qualificationDatesSeen": [
+    "2022-07-08"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -1919,6 +1808,7 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -1980,6 +1870,7 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -2032,6 +1923,7 @@
    "ratiosSeen": [
     "(1, 1)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -2084,6 +1976,7 @@
    "ratiosSeen": [
     "(1, 4)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [],
    "pendingCredit": false,
    "evidence": [
@@ -2133,6 +2026,9 @@
    "approvalFrom": "exchange_listing",
    "ratiosSeen": [
     "(1, 4)"
+   ],
+   "qualificationDatesSeen": [
+    "2015-05-13"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -2201,6 +2097,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 3)"
+   ],
+   "qualificationDatesSeen": [
+    "2023-07-04"
    ],
    "hold": [],
    "pendingCredit": false,
@@ -2297,6 +2196,9 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [
+    "2022-06-09"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -2365,6 +2267,9 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [
+    "2025-06-05"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -2414,6 +2319,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 1)"
+   ],
+   "qualificationDatesSeen": [
+    "2026-04-17"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -2485,6 +2393,7 @@
    "ratiosSeen": [
     "(1, 85)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -2528,6 +2437,9 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [
+    "2014-05-30"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -2569,6 +2481,7 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -2611,6 +2524,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 99)"
+   ],
+   "qualificationDatesSeen": [
+    "2021-05-28"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -2661,6 +2577,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 4)"
+   ],
+   "qualificationDatesSeen": [
+    "2021-01-29"
    ],
    "hold": [],
    "pendingCredit": false,
@@ -2729,6 +2648,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 8)"
+   ],
+   "qualificationDatesSeen": [
+    "2024-09-06"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -2816,6 +2738,7 @@
    "ratiosSeen": [
     "(1, 4)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -2868,6 +2791,9 @@
    "ratiosSeen": [
     "(2, 5)"
    ],
+   "qualificationDatesSeen": [
+    "2021-04-30"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -2917,6 +2843,10 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 10)"
+   ],
+   "qualificationDatesSeen": [
+    "2024-07-12",
+    "2024-07-19"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -2995,6 +2925,9 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [
+    "2025-07-11"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -3054,6 +2987,7 @@
    "ratiosSeen": [
     "(17, 7)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -3097,6 +3031,7 @@
    "ratiosSeen": [
     "(1, 4)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [],
    "pendingCredit": false,
    "evidence": [
@@ -3147,6 +3082,7 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -3217,6 +3153,7 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -3268,6 +3205,9 @@
    "approvalFrom": "",
    "ratiosSeen": [
     "(6, 5)"
+   ],
+   "qualificationDatesSeen": [
+    "2022-06-30"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -3321,6 +3261,7 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -3364,6 +3305,7 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -3406,6 +3348,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 8)"
+   ],
+   "qualificationDatesSeen": [
+    "2022-07-01"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -3502,6 +3447,7 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "effective_date_missing"
    ],
@@ -3545,6 +3491,7 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -3606,6 +3553,9 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [
+    "2022-07-15"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -3655,6 +3605,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 7)"
+   ],
+   "qualificationDatesSeen": [
+    "2026-05-01"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -3714,6 +3667,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 50)"
+   ],
+   "qualificationDatesSeen": [
+    "2024-05-03"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -3782,6 +3738,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 4)"
+   ],
+   "qualificationDatesSeen": [
+    "2022-12-06"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -3869,6 +3828,7 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -3930,6 +3890,9 @@
    "ratiosSeen": [
     "(9, 10)"
    ],
+   "qualificationDatesSeen": [
+    "2020-12-16"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -3989,6 +3952,7 @@
    "ratiosSeen": [
     "(1, 2)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [],
    "pendingCredit": false,
    "evidence": [
@@ -4065,6 +4029,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 3)"
+   ],
+   "qualificationDatesSeen": [
+    "2026-04-10"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -4152,6 +4119,9 @@
    "ratiosSeen": [
     "(1, 9)"
    ],
+   "qualificationDatesSeen": [
+    "2022-05-27"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -4229,6 +4199,7 @@
    "ratiosSeen": [
     "(1, 4)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "effective_date_missing"
    ],
@@ -4299,6 +4270,9 @@
    "ratiosSeen": [
     "(1, 1)"
    ],
+   "qualificationDatesSeen": [
+    "2013-05-13"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -4342,6 +4316,7 @@
    "ratiosSeen": [
     "(1, 2)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -4355,178 +4330,6 @@
      "name": "Weekly Market Report for the Week Ended 07-11-2014.pdf",
      "url": "https://doclib.ngxgroup.com/market_data-site/other-market-information-site/Week%20Market%20Report/Weekly%20Market%20Report%20for%20the%20Week%20Ended%2007-11-2014.pdf",
      "quote": "total of 5,000,000,000 ordinary shares of 50k each at N0.55 per share of Omoluabi Savings & Loans Plc on the ASeM board were admitted to trade on the Exchange on Tuesday, November 4, 2014. …Supplementary Listing A total of 4,000,000,000 shares were added to the shares outstanding of Daar Communication Plc as a result of the bonus issue of 1 for 2, thus bringing the total shares outstanding of the company to 12,000,00"
-    }
-   ]
-  },
-  {
-   "issuer": "PORTLAND PAINTS PRODUCTS",
-   "has_symbol": false,
-   "kind": "BONUS",
-   "ratio": [
-    1,
-    1
-   ],
-   "status": "ANNOUNCED",
-   "qualificationDate": "",
-   "exDate": "",
-   "closureDate": "",
-   "listingDate": "",
-   "listingDates": [],
-   "creditDate": "",
-   "creditConfirmedBy": "",
-   "refusedByRegulator": false,
-   "effectiveDate": "",
-   "sharesBefore": null,
-   "sharesAfter": null,
-   "fractions": "ROUND_UP",
-   "exchangeAdjusted": false,
-   "exchangePriceMatches": null,
-   "approvalFrom": "",
-   "ratiosSeen": [
-    "(1, 1)"
-   ],
-   "hold": [
-    "qualification_date_missing"
-   ],
-   "pendingCredit": true,
-   "evidence": [
-    {
-     "role": "proposed",
-     "stated": "1 for 1",
-     "anchor": "",
-     "filed": "2021-01-19",
-     "name": "32188_PORTLAND_PAINTS_AND_PRODUCTS_NIGERIA_PLC SCHEME_OF_MER.pdf",
-     "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/32188_PORTLAND_PAINTS_AND_PRODUCTS_NIGERIA_PLC%20SCHEME_OF_MER.pdf",
-     "quote": "00,000 0 84,000,000 2004 0 150,000,000 21,000,000 105,000,000 Bonus Issue 1:4 2010 0 150,000,000 0 105,000,000 Bonus Issue 1:3 2011 270,000,000 420,000,000 0 280,000,000 Bonus Issue 1:1 APPENDIX I – FURTHER INFORMATION ON CHEMICAL AND ALLIED PRODUCTS PLC 33 2012 0 420,000,000 0 280,000,000 2013 0 420,000,000 0 280,000,000 Bonus Issue 1:4 2014 0 420,000,000 70,000,000 350,000,000 2017 330,000,000 750,000,000 0 350,000"
-    }
-   ]
-  },
-  {
-   "issuer": "PORTLAND PAINTS PRODUCTS",
-   "has_symbol": false,
-   "kind": "BONUS",
-   "ratio": [
-    1,
-    3
-   ],
-   "status": "ANNOUNCED",
-   "qualificationDate": "",
-   "exDate": "",
-   "closureDate": "",
-   "listingDate": "",
-   "listingDates": [],
-   "creditDate": "",
-   "creditConfirmedBy": "",
-   "refusedByRegulator": false,
-   "effectiveDate": "",
-   "sharesBefore": null,
-   "sharesAfter": null,
-   "fractions": "ROUND_UP",
-   "exchangeAdjusted": false,
-   "exchangePriceMatches": null,
-   "approvalFrom": "",
-   "ratiosSeen": [
-    "(1, 3)"
-   ],
-   "hold": [
-    "qualification_date_missing"
-   ],
-   "pendingCredit": true,
-   "evidence": [
-    {
-     "role": "proposed",
-     "stated": "1 for 3",
-     "anchor": "",
-     "filed": "2021-01-19",
-     "name": "32188_PORTLAND_PAINTS_AND_PRODUCTS_NIGERIA_PLC SCHEME_OF_MER.pdf",
-     "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/32188_PORTLAND_PAINTS_AND_PRODUCTS_NIGERIA_PLC%20SCHEME_OF_MER.pdf",
-     "quote": "997 0 100,000,000 10,000,000 52,000,000 1999 0 100,000,000 11,000,000 63,000,000 Scrip Issue 1:5 2000 0 100,000,000 0 63,000,000 2002 0 100,000,000 21,000,000 84,000,000 Bonus Issue 1:3 2003 50,000,000 150,000,000 0 84,000,000 2004 0 150,000,000 21,000,000 105,000,000 Bonus Issue 1:4 2010 0 150,000,000 0 105,000,000 Bonus Issue 1:3 2011 270,000,000 420,000,000 0 280,000,000 Bonus Issue 1:1 APPENDIX I – FURTHER INFORM"
-    }
-   ]
-  },
-  {
-   "issuer": "PORTLAND PAINTS PRODUCTS",
-   "has_symbol": false,
-   "kind": "BONUS",
-   "ratio": [
-    1,
-    4
-   ],
-   "status": "ANNOUNCED",
-   "qualificationDate": "",
-   "exDate": "",
-   "closureDate": "",
-   "listingDate": "",
-   "listingDates": [],
-   "creditDate": "",
-   "creditConfirmedBy": "",
-   "refusedByRegulator": false,
-   "effectiveDate": "",
-   "sharesBefore": null,
-   "sharesAfter": null,
-   "fractions": "ROUND_UP",
-   "exchangeAdjusted": false,
-   "exchangePriceMatches": null,
-   "approvalFrom": "",
-   "ratiosSeen": [
-    "(1, 4)"
-   ],
-   "hold": [
-    "qualification_date_missing"
-   ],
-   "pendingCredit": true,
-   "evidence": [
-    {
-     "role": "proposed",
-     "stated": "1 for 4",
-     "anchor": "",
-     "filed": "2021-01-19",
-     "name": "32188_PORTLAND_PAINTS_AND_PRODUCTS_NIGERIA_PLC SCHEME_OF_MER.pdf",
-     "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/32188_PORTLAND_PAINTS_AND_PRODUCTS_NIGERIA_PLC%20SCHEME_OF_MER.pdf",
-     "quote": "00 0 100,000,000 0 63,000,000 2002 0 100,000,000 21,000,000 84,000,000 Bonus Issue 1:3 2003 50,000,000 150,000,000 0 84,000,000 2004 0 150,000,000 21,000,000 105,000,000 Bonus Issue 1:4 2010 0 150,000,000 0 105,000,000 Bonus Issue 1:3 2011 270,000,000 420,000,000 0 280,000,000 Bonus Issue 1:1 APPENDIX I – FURTHER INFORMATION ON CHEMICAL AND ALLIED PRODUCTS PLC 33 2012 0 420,000,000 0 280,000,000 2013 0 420,000,000 0 "
-    }
-   ]
-  },
-  {
-   "issuer": "PORTLAND PAINTS PRODUCTS",
-   "has_symbol": false,
-   "kind": "BONUS",
-   "ratio": [
-    1,
-    5
-   ],
-   "status": "ANNOUNCED",
-   "qualificationDate": "",
-   "exDate": "",
-   "closureDate": "",
-   "listingDate": "",
-   "listingDates": [],
-   "creditDate": "",
-   "creditConfirmedBy": "",
-   "refusedByRegulator": false,
-   "effectiveDate": "",
-   "sharesBefore": null,
-   "sharesAfter": null,
-   "fractions": "ROUND_UP",
-   "exchangeAdjusted": false,
-   "exchangePriceMatches": null,
-   "approvalFrom": "",
-   "ratiosSeen": [
-    "(1, 5)"
-   ],
-   "hold": [
-    "qualification_date_missing"
-   ],
-   "pendingCredit": true,
-   "evidence": [
-    {
-     "role": "proposed",
-     "stated": "1 for 5",
-     "anchor": "",
-     "filed": "2021-01-19",
-     "name": "32188_PORTLAND_PAINTS_AND_PRODUCTS_NIGERIA_PLC SCHEME_OF_MER.pdf",
-     "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/32188_PORTLAND_PAINTS_AND_PRODUCTS_NIGERIA_PLC%20SCHEME_OF_MER.pdf",
-     "quote": " 25,000,000 14,000,000 14,000,000 1992 0 25,000,000 0 14,000,000 1993 25,000,000 50,000,000 19,352,000 33,352,000 Rights Issue 3:2 1994 0 50,000,000 8,619,000 41,971,000 Bonus Issue 1:5 1995 0 50,000,000 4,971,000 42,000,000 1996 50,000,000 100,000,000 0 42,000,000 1997 0 100,000,000 10,000,000 52,000,000 1999 0 100,000,000 11,000,000 63,000,000 Scrip Issue 1:5 2000 0 100,000,000 0 63,000,000 2002 0 100,000,000 21,00"
     }
    ]
   },
@@ -4556,6 +4359,9 @@
    "approvalFrom": "",
    "ratiosSeen": [
     "(41, 100)"
+   ],
+   "qualificationDatesSeen": [
+    "2018-11-27"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -4616,6 +4422,7 @@
    "ratiosSeen": [
     "(2, 11)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -4654,6 +4461,7 @@
    "exchangePriceMatches": null,
    "approvalFrom": "exchange_listing",
    "ratiosSeen": [],
+   "qualificationDatesSeen": [],
    "hold": [
     "ratio_not_stated"
    ],
@@ -4705,6 +4513,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 33)"
+   ],
+   "qualificationDatesSeen": [
+    "2021-09-03"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -4783,6 +4594,9 @@
    "ratiosSeen": [
     "(4, 5)"
    ],
+   "qualificationDatesSeen": [
+    "2024-10-04"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -4842,6 +4656,9 @@
    "ratiosSeen": [
     "(1, 3)"
    ],
+   "qualificationDatesSeen": [
+    "2025-10-10"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -4894,6 +4711,7 @@
    "ratiosSeen": [
     "(1, 4)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -4955,6 +4773,7 @@
    "ratiosSeen": [
     "(1, 20)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -5006,6 +4825,9 @@
    "approvalFrom": "",
    "ratiosSeen": [
     "(1, 6)"
+   ],
+   "qualificationDatesSeen": [
+    "2021-06-10"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -5084,6 +4906,7 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [],
    "pendingCredit": false,
    "evidence": [
@@ -5125,6 +4948,7 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [],
    "pendingCredit": false,
    "evidence": [
@@ -5175,6 +4999,7 @@
    "ratiosSeen": [
     "(1, 1)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -5217,6 +5042,9 @@
    "approvalFrom": "",
    "ratiosSeen": [
     "(4, 5)"
+   ],
+   "qualificationDatesSeen": [
+    "2023-11-23"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -5279,6 +5107,7 @@
    "ratiosSeen": [
     "(1, 20)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -5340,6 +5169,7 @@
    "ratiosSeen": [
     "(1, 4)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [],
    "pendingCredit": false,
    "evidence": [
@@ -5408,6 +5238,7 @@
    "ratiosSeen": [
     "(1, 15)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -5450,6 +5281,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 16)"
+   ],
+   "qualificationDatesSeen": [
+    "2022-06-03"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -5519,6 +5353,9 @@
    "ratiosSeen": [
     "(1, 1)"
    ],
+   "qualificationDatesSeen": [
+    "2024-10-04"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -5578,6 +5415,9 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [
+    "2013-05-24"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -5618,6 +5458,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(2, 1)"
+   ],
+   "qualificationDatesSeen": [
+    "2024-07-31"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -5723,6 +5566,9 @@
    "ratiosSeen": [
     "(1, 10)"
    ],
+   "qualificationDatesSeen": [
+    "2015-04-10"
+   ],
    "hold": [
     "effective_date_missing"
    ],
@@ -5765,6 +5611,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(4, 1)"
+   ],
+   "qualificationDatesSeen": [
+    "2024-06-14"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -5852,6 +5701,7 @@
    "ratiosSeen": [
     "(5, 1)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [
     "qualification_date_missing"
    ],
@@ -5912,6 +5762,9 @@
    "approvalFrom": "exchange_listing",
    "ratiosSeen": [
     "(1, 5)"
+   ],
+   "qualificationDatesSeen": [
+    "2015-05-19"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -5981,6 +5834,9 @@
    "ratiosSeen": [
     "(1, 5)"
    ],
+   "qualificationDatesSeen": [
+    "2019-02-15"
+   ],
    "hold": [],
    "pendingCredit": true,
    "evidence": [
@@ -6021,6 +5877,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 5)"
+   ],
+   "qualificationDatesSeen": [
+    "2026-02-06"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -6082,6 +5941,9 @@
    "approvalFrom": "exchange_listing",
    "ratiosSeen": [
     "(1, 10)"
+   ],
+   "qualificationDatesSeen": [
+    "2016-06-15"
    ],
    "hold": [],
    "pendingCredit": true,
@@ -6164,6 +6026,9 @@
    "exchangePriceMatches": null,
    "approvalFrom": "",
    "ratiosSeen": [],
+   "qualificationDatesSeen": [
+    "2020-10-16"
+   ],
    "hold": [
     "effective_date_missing",
     "ratio_not_stated"
@@ -6208,6 +6073,7 @@
    "ratiosSeen": [
     "(1, 3)"
    ],
+   "qualificationDatesSeen": [],
    "hold": [],
    "pendingCredit": false,
    "evidence": [
@@ -6257,6 +6123,9 @@
    "approvalFrom": "resolution",
    "ratiosSeen": [
     "(1, 1)"
+   ],
+   "qualificationDatesSeen": [
+    "2026-03-16"
    ],
    "hold": [
     "dates_disagree"

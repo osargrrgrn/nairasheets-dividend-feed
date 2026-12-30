@@ -29,5 +29,11 @@ class Forms(unittest.TestCase):
         for t in ("2.00 (Three Naira)", "0.75 (Seventy Kobo)", "2.00"):
             e = read(A.format(t)); self.assertTrue(e.dividend_per_share == 0 or e.unverified or e.confidence == "review", (t, e.dividend_per_share, e.confidence))
 
+    def test_a_yearly_total_is_not_the_dividend(self):
+        for total in ("twenty-five (25) Kobo", "25 kobo", "N0.25"):
+            e = read(f"NOTICE OF ANNUAL GENERAL MEETING BLUE KITE FOODS PLC The Board of Directors has recommended a dividend of N0.15 that is 15Kobo per ordinary share of 50Kobo, payable less withholding tax, to shareholders on the register at the close of business on 29th of April 2026. Payment Date: 21st May 2026. "
+                     f"An interim dividend of ten (10) Kobo per ordinary share of 50Kobo had earlier been paid on 27th August 2025. This would bring the total of dividend paid against 2025 to {total} per ordinary share of 50kobo.")
+            self.assertEqual((e.dividend_per_share, e.unverified), (.15, []), total)
+
 
 if __name__ == "__main__": unittest.main()
