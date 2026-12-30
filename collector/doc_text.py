@@ -120,6 +120,17 @@ def main():
                     if i < n: print(f"--- page {i}\n" + (pdf.pages[i].extract_text(extraction_mode="layout") or "(no text)")[:3800])
             except Exception as exc: print("  cannot read", repr(exc)[:120])
             continue
+        if w.startswith("heads:"):
+            # heads:<path>: a wide sheet printed to PDF comes out in strips. The pages that carry column names show where each strip begins.
+            import io
+            from pypdf import PdfReader
+            with requests.Session() as sess: r = sess.get(sp._to_url(w[6:]), headers=sp.HEADERS, timeout=(10, 300))
+            pdf = PdfReader(io.BytesIO(r.content)); print(f"\n### heads {w[6:]} pages {len(pdf.pages)}")
+            for i, pg in enumerate(pdf.pages):
+                t = (pg.extract_text() or "").strip().split("\n"); first = t[0] if t else ""
+                if re.search(r"(?i)[a-z]{4}", first) and not re.match(r"(?:Main Board|ASeM|Premium)", first): print("HEAD", i, "|", " / ".join(t[:14])[:420])
+                if i % 47 == 0: print("AT", i, len(t), "|", re.sub(r"\s+", " ", first)[:110], "|", re.sub(r"\s+", " ", t[-1])[:110] if t else "")
+            continue
         if w.startswith("names:"):
             # names:<folder>|<web>: every file name of one library, to compare what each holds
             folder, _, web = w[6:].partition("|")

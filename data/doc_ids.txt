@@ -1,7 +1,2 @@
 # read-only helper; put document numbers here
-look:/Corporate Disclosure/Daily Official Listing Equities - End of Month 2000 - 2013.pdf|0,1,2,300,900,1500,-1
-look:/DownloadsContent/Shares Outstanding for 04-10-2016.pdf|0,1
-look:/DownloadsContent/SHARES OUTSTANDING FOR 30-07-2021.pdf|0,1
-look:/DownloadsContent/Daily Official List - Equities for 28-11-2016.pdf|0,1,2
-look:/DownloadsContent/Daily Official List - Equities for 30-06-2025.pdf|0,1,2
-look:/DownloadsContent/Market Capitalization for 20-04-2016.pdf|0
+heads:/Corporate Disclosure/Daily Official Listing Equities - End of Month 2000 - 2013.pdf
