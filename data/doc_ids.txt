@@ -1,2 +1,1 @@
-stats
-probe:/_api/web/lists?$select=Title,ItemCount&$top=60|/market_data-site/_api/web/webs?$select=Title,ServerRelativeUrl|/_api/web/webs?$select=Title,ServerRelativeUrl|/market_data-site/other-market-information-site/_api/web/folders?$select=Name,ServerRelativeUrl
+# read-only helper; put document numbers here
