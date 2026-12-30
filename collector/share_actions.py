@@ -564,7 +564,7 @@ def build(readings):
             if "cancel_proposed" in roles: hold.append("cancellation_proposed")
             if "cancelled" in roles: hold = [h for h in hold if h == "cancelled_but_credited"]
             confirmed = min((r["confirmed"] for r in live if r.get("confirmed")), default="")
-            counts = [r for r in live if r.get("before") and r.get("after")]
+            counts = sorted((r for r in live if r.get("before") and r.get("after")), key=lambda r: (RANK[r["role"]], r["filed"], r["url"]))   # the completion notice counts most
             status = "CANCELLED" if "cancelled" in roles else "COMPLETED" if (kind == "SPLIT" and effective) or (kind == "BONUS" and credit) else "APPROVED" if roles & {"approved", "listed", "completed", "credited"} else "ANNOUNCED"
             fr = max((r for r in live if r.get("fractions")), key=lambda r: (r["filed"], r["url"]), default=None)
             out.append(dict(issuer=who, has_symbol=who in symbols, kind=kind, ratio=list(pick) if pick else None, status=status, qualificationDate=q or "", exDate=ex or "", closureDate=closure or "", listingDate=listing, listingDates=listings, creditDate=credit or "", creditConfirmedBy=confirmed, refusedByRegulator=any(r.get("refused") for r in g),

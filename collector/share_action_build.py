@@ -42,12 +42,20 @@ def main():
         if t or key: filings[(t or key, day[:4])].add(name)
     events = defaultdict(list)
     for a in acts: events[(a["issuer"], year_of(a))].append(a)
+    # one line per company and year, for every company with a symbol today and every company with an action. Filings whose company cannot be told from the file
+    # name are counted together, so nothing is hidden and nothing is claimed for a company by mistake.
+    known = {a["issuer"] for a in acts} | {t for name, _, weekly, _ in docs if not weekly for t in [issuer(file_issuer(name))[0]] if t}
+    years = range(min(int(k[1]) for k in list(filings) + list(events)), max(d.year for d in wk) + 1)
     with (out / "share_action_coverage.csv").open("w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f, lineterminator="\n"); w.writerow(["issuer", "year", "official_filings_read", "weekly_reports_read_that_year", "actions", "clear", "on_hold", "cancelled", "detail"])
-        for who, y in sorted(set(filings) | set(events)):
-            e = events.get((who, y), [])
-            w.writerow([who, y, len(filings.get((who, y), ())), by_week.get(int(y), 0), len(e), sum(not a["hold"] and a["status"] != "CANCELLED" for a in e), sum(bool(a["hold"]) for a in e), sum(a["status"] == "CANCELLED" for a in e),
-                        "; ".join(f"{a['kind']} {'%d for %d' % tuple(a['ratio']) if a['ratio'] else '?'} {a['status']}" + (f" [{', '.join(a['hold'])}]" if a["hold"] else "") for a in e)])
+        w = csv.writer(f, lineterminator="\n"); w.writerow(["issuer", "year", "result", "company_filings_read", "weekly_reports_read", "actions", "on_hold", "detail"])
+        for who in sorted(known):
+            for y in years:
+                e = events.get((who, str(y)), []); held = sum(bool(a["hold"]) for a in e)
+                result = "ON HOLD" if held else "CLEAR" if e else "NO OFFICIAL SOURCE" if not by_week.get(y) else "NOTHING FOUND" if by_week[y] >= 50 else "NOTHING FOUND, PART OF THE YEAR ONLY"
+                w.writerow([who, y, result, len(filings.get((who, str(y)), ())), by_week.get(y, 0), len(e), held, "; ".join(f"{a['kind']} {'%d for %d' % tuple(a['ratio']) if a['ratio'] else 'ratio not stated'} {a['status']}" + (f" [{', '.join(a['hold'])}]" if a["hold"] else "") for a in e)])
+        for y in years:
+            n = sum(len(v) for (who, yy), v in filings.items() if who not in known and yy == str(y))
+            if n: w.writerow(["(other companies, not matched to a symbol)", y, "", n, by_week.get(y, 0), 0, 0, ""])
     print("actions", len(acts), dict(Counter(a["kind"] for a in acts)), dict(Counter(a["status"] for a in acts)), "on hold", sum(bool(a["hold"]) for a in acts), "unreadable", len(unreadable), "documents", len(docs), "not read", failed)
     print("weekly reports", len(wk), wk[0], "to", wk[-1], "by year", dict(sorted(by_week.items())), "gaps", [(str(a), str(b)) for a, b in gaps(wk)])
     y = defaultdict(Counter)

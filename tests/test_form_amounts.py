@@ -29,6 +29,15 @@ class Forms(unittest.TestCase):
         for t in ("2.00 (Three Naira)", "0.75 (Seventy Kobo)", "2.00"):
             e = read(A.format(t)); self.assertTrue(e.dividend_per_share == 0 or e.unverified or e.confidence == "review", (t, e.dividend_per_share, e.confidence))
 
+    def test_dates_behind_form_labels(self):
+        e = read("NAME OF COMPANY: BLUE KITE FOODS PLC DIVIDEND (Final):- 660k BONUS: - Nil QUALIFICATION DATE: - April 28, 2015 CLOSURE OF REGISTER (Dividend):- April 29-30, 2015 PAYMENT DATE:- June 4, 2015 SUBMITTED BY: A Person")
+        self.assertEqual((e.dividend_per_share, e.qualification_date, e.payment_date), (6.6, "2015-04-28", "2015-06-04"))
+        e = read("BLUE KITE FOODS PLC 1. Proposed Dividend: 35k 2. Proposed Bonus: Nil 3. Qualification Date: 17 July, 2015 5. AGM Date: 13 August, 2015 6. Dividend payment: 18 August, 2015")
+        self.assertEqual((e.dividend_per_share, e.qualification_date, e.payment_date), (.35, "2015-07-17", "2015-08-18"))
+
+    def test_dividend_payment_without_a_date_is_not_a_payment_date(self):
+        e = read("BLUE KITE FOODS PLC Proposed Dividend: 35k Proposed Bonus: Nil Qualification Date: 17 July, 2015 Dividend payment: to be advised AGM Date: 13 August, 2015"); self.assertEqual(e.payment_date, "")
+
     def test_a_yearly_total_is_not_the_dividend(self):
         for total in ("twenty-five (25) Kobo", "25 kobo", "N0.25"):
             e = read(f"NOTICE OF ANNUAL GENERAL MEETING BLUE KITE FOODS PLC The Board of Directors has recommended a dividend of N0.15 that is 15Kobo per ordinary share of 50Kobo, payable less withholding tax, to shareholders on the register at the close of business on 29th of April 2026. Payment Date: 21st May 2026. "

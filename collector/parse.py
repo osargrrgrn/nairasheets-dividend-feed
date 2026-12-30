@@ -146,6 +146,9 @@ def normalize_ngx_dividend_text(text: str) -> str:
     text=OCR_NAIRA_AS_AMPERSAND.sub("N",text or "")
     text=OCR_NAIRA_AS_EIGHT.sub(lambda m:m.group(1)+" N"+m.group(2),text or "")
     # "N1:10kobo" is N1.10 (the colon is a misread decimal point and kobo a stray suffix), not 10 kobo.
+    # Labels on the NGX form: "PAYMENT DATE:- June 4, 2015", "QUALIFICATION DATE: - April 10, 2015", and "Dividend payment: 18 August, 2015" for the payment date.
+    text=re.sub(r"(?i)\b((?:qualification|record|payment|closure)\s+date)\s*:\s*[-–—]+\s*",r"\1: ",text)
+    text=re.sub(rf"(?i)\bdividend\s+payment\s*(?:date\s*)?:\s*[-–—]?\s*(?=(?:{_WEEKDAY}\s*,?\s*)?(?:\d{{1,2}}(?:st|nd|rd|th)?\s*(?:day\s+of\s+|of\s+)?(?:{MONTHS})|(?:{MONTHS})\s+\d))","Payment date: ",text)
     text=re.sub(r"(?i)\bd\s+ividends?\b",lambda m:"dividend"+("s" if m.group(0).lower().endswith("s") else ""),text)  # a broken word: "d ividend"
     text=re.sub(r"(?i)(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d{1,3})\s*[:;]\s*(\d{1,2})\s*kobo\b",lambda m:"N%s.%s"%(m.group(1),m.group(2)),text)
     # "N1.56kobo per ordinary share": the N sign and a decimal point make this naira (a stray "kobo" suffix), not 1.56 kobo
