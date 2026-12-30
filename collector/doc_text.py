@@ -106,6 +106,20 @@ def main():
             print("  action or price titles", len(hits), dict(sorted(Counter((g["Created"] or "")[:4] for g in hits).items())))
             for g in hits[::max(1, len(hits) // 25)][:25]: print("   HIT", g["Created"][:10], g["FileRef"][:170])
             continue
+        if w.startswith("look:"):
+            # look:<path>|<pages, e.g. 0,1,40>: size, page count and the text of some pages of one public file, kept in columns
+            import io, pdfplumber
+            path, _, want = w[5:].partition("|")
+            with requests.Session() as sess: r = sess.get(sp._to_url(path), headers=sp.HEADERS, timeout=(10, 300))
+            print(f"\n### look {path} -> {r.status_code} {len(r.content)} bytes")
+            try:
+                with pdfplumber.open(io.BytesIO(r.content)) as pdf:
+                    n = len(pdf.pages); print("  pages", n)
+                    for i in [int(x) for x in (want or "0").split(",")]:
+                        i = i if i >= 0 else n + i
+                        if i < n: print(f"--- page {i}\n" + (pdf.pages[i].extract_text(layout=False) or "(no text)")[:3800])
+            except Exception as exc: print("  cannot read", repr(exc)[:120])
+            continue
         if w.startswith("names:"):
             # names:<folder>|<web>: every file name of one library, to compare what each holds
             folder, _, web = w[6:].partition("|")
