@@ -31,7 +31,7 @@ FOLDER = "/DownloadsContent"
 MONTHEND = "/Corporate Disclosure/Daily Official Listing Equities - End of Month 2000 - 2013.pdf"
 SHARES = re.compile(r"(?i)^shares\s+outstanding\s+for\s+(\d{1,2})-(\d{1,2})-(20\d\d)\s*(?:\(\d+\))?\.pdf$")
 LIST = re.compile(r"(?i)^daily\s+official\s+list\s*-\s*equities\s+for\s+(\d{1,2})-(\d{1,2})-(20\d\d)\s*(?:\(\d+\))?\.pdf$")
-SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9&.-]{1,14}$")
+SYMBOL = re.compile(r"^(?=.*[A-Z])[A-Z0-9][A-Z0-9&.-]{1,14}$")
 
 
 def iso(s, us=False):
@@ -59,14 +59,15 @@ def rows_of(got, tol=2.6):
 
 
 def shares_page(got):
-    """{symbol: shares} from one page. The number must sit under 'Shares Outstanding'."""
+    """{symbol: [shares, official name]} from one page. The number must sit under 'Shares Outstanding'."""
     out, col = {}, None
     for _, r in rows_of(got):
         h = next((x for x, t in r if re.fullmatch(r"(?i)shares\s+outstanding", t)), None)
         if h is not None: col = h; continue
         if col is None or not SYMBOL.match(r[0][1]) or r[0][0] > 80: continue
         n = [(abs(x - col), t) for x, t in r if re.fullmatch(r"\d{1,3}(?:,\d{3})+|\d{4,}", t) and -40 <= x - col <= 75]
-        if len(n) == 1: out[r[0][1]] = int(n[0][1].replace(",", ""))
+        name = " ".join(t for x, t in r[1:] if x < col - 120)
+        if len(n) == 1: out[r[0][1]] = [int(n[0][1].replace(",", "")), re.sub(r"\s*\[[A-Z ]+\]$", "", name)]
     return out
 
 
@@ -152,17 +153,6 @@ def daily(shard, shards):
         print("DAYS", kind, json.dumps(days[kind]), flush=True)
 
 
-def monthend_rows(pages):
-    """Rows of the wide sheet. It is printed in four strips of equal length: names, last trade, ex-dates and interim dividend, final dividend. `pages` gives, for
-    each page, {line position: [(x, word)]}."""
-    n = len(pages); k = n // 4
-    assert n == 4 * k
-    heads = [{}, {}, {}, {}]
-    for i in range(4):
-        for _, ws in sorted(pages[i * k].items())[:4]: heads[i][len(heads[i])] = ws
-    return k, heads
-
-
 def monthend():
     raw = _get(MONTHEND)
     with tempfile.TemporaryDirectory() as d:
@@ -176,13 +166,44 @@ def monthend():
     n = len(pages); k = n // 4; print("MONTHEND pages", n, "strip", k, flush=True)
     for i in range(4):
         for y in sorted(pages[i * k])[:3]: print("STRIP", i, y, [(round(a), round(b), w) for a, b, w in pages[i * k][y]])
-    if os.environ.get("SAMPLE"):
-        for i in (1, 2, 3):
-            for p in (200, 400):
-                for y in sorted(pages[i * k + p])[:25]: print("S", i, p, y, [(round(a), round(b), w) for a, b, w in pages[i * k + p][y]] if i > 1 else "dates only " + str([(round(a), round(b), w) for a, b, w in pages[i * k + p][y] if "/" in w]))
-            for p in (200, 400):
-                if i == 2:
-                    for y in sorted(pages[p])[:25]: print("N", p, y, " ".join(w for _, _, w in pages[p][y])[:80])
+    for l in monthend_changes(pages, k): print("ME", json.dumps(l), flush=True)
+
+
+# right edge of each column in the wide sheet: values are right-aligned under their heading
+EDGES = {2: (("exDiv", 245), ("exScrip", 325), ("interimDate", 432), ("interim", 531)), 3: (("finalDate", 158), ("final", 242), ("eps", 275), ("pe", 315))}
+
+
+def monthend_changes(pages, k):
+    """[symbol, name, first month seen, last month seen, {exDiv, exScrip, interimDate, interim, finalDate, final}], one line each time something changes.
+    A row is the same line on the same page of each strip. The day of a list is the latest trade among the companies printed together."""
+    rows = []
+    for p in range(k):
+        for y in sorted(pages[p]):
+            ws = pages[p][y]
+            if ws[0][2] == "Board": continue
+            sym = next((w for a, b, w in ws if 110 <= a <= 120), ""); name = " ".join(w for a, b, w in ws if a >= 190)
+            if not sym: continue
+            traded = next((iso(w, True) for a, b, w in pages[k + p].get(y, []) if 465 <= b <= 480 and "/" in w), "")
+            v = {}
+            for strip, cols in EDGES.items():
+                for a, b, w in pages[strip * k + p].get(y, []):
+                    c, gap = min(((c, abs(b - e)) for c, e in cols), key=lambda q: q[1])
+                    if gap <= 12 and c not in ("eps", "pe"): v[c] = iso(w, True) if c.startswith("ex") or c.endswith("Date") else w if re.fullmatch(r"[\d,]*\.?\d+", w) else ""
+            rows.append((sym, name, traded, v))
+    # companies printed together, until one comes round again, belong to one month
+    block, seen, months = [], set(), []
+    def close():
+        m = max((rows[i][2] for i in block), default=""); months.extend((i, m) for i in block)
+    for i, r in enumerate(rows):
+        if r[0] in seen: close(); block, seen = [], set()
+        block.append(i); seen.add(r[0])
+    close(); month = dict(months)
+    out, last = [], {}
+    for i, (sym, name, _, v) in enumerate(rows):
+        l = last.get(sym)
+        if l is not None and l[4] == v and l[1] == name: l[3] = max(l[3], month[i])
+        else: l = [sym, name, month[i], month[i], v]; last[sym] = l; out.append(l)
+    return out
 
 
 if __name__ == "__main__":

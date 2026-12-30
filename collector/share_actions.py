@@ -184,6 +184,32 @@ def file_issuer(name):
     return re.sub(r"\s+", " ", m[1] if m else re.split(r"\s-\s|-", base)[0]).strip()
 
 
+_LEAD = re.compile(r"(?i)^(?:re[-: ]+)?(?:\d{6}\s+)?(?:nse\s+|ngx\s+)?(?:market\s+bulletin|circular|notification|notice|public\s+notice|press\s+release|completion|proposed|supplementary\s+listing|listing|delisting|lifting|suspension|announcement|disclosure)\b.*?(?=\b[A-Z][\w&'’.]*(?:\s+[\w&'’.()]+){0,6}\s+plc\b)")
+
+
+def document_issuer(name, text):
+    """Who a filing is about. The file name says so in most of the library. In the exchange's bulletins, share-dealing forms and loosely named files it does not
+    ("Market Bulletin - Completion of ...", "Notice of 17 AGM signed"), so the document's own text decides: the company named most often, and only if it is
+    clearly the one."""
+    plain = re.sub(r"(?i)\.pdf$", "", name).replace("_", " ")
+    who = file_issuer(name)
+    if issuer(who)[0]: return who
+    m = re.search(_LEAD, plain)
+    if m:
+        c = re.match(r"(?i)(.{2,60}?\bplc)\b", plain[m.end():])
+        if c: return c[1]
+    if re.match(r"\s*\d{3,6}_", name) and re.search(r"(?i)\bplc\b", who): return who          # a numbered filing with a company name we do not know: delisted or renamed
+    count = defaultdict(int)
+    for c in re.finditer(_CO, text[:12000]):
+        t, k = issuer(c[1])
+        if t or k: count[(t or k, c[1])] += 1
+    best = defaultdict(int); label = {}
+    for (k, c), n in count.items(): best[k] += n; label.setdefault(k, c)
+    top = sorted(best.items(), key=lambda q: (-q[1], q[0]))
+    top = [q for q in top if not re.search(r"(?i)exchange|registrar|securities|clearing|trustee", label[q[0]])]
+    return label[top[0][0]] if top and (len(top) == 1 or top[0][1] >= 2 * top[1][1]) else who
+
+
 def company_before(text, end, span=140):
     """The last 'Something Plc' before a place in the text."""
     seg = text[max(0, end - span):end]
@@ -344,13 +370,13 @@ def credit_day(text):
     return to_date(m, 2) if m else ""
 
 
-def filing(name, text, filed):
+def filing(name, text, filed, who=None):
     """What one company filing says about a bonus issue. Any wording that gives a ratio next to a bonus, or a capitalisation of reserves, is read."""
     out = []
     title = re.sub(r"(?i)\.pdf$", "", name).replace("_", " ")
     t = title + " . " + re.sub(r"\s+", " ", text) if re.search(r"(?i)bonus", title) else re.sub(r"\s+", " ", text)
     withdrawn = re.search(r"(?i)\b(?:cancell?\w*|withdraw\w*|rescin\w*|reversal|revocation)\b.{0,60}\bbonus|\bbonus\b.{0,40}\b(?:cancell?\w*|withdraw\w*|rescin\w*)", title)
-    who = file_issuer(name)
+    who = who or file_issuer(name)
     if re.search(r"(?i)\bbonus\b", t): talks = r"(?i)bonus|capitali[sz]"
     elif not RECON.search(t): talks = r"(?i)capitali[sz]"
     else: return out
@@ -400,10 +426,11 @@ def read_document(name, url, filed, weekly, text):
         m = re.search(r"(\d{2})-(\d{2})-(20\d\d)", name); day = f"{m[3]}-{m[2]}-{m[1]}" if m else ""
         out = weekly_adjustments(text, day) + weekly_calendar(text) + weekly_listing(text, day) + reconstruction(text, day)
     else:
-        out = filing(name, text, filed)
+        about = document_issuer(name, text)
+        out = filing(name, text, filed, about)
         if re.search(r"(?i)re-?construct|consolidat|share\s+split", text):
-            who = file_issuer(name)
-            for r in reconstruction(text, "", who):
+            # a bulletin can speak of several companies: there, each statement keeps the company it names
+            for r in reconstruction(text, "", "" if re.search(r"(?i)bulletin|circular", name) else about):
                 if r["ratio"] or re.search(r"(?i)re-?construct", name): r["fractions"], r["fraction_words"] = fraction_rule(text); out.append(r)
     for r in out:
         r["ticker"], r["key"] = issuer(r["company"]); r["name"], r["url"], r["filed"], r["weekly"] = name, url, filed, weekly

@@ -56,6 +56,12 @@ def candidates():
     for r in listing("2003-01-01T00:00:00Z"):
         n = r.get("Name") or ""
         if n.lower().endswith(".pdf") and TITLES.search(re.sub(r"[ .-]+", "_", n.upper())): out.append((n, sp._to_url(r["ServerRelativeUrl"]), (r.get("TimeCreated") or "")[:10], False))
+    # The exchange's second library: its own bulletins, and notices some companies file only there. Titles there follow no pattern, so every document is read.
+    # Leaving it out hid a whole company notice (ratio and qualification date) that was public all along.
+    for folder, web in ((sp.ALT_FOLDER, sp.ALT_WEB), ("/CompanyAnnouncements", "")):
+        for r in listing("2003-01-01T00:00:00Z", folder, web):
+            n = r.get("Name") or ""
+            if n.lower().endswith(".pdf"): out.append((n, sp._to_url(r["ServerRelativeUrl"]), (r.get("TimeCreated") or "")[:10], False))
     for r in listing("2003-01-01T00:00:00Z", WEEKLY, WEEKLY.rsplit("/", 1)[0]):
         n = r.get("Name") or ""
         if n.lower().endswith(".pdf"): out.append((n, sp._to_url(r["ServerRelativeUrl"]), (r.get("TimeCreated") or "")[:10], True))
