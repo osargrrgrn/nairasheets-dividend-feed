@@ -95,6 +95,14 @@ class Lifecycle(unittest.TestCase):
         o = filing("50007_BLUE_KITE_FOODS_PLC-CORPORATE_ACTION.pdf", "Proposed Bonus: 1 new share for every 4 shares. Qualification Date: 10th June 2020", "2020-05-02")
         self.assertIn("ratio_conflict", one(NOTICE + o)["hold"])
 
+    def test_a_moved_date_is_settled_by_the_price_adjustment_or_held(self):
+        o = filing("50009_BLUE_KITE_FOODS_PLC-CORPORATE_ACTION.pdf", "Proposed Bonus: 1 new share for every 5 shares. Qualification Date: 12th May 2020", "2020-05-03")
+        self.assertIn("qualification_date_conflict", one(NOTICE + o)["hold"])
+        a = one(NOTICE + o + PRICE); self.assertEqual((a["qualificationDate"], a["hold"]), ("2020-06-10", []))
+
+    def test_a_history_of_past_bonuses_is_not_an_announcement(self):
+        self.assertEqual(filing("50010_BLUE_KITE_FOODS_PLC-SCHEME_DOCUMENT.pdf", "Share capital history 1990 bonus 1:4 1994 Bonus 1:3 1999 bonus 1:5 2004 Bonus 1:1"), [])
+
     def test_same_ratio_next_year_is_another_action(self):
         n = filing("50008_BLUE_KITE_FOODS_PLC-CORPORATE_ACTION.pdf", "Proposed Bonus: 1 new share for every 5 shares. Qualification Date: 9th June 2021", "2021-05-02")
         self.assertEqual(len(S.build(NOTICE + n)[0]), 2)

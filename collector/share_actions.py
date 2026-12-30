@@ -230,7 +230,7 @@ def weekly_adjustments(t, week=""):
         name = re.sub(r"\s+\d{1,2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*20\d\d\s*$", "", name)
         name = re.sub(r"^.*(?:Price|PRICE|DATE|Nil|NIL|N/A|N[\d.,]+|\d{2}/\d{4})\s+", "", name); name = re.sub(r"^\d{1,2}\.?\s+(?=[A-Za-z])", "", name)
         f = lambda v: float(v.replace(",", "")) if v else None
-        out.append(dict(kind="BONUS", role="price_adjustment", company=name.strip(), ratio=(int(a), int(b)), ex=near_date(day, week), last_close=f(last), dividend=f(div) or 0.0, ex_price=f(ex), quote=t[max(0, m.start() - 10):m.end()]))
+        out.append(dict(kind="BONUS", role="price_adjustment", company=name.strip(), ratio=(int(a), int(b)), week=week, ex=near_date(day, week), last_close=f(last), dividend=f(div) or 0.0, ex_price=f(ex), quote=t[max(0, m.start() - 10):m.end()]))
     for m in new.finditer(t): add(m, m[2], m[1], m[3], m[4], m[5], m[6], m[7])
     for m in old.finditer(t): add(m, m[1], m[2], None, m[3], m[4], m[5], m[6])
     for m in std.finditer(t): add(m, m[1], m[2], m[3], m[4], m[5], m[6], m[7])
@@ -323,7 +323,7 @@ def reconstruction(t, filed, who=""):
 
 
 # ---- readings: company filings --------------------------------------------------------------------------------------------------------------------
-PASSED = re.compile(r"(?i)RESOLUTIONS?[_ ]PASSED|AGM[_ ]RESOLUTION|EGM[_ ]RESOLUTION|MEETING[_ ]RESO|RESOLUTIONS?[_ ](?:OF|AT|FROM)\b|RESOLUTIONS?[_ ](?:OF|AT|FROM)[_ ]|POST[_ ]AGM|OUTCOME[_ ]OF|BUSINESS[_ ]TRANSACTED|PROCEEDINGS")
+PASSED = re.compile(r"(?i)RESOLUTIONS?[_ ]PASSED|PASSED[_ ]RESOLUTION|AGM[_ ]RESOLUTION|EGM[_ ]RESOLUTION|MEETING[_ ]RESO|RESOLUTIONS?[_ ](?:OF|AT|FROM)\b|RESOLUTIONS?[_ ](?:OF|AT|FROM)[_ ]|POST[_ ]AGM|OUTCOME[_ ]OF|BUSINESS[_ ]TRANSACTED|PROCEEDINGS")
 HOLDERS = re.compile(r"(?i)AGM|EGM|ANNUAL|GENERAL|EXTRA[- _]?ORDINARY|COURT[_ -]ORDERED|\d+(?:ST|ND|RD|TH)[_ ]A")
 # The regulator refused it, so it never happened although the holders had passed it. Scans often read "a" as "o".
 REFUSED = re.compile(r"(?i)(?:declined\s+(?:to\s+(?:[ao]pprove|register)|by\s+(?:the\s+)?(?:Securities|SEC))|(?:SEC|Commission)\b[^.]{0,60}(?:refus\w+|rejected|did\s+not\s+[ao]pprove)|bonus\s+sh[ao]res[^.]{0,60}c[ao]nnot\s+be\s+issued)")
@@ -374,6 +374,8 @@ def filing(name, text, filed):
         if r2: r = (int(r2[3]), int(r2[4]))
         rule, words = fraction_rule(t)
         out.append(dict(kind="BONUS", role=role, company=who, ratio=r, qualification=to_date(q, 1) if q else "", credit=credit_day(w), confirmed=filed if paid or given else "", listing=find_date(w) if role == "listed" else "", fractions=rule, fraction_words=words[:300], amended=bool(amended), quote=w[:480]))
+    # a scheme document or prospectus lists every bonus since the company began: that is history, not an announcement
+    if len({r["ratio"] for r in out if r["role"] in ("proposed", "approved")}) >= 3: out = [r for r in out if r["role"] not in ("proposed", "approved")]
     no = REFUSED.search(t)
     if no:
         # the refusal is about the bonus that an earlier meeting passed: the ratios between the mention of that meeting and the refusal
@@ -544,6 +546,11 @@ def build(readings):
             if amended and pick not in amended: hold.append("ratio_amended_later")
             q, qs = _agree([r for r in live if r.get("qualification")], "qualification")
             ex, exs = _agree([r for r in live if r["role"] == "price_adjustment"], "ex")
+            if len(qs) > 1:
+                # a date can be moved. The exchange's own price adjustment settles which one applied; without it, two dates are a question, not an answer
+                backed = [x for x in qs if any(0 < (_d(a) - _d(x)).days <= (14 if r["ex"] else 10) for r in live if r["role"] == "price_adjustment" for a in [r["ex"] or r.get("week") or r["filed"]] if _d(a))]
+                if len(backed) == 1: q = backed[0]
+                else: hold.append("qualification_date_conflict")
             closure, _ = _agree(live, "closure"); listings = sorted({r["listing"] for r in live if r.get("listing")}); listing = listings[0] if listings else ""
             effective, es = _agree([r for r in live if r["role"] == "completed"], "effective"); credit, cs = _agree([r for r in live if r["role"] == "credited"], "credit")
             if len(set(exs)) > 1 and _gap(min(exs), max(exs)) > 14: hold.append("price_adjusted_twice")
@@ -562,7 +569,7 @@ def build(readings):
             fr = max((r for r in live if r.get("fractions")), key=lambda r: (r["filed"], r["url"]), default=None)
             out.append(dict(issuer=who, has_symbol=who in symbols, kind=kind, ratio=list(pick) if pick else None, status=status, qualificationDate=q or "", exDate=ex or "", closureDate=closure or "", listingDate=listing, listingDates=listings, creditDate=credit or "", creditConfirmedBy=confirmed, refusedByRegulator=any(r.get("refused") for r in g),
                             effectiveDate=effective or "", sharesBefore=counts[-1]["before"] if counts else None, sharesAfter=counts[-1]["after"] if counts else None, fractions=fr["fractions"] if fr else "", exchangeAdjusted="price_adjustment" in roles, exchangePriceMatches=all(checks) if checks else None,
-                            approvalFrom="resolution" if "approved" in roles else "exchange_listing" if roles & {"listed", "completed"} else "credit_notice" if "credited" in roles else "", ratiosSeen=values, hold=sorted(set(hold)),
+                            approvalFrom="resolution" if "approved" in roles else "exchange_listing" if roles & {"listed", "completed"} else "credit_notice" if "credited" in roles else "", ratiosSeen=values, qualificationDatesSeen=qs, hold=sorted(set(hold)),
                             pendingCredit=kind == "BONUS" and status not in ("CANCELLED", "COMPLETED"),
                             evidence=[dict(role=r["role"], stated=r["stated"], anchor=_anchor(r), filed=r["filed"], name=r["name"], url=r["url"], quote=r["quote"][:420]) for r in sorted(g, key=lambda r: (r["filed"], r["url"], r["role"]))]))
     out.sort(key=lambda a: (a["issuer"], a["kind"], a["qualificationDate"] or a["exDate"] or a["effectiveDate"] or a["closureDate"] or a["evidence"][0]["filed"], str(a["ratio"])))
