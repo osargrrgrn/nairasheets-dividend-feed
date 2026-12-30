@@ -473,8 +473,8 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     if info.get('conflict'): event.unverified=[f"dividend_per_share: competing amounts {info['conflict']}"]
     if info.get('ocr_eight'): event.unverified=list(event.unverified)+[f"dividend_per_share: OCR read '{info['ocr_eight']}'; the leading 8 is taken as the naira sign"]
     if info.get('kobo_suffix'): event.unverified=list(event.unverified)+[f"dividend_per_share: wording '{info['kobo_suffix']}' read as naira, not kobo"]
-    # The same doubt at any size when the amount was read from "80.05kobo" with no naira sign: the scan may have turned the sign into a digit (N0.05).
-    _bare_kobo=any(dps and abs(float(m.group(1))/100-float(dps))<1e-9 for m in re.finditer(r"(?i)(?<![₦N\d.,])(?<![₦N]\s)(\d{1,3}\.\d+)\s*k(?:obo)?\b",_orig))
+    # Scans turn the naira sign into an 8, so "80.05kobo" with no naira sign may be N0.05. A part of a kobo behind a leading 8 is held at any size.
+    _bare_kobo=any(dps and abs(float(m.group(1))/100-float(dps))<1e-9 for m in re.finditer(r"(?i)(?<![₦N\d.,])(?<![₦N]\s)(8\d{1,2}\.\d+|8\d\.\d+)\s*k(?:obo)?\b",_orig))
     if (currency or "").upper()=="NGN" and dps and (float(dps)<0.10 or _bare_kobo) and abs(float(dps)*100-round(float(dps)*100))>1e-6:
         # "3.50 kobo" is far more often N3.50 whose naira sign the scan lost than three and a half kobo: a hundredfold error either way, so a person checks it.
         event.unverified=list(event.unverified)+[f"dividend_per_share: a fraction of a kobo ({float(dps)*100:g} kobo); the naira sign may be missing"]

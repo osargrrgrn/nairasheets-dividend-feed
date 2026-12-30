@@ -104,12 +104,12 @@ def test_an_eight_without_any_currency_sign_is_never_accepted_alone(clause):
     held(announcement(clause, issuer=2))
 
 
-@pytest.mark.parametrize("clause", ["Dividend of 80.05kobo for every ordinary share,", "A Final Dividend of 80.35 kobo per ordinary share,", "A Final Dividend of 12.5 kobo per ordinary share,"])
-def test_a_part_of_a_kobo_without_a_naira_sign_is_held_at_any_size(clause):
+@pytest.mark.parametrize("clause", ["Dividend of 80.05kobo for every ordinary share,", "A Final Dividend of 80.35 kobo per ordinary share,"])
+def test_a_part_of_a_kobo_behind_a_leading_eight_is_held(clause):
     held(announcement(clause, issuer=1))
 
 
-@pytest.mark.parametrize("clause,value", [("A Distribution of N3.7468 per unit,", 3.7468), ("A Final Dividend of N0.35 per ordinary share,", 0.35), ("A Final Dividend of 85 kobo per ordinary share,", 0.85)])
+@pytest.mark.parametrize("clause,value", [("A Distribution of N3.7468 per unit,", 3.7468), ("A Final Dividend of N0.35 per ordinary share,", 0.35), ("A Final Dividend of 85 kobo per ordinary share,", 0.85), ("A Final Dividend of 12.5 kobo per ordinary share,", 0.125)])
 def test_precise_naira_amounts_and_whole_kobo_are_not_held(clause, value):
     ok(announcement(clause, issuer=1), value)
 
