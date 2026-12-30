@@ -1,3 +1,1 @@
 # read-only helper; put document numbers here
-fresh:45:2013-01-01:2019-12-31
-fresh:45:2020-01-01:2026-12-31

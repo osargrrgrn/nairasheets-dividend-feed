@@ -12,6 +12,7 @@ class Official(unittest.TestCase):
     def test_agreement_and_disagreement(self): self.assertEqual(self.check(ev()), {}); self.assertIn("1.5", self.check(ev(a=0.5))[0])
     def test_not_covered_is_left_alone(self): self.assertEqual(self.check(ev(t="NOBODY", a=9), ev(a=9, q="2025-01-10"), ev(a=0.02, c="USD"), ev(a=9, q="")), {})
     def test_two_dividends_of_one_day_printed_as_one(self): self.assertEqual(self.check(ev(a=1.0), ev(a=0.5)), {}); self.assertEqual(len(self.check(ev(a=1.0), ev(a=0.7))), 2)
+    def test_the_list_prints_one_of_two_dividends_of_a_day(self): self.assertEqual(self.check(ev(a=1.5), ev(a=0.5)), {})
     def test_two_decimals(self): self.assertEqual(self.check(ev(t="KADE", a=0.165)), {})
     def test_former_symbol(self): self.assertEqual(list(self.check(ev(t="OLDZ", a=0.5))), [0])
 

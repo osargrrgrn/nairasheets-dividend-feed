@@ -44,7 +44,8 @@ def disagree(events, marks=None, current=None):
         seen = [x for x in listed_amounts(symbol, q, marks) if x[1]]
         if not seen: continue
         amounts = {a for _, s in seen for a in s}; total = sum(events[i]["dividend_per_share"] for i in idx); near = lambda v: any(abs(v - a) <= 0.0051 for a in amounts)
+        if any(near(events[i]["dividend_per_share"]) for i in idx): continue      # the list has room for one amount a day: once it has named one dividend, it says nothing about a second one of the same day
         for i in idx:
-            if (events[i]["currency"] or "NGN").upper() != "NGN" or near(events[i]["dividend_per_share"]) or near(total): continue
+            if (events[i]["currency"] or "NGN").upper() != "NGN" or near(total): continue
             out[i] = f"dividend_per_share: the exchange's daily list shows {', '.join('%g' % a for a in sorted(amounts))} for the ex-dividend day {seen[0][0]}"
     return out
