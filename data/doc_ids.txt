@@ -1,1 +1,4 @@
 # read-only helper; put document numbers here
+libraries
+names:/Listings-site/corporate-disclosure-site/Documents|/Listings-site/corporate-disclosure-site
+url:https://doclib.ngxgroup.com/Listings-site/corporate-disclosure-site/Documents/VFD_GROUP_PLC_CORPORATE_ACTIONS_.pdf

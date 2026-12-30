@@ -61,6 +61,34 @@ def main():
             wk = listing("2003-01-01T00:00:00Z", f, f.rsplit("/", 1)[0]); print("STATS weekly by name year", dict(sorted(Counter((re.search(r"20\d\d", r["Name"]) or [None])[0] or "?" for r in wk).items())))
             for r in wk[:6] + wk[-3:]: print("WKNAME", r["Name"])
             continue
+        if w == "libraries":
+            # Which document libraries does NGX publish at all? A library nobody lists is a gap that no reader can close.
+            with requests.Session() as sess:
+                def ask(path):
+                    try:
+                        r = sess.get(sp.BASE + path, headers=sp.HEADERS, timeout=sp.TIMEOUT)
+                        return r.json().get("d", {}).get("results", []) if r.status_code == 200 else f"status {r.status_code}"
+                    except Exception as exc: return repr(exc)[:90]
+                todo, seen = [""], set()
+                while todo:
+                    web = todo.pop(0)
+                    if web in seen: continue
+                    seen.add(web)
+                    subs = ask(web + "/_api/web/webs?$select=ServerRelativeUrl,Title")
+                    if isinstance(subs, list): todo += [x["ServerRelativeUrl"].rstrip("/") for x in subs]
+                    ls = ask(web + "/_api/web/lists?$select=Title,ItemCount,Hidden,BaseTemplate,RootFolder/ServerRelativeUrl&$expand=RootFolder")
+                    print(f"\n### web '{web}' subsites {len(subs) if isinstance(subs, list) else subs}")
+                    if isinstance(ls, str): print("   lists", ls); continue
+                    for l in ls:
+                        if l.get("ItemCount") and not l.get("Hidden"): print("LIB", web or "/", "|", l["Title"], "|", l["ItemCount"], "|", l.get("BaseTemplate"), "|", l["RootFolder"]["ServerRelativeUrl"])
+            continue
+        if w.startswith("names:"):
+            # names:<folder>|<web>: every file name of one library, to compare what each holds
+            folder, _, web = w[6:].partition("|")
+            alt = listing("2000-01-01T00:00:00Z", folder, web)
+            print(f"\n### names {folder}: {len(alt)} files")
+            for r in alt: print("NAME", (r.get("TimeCreated") or "")[:10], r.get("Name"))
+            continue
         if w.startswith("probe:"):
             with requests.Session() as sess:
                 for path in w[6:].split("|"):
