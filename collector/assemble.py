@@ -283,6 +283,10 @@ def assemble(readings):
             (held if e["unverified"] else published).append(e)
         for r in alone:
             e = build([r]); (held if e["unverified"] else published).append(e)
+    from .official_check import disagree
+    wrong = disagree(published)
+    for i, why in wrong.items(): published[i]["unverified"].append(why)
+    held += [published[i] for i in sorted(wrong)]; published = [e for i, e in enumerate(published) if i not in wrong]
     for e in published + held:
         if e["unverified"]: e["confidence"] = "review"
         e["event_id"] = make_event_id(e["ticker"], e["company"], e["qualification_date"], e["payment_date"], e["dividend_per_share"], e["dividend_type"])

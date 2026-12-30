@@ -83,4 +83,32 @@ def main():
     print(f"SHARDDONE {shard} documents={len(mine)} scans={scans} failed={failed}", flush=True)
 
 
-if __name__ == "__main__": main()
+def gather(log, out):
+    """From the run's log to two small files: what audited accounts confirm about each change in the exchange's share count, and past bonuses with their ratios."""
+    from collections import defaultdict
+    from pathlib import Path
+    from .share_actions import official_names
+    proof = defaultdict(lambda: defaultdict(lambda: dict(count=False, issued=False, documents=[]))); rows = defaultdict(set)
+    for l in Path(log).read_text(encoding="utf-8", errors="replace").splitlines():
+        if l.startswith("CAPITAL "):
+            name, day, who, seen = json.loads(l[8:])
+            for d, total, issued in seen or []:
+                if day >= d: p = proof[who][d]; p["count"] |= total; p["issued"] |= issued; p["documents"].append(name)      # only papers from after the change can confirm it
+        elif l.startswith("HISTORY "):
+            name, day, who, hist = json.loads(l[8:])
+            if who in official_names():
+                for y, a, b, figures, words in hist: rows[(y, a, b, tuple(figures))].add((who, name, words))
+    past = defaultdict(list)
+    for (y, a, b, figures), got in sorted(rows.items(), key=str):
+        if len({w for w, _, _ in got}) != 1: continue        # one table under two companies' names: a file was put under the wrong company, so it proves nothing for either
+        who, name, words = min(got); r = next((x for x in past[who] if x["year"] == y and x["ratio"] == [a, b]), None)
+        if r: r["documents"] = sorted({*r["documents"], *(n for _, n, _ in got)})[:3]
+        else: past[who].append(dict(year=y, ratio=[a, b], words=words, documents=sorted({n for _, n, _ in got})[:3]))
+    out = Path(out); line = lambda d: "{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(d[k], ensure_ascii=False)}" for k in sorted(d)) + "\n}\n"
+    for w in proof.values():
+        for p in w.values(): p["documents"] = sorted(set(p["documents"]))[:3]
+    (out / "audited_accounts.json").write_text(line(proof), encoding="utf-8"); (out / "capital_history.json").write_text(line(past), encoding="utf-8")
+    print("companies with accounts that confirm a change", len(proof), "past bonuses", sum(map(len, past.values())), "of", len(past), "companies")
+
+
+if __name__ == "__main__": gather(sys.argv[2], sys.argv[3]) if sys.argv[1] == "gather" else main()

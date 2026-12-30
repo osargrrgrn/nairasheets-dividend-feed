@@ -92,6 +92,22 @@ def words_to_int(phrase: str):
         seen=True
     return total+cur if seen else None
 
+def words_against_figure(text: str, dps):
+    """'112K (one and half Kobo)': a notice often writes the amount twice. When the words give another amount than the figure that was read, one of them was
+    misprinted or misread, and nobody can say which. Returns the passage, or None."""
+    if not dps: return None
+    for m in re.finditer(r"(?i)(?<![\d.,])(\d{1,4}(?:\.\d{1,4})?)\s*(?:k|kobo|naira)?\s*\(\s*([a-z][a-z\s,-]{2,70}?)\s*(?:only)?\s*\)",text):
+        v=float(m.group(1)); w=m.group(2).lower().replace(","," ")
+        if not re.search(r"\b(?:kobo|naira)\b",w) or not (abs(v-dps)<1e-6 or abs(v/100-dps)<1e-6): continue
+        half=0.5 if re.search(r"\bhalf\b",w) else 0.0; w=re.sub(r"\b(?:and\s+)?(?:a\s+)?half\b"," ",w)
+        g=re.match(r"\s*(?:(.*?)\s*naira\b)?\s*(?:and\s+)?(?:(.*?)\s*kobo\b)?\s*(?:per\b.*|each\b.*)?$",w)
+        if not g: continue
+        n=words_to_int(g.group(1)) if (g.group(1) or "").strip() else 0; k=words_to_int(g.group(2)) if (g.group(2) or "").strip() else 0
+        if n is None or k is None or not (n or k or half): continue
+        said=(n+(half if not g.group(2) else 0))+(k+(half if g.group(2) else 0))/100
+        if abs(said-dps)>1e-6: return m.group(0)[:80]
+    return None
+
 def normalize_number_words(text: str) -> str:
     def naira_kobo(m):
         n=words_to_int(m.group("n")); k=words_to_int(m.group("k"))
@@ -502,6 +518,8 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     event_id=make_event_id(ticker,company,qualification,payment,dps or 0.0,dtype)
     event=DividendEvent(event_id=event_id,ticker=ticker.upper().strip(),company=company,dividend_per_share=round(float(dps or 0.0),8),currency=currency or "NGN",dividend_type=dtype,qualification_date=qualification,payment_date=payment,closure_date=closure,announcement_date=announcement,status=status,source_url=source_url,source_title=source_title,last_verified=datetime.now(timezone.utc).date().isoformat(),confidence=confidence)
     if info.get('conflict'): event.unverified=[f"dividend_per_share: competing amounts {info['conflict']}"]
+    _said=words_against_figure(_orig,dps)
+    if _said: event.unverified=list(event.unverified)+[f"dividend_per_share: '{_said}': the amount in words disagrees with the figure"]
     if info.get('ocr_eight'): event.unverified=list(event.unverified)+[f"dividend_per_share: OCR read '{info['ocr_eight']}'; the leading 8 is taken as the naira sign"]
     if info.get('kobo_suffix'): event.unverified=list(event.unverified)+[f"dividend_per_share: wording '{info['kobo_suffix']}' read as naira, not kobo"]
     # Scans turn the naira sign into an 8, so "80.05kobo" with no naira sign may be N0.05. A part of a kobo behind a leading 8 is held at any size.

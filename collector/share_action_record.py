@@ -130,6 +130,30 @@ def apply(actions, counts, marks, last_day):
     return actions, leads
 
 
+def with_accounts(actions, accounts):
+    """Audited accounts filed after the change that print the new number of shares, or the number of bonus shares issued. The company really issued them; which holder got them is still not said."""
+    for a in actions:
+        p = accounts.get(a["issuer"], {}).get(a["record"]["day"]) if a.get("record") else None
+        a["auditedAccounts"] = p and dict(p)
+    return actions
+
+
+def from_history(leads, history):
+    """Bonuses from before the exchange's notices are online. Two official papers are joined: the exchange's list gives the ex day, the company's own share capital history gives the ratio.
+    Only when that year has one ex day and one ratio. Returns (actions, leads left)."""
+    acts, left = [], []; per = defaultdict(set)
+    for l in leads: per[(l["issuer"], l["day"][:4])].add(l["day"])
+    for l in leads:
+        y = l["day"][:4]; rows = [h for h in history.get(l["issuer"], []) if str(h["year"]) == y]
+        if l["kind"] != "BONUS" or l["factor"] or len(rows) != 1 or len(per[(l["issuer"], y)]) != 1: left.append(l); continue
+        h = rows[0]
+        acts.append(dict(issuer=l["issuer"], has_symbol=True, kind="BONUS", ratio=h["ratio"], status="APPROVED", qualificationDate="", qualificationFrom="ex_date", exDate=l["day"], closureDate="", listingDate=l["day"], listingFrom="exchange_official_list", listingDates=[],
+                         creditDate="", creditConfirmedBy="", refusedByRegulator=False, effectiveDate="", sharesBefore=None, sharesAfter=None, fractions="", exchangeAdjusted=False, exchangePriceMatches=None, approvalFrom="audited_accounts", ratiosSeen=[], qualificationDatesSeen=[], hold=[],
+                         pendingCredit=True, record=dict(day=l["day"], before=None, after=None, how="ex_scrip_list", exScrip=l["day"]), outcome="", auditedAccounts=dict(count=False, issued=True, documents=h["documents"]),
+                         evidence=[dict(role="share_capital_history", stated="%d for %d" % tuple(h["ratio"]), anchor=l["day"], filed="", name=h["documents"][0], url="", quote=h["words"])]))
+    return acts, left
+
+
 def stage(a, last=""):
     """One plain word for where an action stands. CONFIRMED is only for what is true of every holder; a bonus the exchange listed is ESTIMATED."""
     if a["status"] == "CANCELLED": return "CANCELLED"

@@ -165,9 +165,15 @@ def _aliases():
         for i, v in official_names().items():
             for n in v["names"] + v["symbols"]:
                 k = tuple(_tokens(n))
-                if not k: continue
+                # the documents start in 2013. One word is not enough to name a company that had left the exchange before then ("Ecobank" today is not Ecobank Nigeria Plc)
+                if not k or (len(k) == 1 and v["last"] < "2013"): continue
                 by.setdefault(k, set()).add(i); squashed.setdefault("".join(k), set()).add(i)
-        now = _current()
+        now = dict(_current())
+        # a symbol of our own making (the exchange never used it) whose company name is on the exchange's list gives way to the exchange's symbol
+        for v in list(by.values()):
+            ours, theirs = {t for t in v if t not in now}, {now[t] for t in v if t in now}
+            if len(theirs) == 1:
+                for t in ours: now.setdefault(t, next(iter(theirs)))
         for d in (by, squashed):
             for k in d: d[k] = {now.get(t, t) for t in d[k]}
         _index = by, squashed
@@ -192,7 +198,25 @@ def issuer(name):
     if t[:2] == ["N", "A"] and len(t) > 2: t = t[2:]
     while len(t) > 1 and len(t[0]) == 1 and len(t[1]) > 3: t = t[1:]
     hit = one(by.get(tuple(t))) or one({x for k, v in by.items() if len(k) == len(t) >= 2 and k[:-1] == tuple(t[:-1]) and len(t[-1]) >= 4 and k[-1].startswith(t[-1]) for x in v})
-    return hit or _shortened(t, by), " ".join(t)
+    return hit or _shortened(t, by) or _by_one_word(t, by), " ".join(t)
+
+
+def _by_one_word(t, by):
+    """"AGM resolutions of Nigerian Enamelware", "ETI group notice": the exchange's own symbol as the first word, or one long word that only one company's name has."""
+    if len(t) > 1 and len(t[0]) >= 3 and t[0] in _current() and t[0] not in GENERIC: return _current()[t[0]]
+    hit = {x for w in t if len(w) >= 8 and w not in GENERIC and w not in _JUNK for v in [_word_owner().get(w)] if v and len(v) == 1 for x in v}
+    return next(iter(hit)) if len(hit) == 1 else ""
+
+
+@lru_cache(None)
+def _word_owner():
+    own = defaultdict(set)
+    for i, v in official_names().items():
+        for n in v["names"]:
+            k = _tokens(n)
+            if len(k) == 1: own[k[0]].add(i)
+            for w in k: own[w].add(i) if len(k) == 1 else own[w].add(i + "|part")
+    return {w: v for w, v in own.items() if len({x.split("|")[0] for x in v}) == 1 and not any("|part" in x for x in v)}
 
 
 def _shortened(t, by):

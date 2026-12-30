@@ -11,7 +11,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from pathlib import Path
 
-from .share_action_record import apply, name_by_count, stage
+from .share_action_record import apply, from_history, name_by_count, stage, with_accounts
 from .share_actions import OFFICIAL, build, file_issuer, issuer, official_names, year_of
 
 
@@ -48,6 +48,7 @@ def main():
     for r in rows: r["ticker"] = issuer(r["key"])[0] if r["key"] else ""
     acts, unreadable = build(name_by_count(rows, counts, set(names)))
     acts, leads = apply(acts, counts, marks, last)
+    past, leads = from_history(leads, load("capital_history.json")); acts = with_accounts(acts, load("audited_accounts.json")) + past
     for a in acts: a["stage"] = stage(a, last)
     note = ("DRAFT for review. Not used by the app or the feed. CONFIRMED means every holder's shares changed (a reconstruction) or a document says holders were credited. ESTIMATED means the exchange listed the "
             "bonus shares and nothing speaks against it; it is never proof that one investor received them. A price adjustment is never proof of anything but a price.")
@@ -75,6 +76,7 @@ def main():
                 w.writerow([who, v["names"][-1], y, res, n["CONFIRMED"], n["ESTIMATED"], sum(n[k] for k in ("CANCELLED", "NEVER_LISTED", "SUPERSEDED", "SHARES_UNCHANGED", "SAME_EVENT")), n["UNRESOLVED"] + n["LISTED_NOT_YET_APPROVED"] + n["APPROVED_NOT_LISTED"] + n["PROPOSED"] + n["NO_RECORD_OF_COMPLETION"], n["LEAD, NO DOCUMENT FOUND"],
                             len(filings.get((who, str(y)), ())), by_week.get(y, 0), "yes" if daily else "", "yes" if listed else "", "; ".join(describe(a) if "status" in a else f"{'Bonus' if a['kind'] == 'BONUS' else 'Reconstruction'} shown by the exchange on {a['day']}" + (f", shares x{a['factor']}" if a["factor"] else ", ratio unknown") + ": no notice found" for a in e)])
     print("actions", len(acts), dict(Counter(a["kind"] for a in acts)), "stages", dict(Counter((a["kind"] + " " + a["stage"]) for a in acts)), "leads", len(leads), "since the daily count", sum(l["day"] >= count_from for l in leads), "unreadable", len(unreadable), "documents", len(docs))
+    print("audited accounts confirm", sum(bool(a["auditedAccounts"]) for a in acts), "from share capital history", len(past), [(a["issuer"], a["exDate"], a["ratio"]) for a in past])
     print("filings: with a listed company", sum(len(v) for v in filings.values()), "share dealing forms, company not named", insider, "other named issuers", other, "still unknown", len(lost), lost[:40])
     print("empty", len(empty), empty)
     print("weekly reports", len(wk), wk[0], "to", wk[-1], "gaps", [(str(a), str(b)) for a, b in gaps(wk)])
