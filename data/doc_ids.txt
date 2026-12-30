@@ -1,2 +1,5 @@
 # read-only helper; put document numbers here
-heads:/Corporate Disclosure/Daily Official Listing Equities - End of Month 2000 - 2013.pdf
+frags:/Corporate Disclosure/Daily Official Listing Equities - End of Month 2000 - 2013.pdf|0,1457,2162
+frags:/DownloadsContent/Daily Official List - Equities for 30-06-2025.pdf|2
+frags:/DownloadsContent/Daily Official List - Equities for 28-11-2016.pdf|2,4
+frags:/DownloadsContent/SHARES OUTSTANDING FOR 30-07-2021.pdf|0,6

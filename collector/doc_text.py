@@ -131,6 +131,19 @@ def main():
                 if re.search(r"(?i)[a-z]{4}", first) and not re.match(r"(?:Main Board|ASeM|Premium)", first): print("HEAD", i, "|", " / ".join(t[:14])[:420])
                 if i % 47 == 0: print("AT", i, len(t), "|", re.sub(r"\s+", " ", first)[:110], "|", re.sub(r"\s+", " ", t[-1])[:110] if t else "")
             continue
+        if w.startswith("frags:"):
+            # frags:<path>|<pages>: every piece of text with its place on the page, to learn where each column stands
+            import io
+            from pypdf import PdfReader
+            path, _, want = w[6:].partition("|")
+            with requests.Session() as sess: r = sess.get(sp._to_url(path), headers=sp.HEADERS, timeout=(10, 300))
+            pdf = PdfReader(io.BytesIO(r.content)); print(f"\n### frags {path} pages {len(pdf.pages)}")
+            for i in [int(x) for x in want.split(",")]:
+                got = []
+                pdf.pages[i].extract_text(visitor_text=lambda t, cm, tm, fd, fs: got.append((round(tm[5] * cm[3] + cm[5], 1), round(tm[4] * cm[0] + cm[4], 1), t.strip())) if t.strip() else None)
+                print("--- page", i, "pieces", len(got))
+                for y, x, t in got[:130]: print("FR", y, x, repr(t)[:80])
+            continue
         if w.startswith("names:"):
             # names:<folder>|<web>: every file name of one library, to compare what each holds
             folder, _, web = w[6:].partition("|")
