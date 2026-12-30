@@ -2,17 +2,17 @@
   "method": "patch_51_sharepoint_index",
   "abokiforex": {
     "status": 200,
-    "detail_pages_found": 84,
-    "detail_pages_completed": 84,
-    "new_pdfs": 7,
+    "detail_pages_found": 83,
+    "detail_pages_completed": 83,
+    "new_pdfs": 6,
     "errors": []
   },
   "sharepoint_index": {
     "since": "2025-01-01T00:00:00Z",
     "pages": 2,
-    "files_seen": 6394,
-    "dividend_like": 586,
-    "already_known": 585,
+    "files_seen": 6404,
+    "dividend_like": 587,
+    "already_known": 586,
     "irrelevant": 1,
     "new_pdfs": 0,
     "errors": []
@@ -25,50 +25,45 @@
   "naijaticker": {
     "companies_targeted": 69,
     "companies_completed": 69,
-    "pdfs_seen": 895,
-    "already_known": 633,
-    "filtered_before_parser": 262,
+    "pdfs_seen": 897,
+    "already_known": 631,
+    "filtered_before_parser": 266,
     "eligible_candidates": 0,
     "new_pdfs": 0,
     "errors": [],
     "benchmark_candidates": 0
   },
-  "total_new_pdfs": 7,
-  "elapsed_seconds": 39.49,
+  "total_new_pdfs": 6,
+  "elapsed_seconds": 41.72,
   "results": [
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/114_NAHCO_PLC_-_Notication_of_Share_Dealing_by_Insider--_PSL.pdf",
-      "title": "NAHCO PLC - Notication of Share Dealing by Insider-- PSL",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48573_SKYWAY_AVIATION_HANDLING_COMPANY_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
+      "title": "SKYWAY AVIATION HANDLING COMPANY PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48562_JULIUS_BERGER_NIGERIA_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
-      "title": "JULIUS BERGER NIGERIA PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48576_AIICO_INSURANCE_PLC.-CORPORATE_ACTION_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "AIICO INSURANCE PLC.-CORPORATE ACTION CORPORATE ACTIONS DECEMBER 2026",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48563_UNILEVER_NIGERIA_PLC.-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
-      "title": "UNILEVER NIGERIA PLC.- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48579_DANGOTE_SUGAR_REFINERY_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
+      "title": "DANGOTE SUGAR REFINERY PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48564_DANGOTE_CEMENT_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
-      "title": "DANGOTE CEMENT PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48581_GUINNESS_NIGERIA_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
+      "title": "GUINNESS NIGERIA PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48566_UNITED_BANK_FOR_AFRICA_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
-      "title": "UNITED BANK FOR AFRICA PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48583_VFD_GROUP_PLC-VFD_GROUP-NOTIFICATION_OF_GHANA_DIVESTMENT_CORPORATE_ACTIONS_DECEMBER_2026.pdf",
+      "title": "VFD GROUP PLC-VFD GROUP-NOTIFICATION OF GHANA DIVESTMENT CORPORATE ACTIONS DECEMBER 2026",
       "source": "abokiforex_listing"
     },
     {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48571_JOHN_HOLT_PLC.-_QUARTER_5_-_FINANCIAL_STATEMENT_FOR_2026_FINANCIAL_STATEMENTS_DECEMBER_2026.pdf",
-      "title": "JOHN HOLT PLC.- QUARTER 5 - FINANCIAL STATEMENT FOR 2026 FINANCIAL STATEMENTS DECEMBER 2026",
-      "source": "abokiforex_listing"
-    },
-    {
-      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/65_Notification_of_Insider_Dealing_-_Calvados-December__30_2026.pdf",
-      "title": "Notification of Insider Dealing - Calvados-December 30 2026",
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48586_MULTI-TREX_INTEGRATED_FOODS_PLC-_QUARTER_2_-_FINANCIAL_STATEMENT_FOR_2027_FINANCIAL_STATEMENTS_DECEMBER_2026.pdf",
+      "title": "MULTI-TREX INTEGRATED FOODS PLC- QUARTER 2 - FINANCIAL STATEMENT FOR 2027 FINANCIAL STATEMENTS DECEMBER 2026",
       "source": "abokiforex_listing"
     }
   ]

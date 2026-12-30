@@ -1,38 +1,5 @@
 [
   {
-    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48571_JOHN_HOLT_PLC.-_QUARTER_5_-_FINANCIAL_STATEMENT_FOR_2026_FINANCIAL_STATEMENTS_DECEMBER_2026.pdf",
-    "title": "JOHN HOLT PLC.- QUARTER 5 - FINANCIAL STATEMENT FOR 2026 FINANCIAL STATEMENTS DECEMBER 2026",
-    "reason_codes": [
-      "dividend_amount_unresolved",
-      "payment_date_missing",
-      "validation_failed"
-    ],
-    "errors": [
-      "missing/invalid dividend per share",
-      "missing payment date"
-    ],
-    "parsed": {
-      "event_id": "9b7668f48d8b7e08",
-      "ticker": "JOHNHOLT",
-      "company": "JOHN HOLT PLC.",
-      "dividend_per_share": 0.0,
-      "currency": "NGN",
-      "dividend_type": "interim",
-      "qualification_date": "2026-12-28",
-      "payment_date": "",
-      "closure_date": "",
-      "announcement_date": "",
-      "registrar": "",
-      "status": "declared",
-      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48571_JOHN_HOLT_PLC.-_QUARTER_5_-_FINANCIAL_STATEMENT_FOR_2026_FINANCIAL_STATEMENTS_DECEMBER_2026.pdf",
-      "source_title": "JOHN HOLT PLC.- QUARTER 5 - FINANCIAL STATEMENT FOR 2026 FINANCIAL STATEMENTS DECEMBER 2026",
-      "last_verified": "2026-12-30",
-      "confidence": "review"
-    },
-    "classification": "review",
-    "matched_existing_pending": false
-  },
-  {
     "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/Stanbic_IBTC_Holdings_PLC_-_Resolutions_Passed_at_the_12th_AGM.pdf",
     "title": "Stanbic IBTC Holdings PLC - Resolutions Passed at the 12th AGM",
     "reason_codes": [
@@ -183,6 +150,229 @@
       "status": "proposed",
       "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/DCP_-_DIVIDEND_ANNOUNCEMENT.pdf",
       "source_title": "DCP - DIVIDEND ANNOUNCEMENT",
+      "last_verified": "2026-12-30",
+      "confidence": "review"
+    },
+    "classification": "review",
+    "matched_existing_pending": false
+  },
+  {
+    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/38791_AIRTEL_AFRICA_PLC-_ANNOUNCEMENT_OF_FINAL_DIVIDEND_CURRENCY_EXCHANGE_RATES_CORPORATE_ACTIONS_JUNE_2023.pdf",
+    "title": "AIRTEL AFRICA PLC- ANNOUNCEMENT OF FINAL DIVIDEND CURRENCY EXCHANGE RATES CORPORATE ACTIONS JUNE 2023",
+    "reason_codes": [
+      "dividend_amount_unresolved",
+      "validation_failed"
+    ],
+    "errors": [
+      "missing/invalid dividend per share"
+    ],
+    "parsed": {
+      "event_id": "a77bb73b681481bc",
+      "ticker": "AIRTELAFRI",
+      "company": "AIRTEL AFRICA PLC",
+      "dividend_per_share": 0.0,
+      "currency": "NGN",
+      "dividend_type": "final",
+      "qualification_date": "2023-06-23",
+      "payment_date": "2023-07-26",
+      "closure_date": "",
+      "announcement_date": "",
+      "registrar": "",
+      "status": "proposed",
+      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/38791_AIRTEL_AFRICA_PLC-_ANNOUNCEMENT_OF_FINAL_DIVIDEND_CURRENCY_EXCHANGE_RATES_CORPORATE_ACTIONS_JUNE_2023.pdf",
+      "source_title": "AIRTEL AFRICA PLC- ANNOUNCEMENT OF FINAL DIVIDEND CURRENCY EXCHANGE RATES CORPORATE ACTIONS JUNE 2023",
+      "last_verified": "2026-12-30",
+      "confidence": "review"
+    },
+    "classification": "review",
+    "matched_existing_pending": false
+  },
+  {
+    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/38900_UNIVERSITY_PRESS_PLC.-CORPORATE_ACTION_CORPORATE_ACTIONS_JULY_2023.pdf",
+    "title": "UNIVERSITY PRESS PLC.-CORPORATE ACTION CORPORATE ACTIONS JULY 2023",
+    "reason_codes": [
+      "dividend_amount_unresolved",
+      "payment_date_missing",
+      "validation_failed"
+    ],
+    "errors": [
+      "missing/invalid dividend per share",
+      "missing payment date"
+    ],
+    "parsed": {
+      "event_id": "fb2bf050f346e0bb",
+      "ticker": "UPL",
+      "company": "UNIVERSITY PRESS PLC.",
+      "dividend_per_share": 0.0,
+      "currency": "NGN",
+      "dividend_type": "dividend",
+      "qualification_date": "2023-05-09",
+      "payment_date": "",
+      "closure_date": "",
+      "announcement_date": "",
+      "registrar": "",
+      "status": "proposed",
+      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/38900_UNIVERSITY_PRESS_PLC.-CORPORATE_ACTION_CORPORATE_ACTIONS_JULY_2023.pdf",
+      "source_title": "UNIVERSITY PRESS PLC.-CORPORATE ACTION CORPORATE ACTIONS JULY 2023",
+      "last_verified": "2026-12-30",
+      "confidence": "review"
+    },
+    "classification": "review",
+    "matched_existing_pending": false
+  },
+  {
+    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/39280_FBN_HOLDINGS_PLC-FBN_HOLDINGS_PLC_-_RESOLUTIONS_PASSED_AT_AGM_CORPORATE_ACTIONS_AUGUST_2023.pdf",
+    "title": "FBN HOLDINGS PLC-FBN HOLDINGS PLC - RESOLUTIONS PASSED AT AGM CORPORATE ACTIONS AUGUST 2023",
+    "reason_codes": [
+      "dividend_amount_unresolved",
+      "validation_failed"
+    ],
+    "errors": [
+      "missing/invalid dividend per share"
+    ],
+    "parsed": {
+      "event_id": "ea25281435a26e6a",
+      "ticker": "FBNH",
+      "company": "FBN HOLDINGS PLC-FBN HOLDINGS PLC",
+      "dividend_per_share": 0.0,
+      "currency": "NGN",
+      "dividend_type": "dividend",
+      "qualification_date": "2023-08-08",
+      "payment_date": "2023-08-16",
+      "closure_date": "",
+      "announcement_date": "",
+      "registrar": "",
+      "status": "declared",
+      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/39280_FBN_HOLDINGS_PLC-FBN_HOLDINGS_PLC_-_RESOLUTIONS_PASSED_AT_AGM_CORPORATE_ACTIONS_AUGUST_2023.pdf",
+      "source_title": "FBN HOLDINGS PLC-FBN HOLDINGS PLC - RESOLUTIONS PASSED AT AGM CORPORATE ACTIONS AUGUST 2023",
+      "last_verified": "2026-12-30",
+      "confidence": "review"
+    },
+    "classification": "review",
+    "matched_existing_pending": false
+  },
+  {
+    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41109_CADBURY_NIGERIA_PLC.-_NOTICES_OF_ANNUAL_GENERAL_MEETING_(AGM)_-__ANNUAL_GENERAL_MEETING_(AGM)_APRIL_2024.pdf",
+    "title": "CADBURY NIGERIA PLC.- NOTICES OF ANNUAL GENERAL MEETING (AGM) - ANNUAL GENERAL MEETING (AGM) APRIL 2024",
+    "reason_codes": [
+      "dividend_amount_unresolved",
+      "payment_date_missing",
+      "validation_failed"
+    ],
+    "errors": [
+      "missing/invalid dividend per share",
+      "missing payment date"
+    ],
+    "parsed": {
+      "event_id": "4dbc8a519ae1cac7",
+      "ticker": "CADBURY",
+      "company": "CADBURY NIGERIA PLC.- NOTICES OF ANNUAL GENERAL MEETING (AGM)",
+      "dividend_per_share": 0.0,
+      "currency": "NGN",
+      "dividend_type": "dividend",
+      "qualification_date": "2024-03-28",
+      "payment_date": "",
+      "closure_date": "",
+      "announcement_date": "",
+      "registrar": "",
+      "status": "declared",
+      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41109_CADBURY_NIGERIA_PLC.-_NOTICES_OF_ANNUAL_GENERAL_MEETING_(AGM)_-__ANNUAL_GENERAL_MEETING_(AGM)_APRIL_2024.pdf",
+      "source_title": "CADBURY NIGERIA PLC.- NOTICES OF ANNUAL GENERAL MEETING (AGM) - ANNUAL GENERAL MEETING (AGM) APRIL 2024",
+      "last_verified": "2026-12-30",
+      "confidence": "review"
+    },
+    "classification": "review",
+    "matched_existing_pending": false
+  },
+  {
+    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41146_FCMB_GROUP_PLC-FCMBGROUP_PLC_-_NOTICE_OF_ANNUAL_GENERAL_MEETING_CORPORATE_ACTIONS_MAY_2024.pdf",
+    "title": "FCMB GROUP PLC-FCMBGROUP PLC - NOTICE OF ANNUAL GENERAL MEETING CORPORATE ACTIONS MAY 2024",
+    "reason_codes": [
+      "dividend_amount_unresolved",
+      "validation_failed"
+    ],
+    "errors": [
+      "missing/invalid dividend per share"
+    ],
+    "parsed": {
+      "event_id": "ef97b35f66f4145a",
+      "ticker": "FCMB",
+      "company": "FCMB GROUP PLC-FCMBGROUP PLC - NOTICE OF ANNUAL GENERAL MEETING CORPORATE ACTIONS MAY 2024",
+      "dividend_per_share": 0.0,
+      "currency": "NGN",
+      "dividend_type": "dividend",
+      "qualification_date": "2024-05-13",
+      "payment_date": "2024-05-24",
+      "closure_date": "2024-05-14",
+      "announcement_date": "",
+      "registrar": "",
+      "status": "declared",
+      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41146_FCMB_GROUP_PLC-FCMBGROUP_PLC_-_NOTICE_OF_ANNUAL_GENERAL_MEETING_CORPORATE_ACTIONS_MAY_2024.pdf",
+      "source_title": "FCMB GROUP PLC-FCMBGROUP PLC - NOTICE OF ANNUAL GENERAL MEETING CORPORATE ACTIONS MAY 2024",
+      "last_verified": "2026-12-30",
+      "confidence": "review"
+    },
+    "classification": "review",
+    "matched_existing_pending": false
+  },
+  {
+    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41169_FCMB_GROUP_PLC-FCMB_GROUP_PLC_-CORPORATE_ACTION_ANNOUNCEMENT_CORPORATE_ACTIONS_MAY_2024.pdf",
+    "title": "FCMB GROUP PLC-FCMB GROUP PLC -CORPORATE ACTION ANNOUNCEMENT CORPORATE ACTIONS MAY 2024",
+    "reason_codes": [
+      "dividend_amount_unresolved",
+      "validation_failed"
+    ],
+    "errors": [
+      "missing/invalid dividend per share"
+    ],
+    "parsed": {
+      "event_id": "5b9a16f21a857a23",
+      "ticker": "FCMB",
+      "company": "FCMB GROUP PLC-FCMB GROUP PLC",
+      "dividend_per_share": 0.0,
+      "currency": "NGN",
+      "dividend_type": "final",
+      "qualification_date": "2024-05-13",
+      "payment_date": "2024-05-24",
+      "closure_date": "2024-05-14",
+      "announcement_date": "",
+      "registrar": "",
+      "status": "proposed",
+      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41169_FCMB_GROUP_PLC-FCMB_GROUP_PLC_-CORPORATE_ACTION_ANNOUNCEMENT_CORPORATE_ACTIONS_MAY_2024.pdf",
+      "source_title": "FCMB GROUP PLC-FCMB GROUP PLC -CORPORATE ACTION ANNOUNCEMENT CORPORATE ACTIONS MAY 2024",
+      "last_verified": "2026-12-30",
+      "confidence": "review"
+    },
+    "classification": "review",
+    "matched_existing_pending": false
+  },
+  {
+    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48571_JOHN_HOLT_PLC.-_QUARTER_5_-_FINANCIAL_STATEMENT_FOR_2026_FINANCIAL_STATEMENTS_DECEMBER_2026.pdf",
+    "title": "JOHN HOLT PLC.- QUARTER 5 - FINANCIAL STATEMENT FOR 2026 FINANCIAL STATEMENTS DECEMBER 2026",
+    "reason_codes": [
+      "dividend_amount_unresolved",
+      "payment_date_missing",
+      "validation_failed"
+    ],
+    "errors": [
+      "missing/invalid dividend per share",
+      "missing payment date"
+    ],
+    "parsed": {
+      "event_id": "9b7668f48d8b7e08",
+      "ticker": "JOHNHOLT",
+      "company": "JOHN HOLT PLC.",
+      "dividend_per_share": 0.0,
+      "currency": "NGN",
+      "dividend_type": "interim",
+      "qualification_date": "2026-12-28",
+      "payment_date": "",
+      "closure_date": "",
+      "announcement_date": "",
+      "registrar": "",
+      "status": "declared",
+      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48571_JOHN_HOLT_PLC.-_QUARTER_5_-_FINANCIAL_STATEMENT_FOR_2026_FINANCIAL_STATEMENTS_DECEMBER_2026.pdf",
+      "source_title": "JOHN HOLT PLC.- QUARTER 5 - FINANCIAL STATEMENT FOR 2026 FINANCIAL STATEMENTS DECEMBER 2026",
       "last_verified": "2026-12-30",
       "confidence": "review"
     },
@@ -2551,165 +2741,6 @@
     "matched_existing_pending": false
   },
   {
-    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/38900_UNIVERSITY_PRESS_PLC.-CORPORATE_ACTION_CORPORATE_ACTIONS_JULY_2023.pdf",
-    "title": "UNIVERSITY PRESS PLC.-CORPORATE ACTION CORPORATE ACTIONS JULY 2023",
-    "reason_codes": [
-      "dividend_amount_unresolved",
-      "payment_date_missing",
-      "validation_failed"
-    ],
-    "errors": [
-      "missing/invalid dividend per share",
-      "missing payment date"
-    ],
-    "parsed": {
-      "event_id": "fb2bf050f346e0bb",
-      "ticker": "UPL",
-      "company": "UNIVERSITY PRESS PLC.",
-      "dividend_per_share": 0.0,
-      "currency": "NGN",
-      "dividend_type": "dividend",
-      "qualification_date": "2023-05-09",
-      "payment_date": "",
-      "closure_date": "",
-      "announcement_date": "",
-      "registrar": "",
-      "status": "proposed",
-      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/38900_UNIVERSITY_PRESS_PLC.-CORPORATE_ACTION_CORPORATE_ACTIONS_JULY_2023.pdf",
-      "source_title": "UNIVERSITY PRESS PLC.-CORPORATE ACTION CORPORATE ACTIONS JULY 2023",
-      "last_verified": "2026-12-27",
-      "confidence": "review"
-    },
-    "classification": "review",
-    "matched_existing_pending": false
-  },
-  {
-    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/39280_FBN_HOLDINGS_PLC-FBN_HOLDINGS_PLC_-_RESOLUTIONS_PASSED_AT_AGM_CORPORATE_ACTIONS_AUGUST_2023.pdf",
-    "title": "FBN HOLDINGS PLC-FBN HOLDINGS PLC - RESOLUTIONS PASSED AT AGM CORPORATE ACTIONS AUGUST 2023",
-    "reason_codes": [
-      "dividend_amount_unresolved",
-      "validation_failed"
-    ],
-    "errors": [
-      "missing/invalid dividend per share"
-    ],
-    "parsed": {
-      "event_id": "ea25281435a26e6a",
-      "ticker": "FBNH",
-      "company": "FBN HOLDINGS PLC-FBN HOLDINGS PLC",
-      "dividend_per_share": 0.0,
-      "currency": "NGN",
-      "dividend_type": "dividend",
-      "qualification_date": "2023-08-08",
-      "payment_date": "2023-08-16",
-      "closure_date": "",
-      "announcement_date": "",
-      "registrar": "",
-      "status": "declared",
-      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/39280_FBN_HOLDINGS_PLC-FBN_HOLDINGS_PLC_-_RESOLUTIONS_PASSED_AT_AGM_CORPORATE_ACTIONS_AUGUST_2023.pdf",
-      "source_title": "FBN HOLDINGS PLC-FBN HOLDINGS PLC - RESOLUTIONS PASSED AT AGM CORPORATE ACTIONS AUGUST 2023",
-      "last_verified": "2026-12-27",
-      "confidence": "review"
-    },
-    "classification": "review",
-    "matched_existing_pending": false
-  },
-  {
-    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41109_CADBURY_NIGERIA_PLC.-_NOTICES_OF_ANNUAL_GENERAL_MEETING_(AGM)_-__ANNUAL_GENERAL_MEETING_(AGM)_APRIL_2024.pdf",
-    "title": "CADBURY NIGERIA PLC.- NOTICES OF ANNUAL GENERAL MEETING (AGM) - ANNUAL GENERAL MEETING (AGM) APRIL 2024",
-    "reason_codes": [
-      "dividend_amount_unresolved",
-      "payment_date_missing",
-      "validation_failed"
-    ],
-    "errors": [
-      "missing/invalid dividend per share",
-      "missing payment date"
-    ],
-    "parsed": {
-      "event_id": "4dbc8a519ae1cac7",
-      "ticker": "CADBURY",
-      "company": "CADBURY NIGERIA PLC.- NOTICES OF ANNUAL GENERAL MEETING (AGM)",
-      "dividend_per_share": 0.0,
-      "currency": "NGN",
-      "dividend_type": "dividend",
-      "qualification_date": "2024-03-28",
-      "payment_date": "",
-      "closure_date": "",
-      "announcement_date": "",
-      "registrar": "",
-      "status": "declared",
-      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41109_CADBURY_NIGERIA_PLC.-_NOTICES_OF_ANNUAL_GENERAL_MEETING_(AGM)_-__ANNUAL_GENERAL_MEETING_(AGM)_APRIL_2024.pdf",
-      "source_title": "CADBURY NIGERIA PLC.- NOTICES OF ANNUAL GENERAL MEETING (AGM) - ANNUAL GENERAL MEETING (AGM) APRIL 2024",
-      "last_verified": "2026-12-27",
-      "confidence": "review"
-    },
-    "classification": "review",
-    "matched_existing_pending": false
-  },
-  {
-    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41146_FCMB_GROUP_PLC-FCMBGROUP_PLC_-_NOTICE_OF_ANNUAL_GENERAL_MEETING_CORPORATE_ACTIONS_MAY_2024.pdf",
-    "title": "FCMB GROUP PLC-FCMBGROUP PLC - NOTICE OF ANNUAL GENERAL MEETING CORPORATE ACTIONS MAY 2024",
-    "reason_codes": [
-      "dividend_amount_unresolved",
-      "validation_failed"
-    ],
-    "errors": [
-      "missing/invalid dividend per share"
-    ],
-    "parsed": {
-      "event_id": "ef97b35f66f4145a",
-      "ticker": "FCMB",
-      "company": "FCMB GROUP PLC-FCMBGROUP PLC - NOTICE OF ANNUAL GENERAL MEETING CORPORATE ACTIONS MAY 2024",
-      "dividend_per_share": 0.0,
-      "currency": "NGN",
-      "dividend_type": "dividend",
-      "qualification_date": "2024-05-13",
-      "payment_date": "2024-05-24",
-      "closure_date": "2024-05-14",
-      "announcement_date": "",
-      "registrar": "",
-      "status": "declared",
-      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41146_FCMB_GROUP_PLC-FCMBGROUP_PLC_-_NOTICE_OF_ANNUAL_GENERAL_MEETING_CORPORATE_ACTIONS_MAY_2024.pdf",
-      "source_title": "FCMB GROUP PLC-FCMBGROUP PLC - NOTICE OF ANNUAL GENERAL MEETING CORPORATE ACTIONS MAY 2024",
-      "last_verified": "2026-12-27",
-      "confidence": "review"
-    },
-    "classification": "review",
-    "matched_existing_pending": false
-  },
-  {
-    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41169_FCMB_GROUP_PLC-FCMB_GROUP_PLC_-CORPORATE_ACTION_ANNOUNCEMENT_CORPORATE_ACTIONS_MAY_2024.pdf",
-    "title": "FCMB GROUP PLC-FCMB GROUP PLC -CORPORATE ACTION ANNOUNCEMENT CORPORATE ACTIONS MAY 2024",
-    "reason_codes": [
-      "dividend_amount_unresolved",
-      "validation_failed"
-    ],
-    "errors": [
-      "missing/invalid dividend per share"
-    ],
-    "parsed": {
-      "event_id": "5b9a16f21a857a23",
-      "ticker": "FCMB",
-      "company": "FCMB GROUP PLC-FCMB GROUP PLC",
-      "dividend_per_share": 0.0,
-      "currency": "NGN",
-      "dividend_type": "final",
-      "qualification_date": "2024-05-13",
-      "payment_date": "2024-05-24",
-      "closure_date": "2024-05-14",
-      "announcement_date": "",
-      "registrar": "",
-      "status": "proposed",
-      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41169_FCMB_GROUP_PLC-FCMB_GROUP_PLC_-CORPORATE_ACTION_ANNOUNCEMENT_CORPORATE_ACTIONS_MAY_2024.pdf",
-      "source_title": "FCMB GROUP PLC-FCMB GROUP PLC -CORPORATE ACTION ANNOUNCEMENT CORPORATE ACTIONS MAY 2024",
-      "last_verified": "2026-12-27",
-      "confidence": "review"
-    },
-    "classification": "review",
-    "matched_existing_pending": false
-  },
-  {
     "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41315_CADBURY_NIGERIA_PLC.-_NOTICES_OF_ANNUAL_GENERAL_MEETING_(AGM)_-__ANNUAL_GENERAL_MEETING_(AGM)_MAY_2024.pdf",
     "title": "CADBURY NIGERIA PLC.- NOTICES OF ANNUAL GENERAL MEETING (AGM) - ANNUAL GENERAL MEETING (AGM) MAY 2024",
     "reason_codes": [
@@ -2767,37 +2798,6 @@
       "status": "declared",
       "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/41323_FCMB_GROUP_PLC-RESOLUTIONS_PASSED_AT_THE_11TH_ANNUAL_GENERAL_MEETING_OF_FCMB_GROUP_PLC_CORPORATE_ACTIONS_MAY_2024.pdf",
       "source_title": "FCMB GROUP PLC-RESOLUTIONS PASSED AT THE 11TH ANNUAL GENERAL MEETING OF FCMB GROUP PLC CORPORATE ACTIONS MAY 2024",
-      "last_verified": "2026-12-27",
-      "confidence": "review"
-    },
-    "classification": "review",
-    "matched_existing_pending": false
-  },
-  {
-    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/38791_AIRTEL_AFRICA_PLC-_ANNOUNCEMENT_OF_FINAL_DIVIDEND_CURRENCY_EXCHANGE_RATES_CORPORATE_ACTIONS_JUNE_2023.pdf",
-    "title": "AIRTEL AFRICA PLC- ANNOUNCEMENT OF FINAL DIVIDEND CURRENCY EXCHANGE RATES CORPORATE ACTIONS JUNE 2023",
-    "reason_codes": [
-      "dividend_amount_unresolved",
-      "validation_failed"
-    ],
-    "errors": [
-      "missing/invalid dividend per share"
-    ],
-    "parsed": {
-      "event_id": "a77bb73b681481bc",
-      "ticker": "AIRTELAFRI",
-      "company": "AIRTEL AFRICA PLC",
-      "dividend_per_share": 0.0,
-      "currency": "NGN",
-      "dividend_type": "final",
-      "qualification_date": "2023-06-23",
-      "payment_date": "2023-07-26",
-      "closure_date": "",
-      "announcement_date": "",
-      "registrar": "",
-      "status": "proposed",
-      "source_url": "https://doclib.ngxgroup.com/Financial_NewsDocs/38791_AIRTEL_AFRICA_PLC-_ANNOUNCEMENT_OF_FINAL_DIVIDEND_CURRENCY_EXCHANGE_RATES_CORPORATE_ACTIONS_JUNE_2023.pdf",
-      "source_title": "AIRTEL AFRICA PLC- ANNOUNCEMENT OF FINAL DIVIDEND CURRENCY EXCHANGE RATES CORPORATE ACTIONS JUNE 2023",
       "last_verified": "2026-12-27",
       "confidence": "review"
     },
