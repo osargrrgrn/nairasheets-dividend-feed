@@ -134,6 +134,51 @@ def main():
                     i = max(0, at.start() - 120) if at else 0
                     print("SMP", n[:80], "=>", got, "||", t[i:i + 1100], flush=True)
             continue
+        if w.startswith("fresh:"):
+            # fresh:<how many>:<from>:<to>: a sample of dividend filings nobody has read or tuned the reader on. Leaves out every document in the archive and
+            # in earlier samples, takes at most one document from an issuer, and puts issuers that appear nowhere in the archive first.
+            import json, random
+            from concurrent.futures import ThreadPoolExecutor
+            from .discover import _title_from_url
+            from .parse import parse_dividend_pdf
+            from .pdf_extract import compact as _c
+            from .share_actions import file_issuer, issuer
+            _, k, a, b = w.split(":")
+            old = {u["url"].rsplit("/", 1)[-1].lower() for u in json.loads((ROOT / "disclosure_archive.json").read_text())}
+            numbers = {m[1] for m in (re.match(r"(\d{3,6})[_%]", x) for x in old) if m}
+            before = [l[4:].split(" => ")[0].strip() for f in sorted((ROOT / "audit/proposals").glob("unseen_sample_*.txt")) for l in f.read_text().splitlines() if l.startswith("SMP ")]
+            who = lambda n: issuer(file_issuer(n))[0] or issuer(file_issuer(n))[1]
+            known = {who(u["url"].rsplit("/", 1)[-1].replace("%20", " ")) for u in json.loads((ROOT / "disclosure_archive.json").read_text())} | {who(n) for n in before}
+            pool = []
+            for r in rows:
+                n = r.get("Name") or ""
+                m = re.match(r"(\d{3,6})_", n)
+                if not (n.lower().endswith(".pdf") and a <= (r.get("TimeCreated") or "")[:10] <= b): continue
+                if not re.search(r"(?i)divid|corporate[_ ]action[_ ](?!s)|corporate[_ ]actions?[_ ]ann|declaration", n): continue
+                if sp._to_url(r["ServerRelativeUrl"]).rsplit("/", 1)[-1].lower() in old or (m and m[1] in numbers) or any(n.startswith(x) for x in before): continue
+                pool.append(r)
+            pool.sort(key=lambda r: r["Name"]); random.Random("fresh-389" + a).shuffle(pool)
+            seen, new, rest = set(), [], []
+            for r in pool:
+                i = who(r["Name"])
+                if i in seen: continue
+                seen.add(i); (rest if i in known else new).append(r)
+            pick = (new + rest)[:int(k)]
+            print(f"\n### fresh {w}: {len(pick)} of {len(pool)} unread documents; issuers never seen before {sum(1 for r in pick if r in new)}")
+
+            def read2(r):
+                try:
+                    url = sp._to_url(r["ServerRelativeUrl"]); raw = download_pdf_text(url) or ""
+                    return r, re.sub(r"\s+", " ", raw), parse_dividend_pdf(_c(raw), url, _title_from_url(url), "")
+                except Exception as exc:
+                    return r, "ERROR " + repr(exc)[:90], None
+            with ThreadPoolExecutor(3) as ex:
+                for r, t, e in ex.map(read2, pick):
+                    got = f"{e.dividend_per_share} {e.currency} {e.dividend_type} Q {e.qualification_date or '-'} P {e.payment_date or '-'} conf={e.confidence} FLAG={','.join(e.unverified) if e.unverified else 'none'}" if e else "-"
+                    at = re.search(r"(?i)proposed\s+(?:\w+\s+)?dividend|(?:dividend|distribution)\s+(?:payment\s+)?(?:of|in the sum|at the rate|:)|\d+\s*kobo", t)
+                    i = max(0, at.start() - 300) if at else 0
+                    print("SMP", r["Name"][:80], "=>", got, "||", (r.get("TimeCreated") or "")[:10], "new" if r in new else "known", len(t), "||", t[i:i + 1700], flush=True)
+            continue
         if w.startswith("alt:"):
             folder, _, k = w[4:].partition("|")
             alt = listing("2023-01-01T00:00:00Z", folder)

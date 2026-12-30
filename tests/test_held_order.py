@@ -32,3 +32,8 @@ def test_a_document_that_supports_nothing_is_for_review():
     r = {"u": rd(1, 0.0)}
     assert document_labels(r, [], [], lambda x: False) == {"u": "review"}
     assert document_labels(r, [], [], lambda x: True) == {"u": "non_actionable_noise"}
+
+
+def test_undated_lines_from_two_documents_are_both_kept():
+    a = {"ticker": "KOLA", "currency": "NGN", "dividend_per_share": 0.07, "dividend_type": "dividend", "qualification_date": "", "payment_date": "", "source_url": "u1"}
+    assert len(held_list([], [], [a, dict(a, source_url="u2")])) == 2 and len(held_list([dict(a)], [], [a])) == 1

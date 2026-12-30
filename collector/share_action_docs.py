@@ -42,8 +42,11 @@ def _job(r):
     except Exception as exc:
         return name, url, day, weekly, None, repr(exc)[:80]
     found = passages(t, WEEK if weekly else TALKS)
-    head = t[:160]
-    return name, url, day, weekly, found, dict(chars=len(t), head=head)
+    from .share_actions import read_document
+    rows = []
+    # a bulletin is read passage by passage, so two companies are never read together; a company's own filing is read whole
+    for part in (found if weekly else [t] if found else []): rows += read_document(name, url, day, weekly, part)
+    return name, url, day, weekly, found, dict(chars=len(t), head=t[:160], rows=rows)
 
 
 def candidates():
@@ -68,6 +71,8 @@ def main():
         for name, url, day, weekly, found, info in ex.map(_job, mine, chunksize=2):
             if found is None: failed += 1; print("FAILED", name[:100], info, flush=True); continue
             if info["chars"] < 80: empty += 1; print("EMPTY", name[:100], flush=True); continue
+            print("DOC", json.dumps([name, day, weekly, bool(found)]), flush=True)
+            for r in info["rows"]: print("READING", json.dumps(r, ensure_ascii=False), flush=True)
             if found:
                 kept += 1; print("PASSAGE", json.dumps({"name": name, "url": url, "filed": day, "weekly": weekly, "head": info["head"], "text": found}, ensure_ascii=False), flush=True)
     print(f"SHARDDONE {shard} documents={len(mine)} kept={kept} empty={empty} failed={failed}", flush=True)

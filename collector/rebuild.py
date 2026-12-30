@@ -310,6 +310,8 @@ def main():
         print("ROW", r["ticker"], r["dividend_per_share"], r["currency"], r["dividend_type"], r["qualification_date"], r["payment_date"], r["status"], r["confidence"], r["source_url"].split("/")[-1][:60])
     for r in pend:
         print("PENDROW", r.get("ticker"), r.get("dividend_per_share"), r.get("currency"), r.get("dividend_type"), r.get("qualification_date"), r.get("payment_date"), r.get("status"), r.get("confidence"), (r.get("source_url") or "").split("/")[-1][:60], "|", (r.get("unverified") or "")[:120])
+    if sys.argv[-1] == "document":
+        for l in (ROOT / "docs/dividends.csv").read_text(encoding="utf-8-sig").splitlines(): print("CSVLINE", l)   # the whole rebuilt feed, so it can be tested with the app before anything is published
     import hashlib
     hh = lambda xs: hashlib.sha1("\n".join(sorted(xs)).encode()).hexdigest()[:16]
     st = json.loads((ROOT / "collector_state.json").read_text()).get("processed", {}); rq = json.loads((ROOT / "review_queue.json").read_text())

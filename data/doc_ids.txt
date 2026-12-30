@@ -1,1 +1,5 @@
 # read-only helper; put document numbers here
+fresh:30:2014-01-01:2016-12-31
+fresh:12:2017-01-01:2020-12-31
+fresh:20:2021-01-01:2023-12-31
+fresh:20:2024-01-01:2026-12-31

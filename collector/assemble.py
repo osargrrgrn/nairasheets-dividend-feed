@@ -288,10 +288,11 @@ def assemble(readings):
 # ---- what is listed for checking ----------------------------------------------------------------------------------------------------------------
 def held_list(older, rejected, held):
     """Everything waiting for a person, one line per dividend. `older` rows come from before readings were kept; the other two were built from the
-    readings. Nothing is left out because another document or another year has the same amount: only an exact repeat is dropped."""
+    readings. Nothing is left out because another document or another year has the same amount: only an exact repeat, dates included, is dropped."""
     out, seen = [], set()
     for row in list(held) + list(rejected) + list(older):
         k = tuple(str(row.get(f) or "") for f in ("ticker", "currency", "dividend_per_share", "dividend_type", "qualification_date", "payment_date"))
+        if not (row.get("qualification_date") or row.get("payment_date")): k += (row.get("source_url") or "",)     # without a date nothing shows they are the same dividend
         if k in seen: continue
         seen.add(k); out.append(row)
     return sorted(out, key=lambda r: (r.get("ticker") or "", str(r.get("payment_date") or r.get("qualification_date") or ""), str(r.get("dividend_per_share")), r.get("dividend_type") or "", r.get("source_url") or ""))
