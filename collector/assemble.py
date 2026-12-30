@@ -283,3 +283,23 @@ def assemble(readings):
         if e["unverified"]: e["confidence"] = "review"
         e["event_id"] = make_event_id(e["ticker"], e["company"], e["qualification_date"], e["payment_date"], e["dividend_per_share"], e["dividend_type"])
     return published, held
+
+
+# ---- what is listed for checking ----------------------------------------------------------------------------------------------------------------
+def held_list(older, rejected, held):
+    """Everything waiting for a person, one line per dividend. `older` rows come from before readings were kept; the other two were built from the
+    readings. Nothing is left out because another document or another year has the same amount: only an exact repeat is dropped."""
+    out, seen = [], set()
+    for row in list(held) + list(rejected) + list(older):
+        k = tuple(str(row.get(f) or "") for f in ("ticker", "currency", "dividend_per_share", "dividend_type", "qualification_date", "payment_date"))
+        if k in seen: continue
+        seen.add(k); out.append(row)
+    return sorted(out, key=lambda r: (r.get("ticker") or "", str(r.get("payment_date") or r.get("qualification_date") or ""), str(r.get("dividend_per_share")), r.get("dividend_type") or "", r.get("source_url") or ""))
+
+
+def document_labels(readings, published, waiting, is_noise):
+    """What became of each document, told from the finished result: used in a published dividend, in one that waits, or in neither. The label a document
+    got while it was being read depended on which documents came before it."""
+    used = {u for r in published for u in (r.get("documents") or [r.get("source_url")])}
+    held = {u for r in waiting for u in (r.get("documents") or [r.get("source_url")])}
+    return {u: "accepted" if u in used else "pending" if u in held else "non_actionable_noise" if is_noise(r) else "review" for u, r in readings.items() if not r.get("revision")}

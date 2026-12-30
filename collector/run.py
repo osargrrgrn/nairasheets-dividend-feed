@@ -962,7 +962,7 @@ def main():
     tiny_amount_rows_held = 0
     gap_suspect_rows_held = 0
 
-    from .assemble import assemble, load as load_readings, make_reading, save as save_readings
+    from .assemble import assemble, document_labels, held_list, load as load_readings, make_reading, save as save_readings
     readings = load_readings()
 
     for item in discovered:
@@ -1283,7 +1283,6 @@ def main():
     print(f"[Assemble] readings={len(readings)} published={len(_published)} held={len(_held)}", flush=True)
     merged = dedupe_published_events(merged)
     merged, rejected_rows = finalize_published_rows(merged)
-    unresolved_pending.extend(rejected_rows)
     published_duplicates_removed = before_dedupe - len(merged)
     
     # Patch 34: final integrity gate before publishing the buyer-facing feed.
@@ -1343,12 +1342,16 @@ def main():
     write_csv(FEED, merged)
     write_html(DOCS / "index.html", merged)
 
-    merged_pending = merge_pending(
-        [],
-        unresolved_pending,
-        promoted_keys=promoted_pending_keys,
-    )
-    merged_pending = merged_pending + _held     # every held dividend is listed with its reason, never folded into another one
+    # Every dividend that waits is listed, whatever order the documents were read in. Only rows from before readings were kept go through the old clean-up.
+    for row in rejected_rows:
+        if not row.get("unverified"): row["unverified"] = [f"feed: {row.get('resolution') or 'left out of the feed'}"]
+    merged_pending = held_list(merge_pending([], unresolved_pending, promoted_keys=promoted_pending_keys), rejected_rows, _held)
+    labels = document_labels(readings, _published, _held + rejected_rows, lambda r: is_non_actionable_review_noise(r.get("source_title") or "", SimpleNamespace(**r)))
+    for url, label in labels.items():
+        if processed.get(url) in {"accepted", "pending", "review", "non_actionable_noise"}: processed[url] = label
+    noted = {i.get("url"): i for i in review if isinstance(i, dict)}
+    review = sorted(({"url": u, "title": readings[u].get("source_title", ""), "reason_codes": review_reason_codes(SimpleNamespace(**{"registrar": "", **readings[u]}), []), "errors": [], "parsed": readings[u], "classification": "review"}
+                     if u in labels else i for u, i in {**noted, **{u: None for u, l in labels.items() if processed.get(u) == "review"}}.items() if u not in labels or processed.get(u) == "review"), key=lambda i: i.get("url") or "")
     write_csv(PENDING_FEED, merged_pending, with_provenance=True)
 
     (ROOT / "review_queue.json").write_text(

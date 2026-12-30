@@ -49,6 +49,18 @@ def main():
         if m:
             by_num.setdefault(m.group(1), r)
     for w in wants:
+        if w == "stats":
+            from collections import Counter
+            keys = {"all": ".", "bonus": "BONUS", "reconstruction": "RECONSTRUCT|CONSOLIDATION_OF|SHARE_SPLIT|STOCK_SPLIT|SUB.?DIVISION|REVERSE", "scrip": "SCRIP", "listing": "LISTING", "cancel": "CANCEL|WITHDRAW|RESCI", "resolution": "RESOLUTION", "agm": "ANNUAL_GENERAL|AGM|GENERAL_MEETING", "dividend/action": "DIVIDEND|CORPORATE_ACTION_|CORPORATE_ACTIONS_ANN", "scheme": "SCHEME", "allot": "ALLOT", "credit": "CREDIT"}
+            yr = lambda r: (r.get("TimeCreated") or "")[:4]
+            for k, p in keys.items(): print("STATS", k, dict(sorted(Counter(yr(r) for r in rows if re.search(p, r["Name"].upper().replace(" ", "_"))).items())))
+            for k in ("bonus", "reconstruction", "scrip", "allot", "scheme"):
+                for r in rows:
+                    if re.search(keys[k], r["Name"].upper().replace(" ", "_")): print("NAMED", k, (r.get("TimeCreated") or "")[:10], r["Name"][:120])
+            f = "/market_data-site/other-market-information-site/Week Market Report"
+            wk = listing("2003-01-01T00:00:00Z", f, f.rsplit("/", 1)[0]); print("STATS weekly by name year", dict(sorted(Counter((re.search(r"20\d\d", r["Name"]) or [None])[0] or "?" for r in wk).items())))
+            for r in wk[:6] + wk[-3:]: print("WKNAME", r["Name"])
+            continue
         if w.startswith("probe:"):
             with requests.Session() as sess:
                 for path in w[6:].split("|"):

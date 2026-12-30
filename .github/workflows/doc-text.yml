@@ -23,4 +23,5 @@ jobs:
       - run: python -u -m collector.doc_text
         env:
           DOC_TEXT_FULL: "1"
-          DOC_SINCE: "2012-01-01T00:00:00Z"
+          DOC_SINCE: "2003-01-01T00:00:00Z"
+          OMP_THREAD_LIMIT: "1"
