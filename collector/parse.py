@@ -138,6 +138,8 @@ def normalize_ngx_dividend_text(text: str) -> str:
     _M="(?:January|February|March|April|May|June|July|August|September|October|November|December)"
     text=re.sub(r"\b([0-3])\s([0-9])(st|nd|rd|th)\b",r"\1\2\3",text)
     text=re.sub(rf"(?i)\b({_M})\s*,?\s+(2)\s?(0)\s?(\d)\s?(\d)\b",lambda m:f"{m.group(1)} {m.group(2)}{m.group(3)}{m.group(4)}{m.group(5)}",text)
+    # Scans turn "th" into stray marks: 14" of August 2020, 14* day of August. Only between a day number and a month, so nothing else can match.
+    text=re.sub(rf"(?i)(?<![\d.,])(\d{{1,2}})\s*[\"“”'‘’`´*°™®^~!?]{{1,3}}\s*(?=,?\s*(?:day\s+)?(?:of\s+)?(?:{MONTHS})\b)",r"\1th ",text)
     # PDF text often splits ordinals from their number: "21 st August 2025", "11 th September"
     text=re.sub(r"(?i)\b(\d{1,2})\s+(st|nd|rd|th)\b(?=\s+(?:day\s+of\s+|of\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December))",r"\1\2",text)
     text=re.sub(r'(\d{1,2})[\u201c\u201d\u2018\u2019"\']+\s*(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)',lambda m:m.group(1)+"th "+m.group(2),text,flags=re.I)
@@ -480,6 +482,8 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
         event.unverified=list(event.unverified)+[f"dividend_per_share: a fraction of a kobo ({float(dps)*100:g} kobo); the naira sign may be missing"]
     try:
         _q=date.fromisoformat(qualification) if qualification else None; _p=date.fromisoformat(payment) if payment else None
+        if _q and _p and _q==_p:
+            event.unverified=list(event.unverified)+[f"qualification_date: {qualification} is also the payment date; one of the two was probably misread"]
         if _q and _p and not (-1<=(_p-_q).days<=150):
             event.unverified=list(event.unverified)+[f"qualification_date: {qualification} is {(_p-_q).days} days from the payment date {payment}; one of the two dates is probably misprinted or misread"]
     except Exception: pass

@@ -380,3 +380,23 @@ def test_production_code_names_no_test_company_or_document():
         code = "\n".join(l for l in (root / f).read_text().splitlines())
         assert not re.search(r"[\"'](?:\d{5})[\"'_]", code), f
         assert not re.search(r"ticker[\"')\]]*\s*(?:==|in)\s*[(\[{]?\s*[\"'][A-Z]{3,}", code), f
+
+
+# ---- found by the unseen sample of Pass 3.8.8 ----
+@pytest.mark.parametrize("mark", ['"', "”", "*", "°", "'", "™", "th"])
+@pytest.mark.parametrize("link", [" of ", " day of ", " "])
+def test_a_scan_mark_after_the_day_does_not_hide_the_date(mark, link):
+    from collector.parse import extract_qualification_date, normalize_ngx_dividend_text
+    t = normalize_ngx_dividend_text(f'Qualification Date Friday, 14{mark}{link}March 2031. Payment Date On Monday, 14{mark} April 2031, dividends will be paid electronically')
+    assert extract_qualification_date(t) == "2031-03-14"
+
+
+def test_a_quoted_number_is_not_turned_into_a_date():
+    from collector.parse import normalize_ngx_dividend_text
+    assert "12th" not in normalize_ngx_dividend_text('Resolution "12" was passed. May 2031 is the next meeting.')
+
+
+def test_qualifying_and_payment_on_one_day_is_held():
+    from collector.parse import parse_dividend_pdf
+    e = parse_dividend_pdf("KOLA PLC hereby announces as follows: A Final Dividend of N1.40 per 50 kobo ordinary share, subject to withholding tax, will be paid to shareholders on the Register. Qualification Date 14 April 2031 Payment Date 14 April 2031", "https://x/1.pdf", "KOLA PLC-CORPORATE ACTION ANNOUNCEMENT", "KOLA")
+    assert any("also the payment date" in u for u in e.unverified) and e.confidence == "review"
