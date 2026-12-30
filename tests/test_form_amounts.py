@@ -1,0 +1,33 @@
+"""Amounts on the one-page NGX form and amounts proved by their words. Invented companies only."""
+import unittest
+from collector.parse import parse_dividend_pdf
+
+F = "BLUE KITE FOODS PLC Closure of Register - Year Ended 31 December 2014 {} Proposed Bonus: Nil Qualification Date: 13th May, 2015 Closure Date: 14th May 2015 AGM Date: 11th June, 2015 Payment Date: 12th June 2015"
+A = "BLUE KITE FOODS PLC hereby announce as follows: Proposed Dividend A Final Dividend of {} per ordinary share of 50 kobo each, subject to appropriate withholding tax and approval will be paid to shareholders whose names appear in the Register of Members as at the close of business on 12th July 2024. Proposed Bonus Nil Qualification Date 12th July 2024 Payment Date On 31st July 2024, dividends will be paid electronically"
+
+
+def read(t): return parse_dividend_pdf(t, "https://x/1_BLUE_KITE.pdf", "BLUE KITE FOODS PLC CORPORATE ACTION", "BLUEKITE")
+
+
+class Forms(unittest.TestCase):
+    def test_read(self):
+        for box, want in {"Proposed Dividend: 75k": .75, "PROPOSED DIVIDEND - 3.5KOBO": .035, "DIVIDEND (Final):- 660k": 6.6, "Proposed Dividend: N0.15k (Fifteen Kobo)": .15, "Proposed Distribution: ₦10/unit": 10, "2. Proposed Dividend: 35k 3.": .35}.items():
+            e = read(F.format(box)); self.assertEqual((e.dividend_per_share, e.currency), (want, "NGN"), box)
+
+    def test_left_alone(self):
+        for box in ("Proposed Dividend: Nil", "Proposed Dividend: N190.31 MILLION", "Proposed Dividend: 0.075k", "Proposed Dividend: 75", "Proposed Dividend: to be advised", "Proposed Dividend: 2013", "Total dividend 75k paid last year"):
+            e = read(F.format(box)); self.assertEqual(e.dividend_per_share, 0, box)
+
+    def test_two_boxes_are_two_amounts(self):
+        e = read(F.format("DIVIDEND (Interim):- 5k DIVIDEND (Final):- 20k")); self.assertTrue(e.dividend_per_share == 0 or e.unverified or e.confidence == "review")
+
+    def test_words_prove_the_unit(self):
+        for t, want in {"2.00 (Two Naira)": 2.0, "0.75 (Seventy-Five Kobo)": .75, "twenty-five (25) kobo": .25}.items():
+            self.assertEqual(read(A.format(t)).dividend_per_share, want, t)
+
+    def test_words_that_disagree_prove_nothing(self):
+        for t in ("2.00 (Three Naira)", "0.75 (Seventy Kobo)", "2.00"):
+            e = read(A.format(t)); self.assertTrue(e.dividend_per_share == 0 or e.unverified or e.confidence == "review", (t, e.dividend_per_share, e.confidence))
+
+
+if __name__ == "__main__": unittest.main()

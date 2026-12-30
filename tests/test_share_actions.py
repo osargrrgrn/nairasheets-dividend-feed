@@ -32,7 +32,7 @@ class Ratios(unittest.TestCase):
             "1 for 5": (1, 5), "One (1) for Ten (10)": (1, 10), "one (1) new ordinary share of 50 kobo each for every five (5) ordinary shares": (1, 5),
             "One New Ordinary Share for every thirty-three existing Ordinary Shares": (1, 33), "One (1) ordinary share for everyone (1) ordinary share held": (1, 1),
             "on the of 17'* July, 2020, in the proportion of one (1) share for every four (4) shares": (1, 4), "to N9,000,000,000 i.e., Two bonus shares for every 1 share held": (2, 1),
-            "3 new shares for every 2 shares": (3, 2)}.items():
+            "3 new shares for every 2 shares": (3, 2), "A Bonus share of 1:8 to Members": (1, 8)}.items():
             self.assertEqual(S.ratio(t), want, t)
 
     def test_not_ratios(self):
@@ -147,6 +147,13 @@ class Names(unittest.TestCase):
         r = weekly("PRICE ADJUSTMENT 1 Silver Oak Plc 06/11/2020 N8.00 NIL 1 for 7 N7.00")
         self.assertEqual(r[0]["ex"], "2020-06-11")
         self.assertEqual(weekly("PRICE ADJUSTMENT 1 Silver Oak Plc 01/02/2020 N8.00 NIL 1 for 7 N7.00")[0]["ex"], "")
+
+
+class Coverage(unittest.TestCase):
+    def test_a_wrongly_named_report_is_not_cover_and_a_gap_is_shown(self):
+        from collector.share_action_build import gaps, weeks
+        w = weeks([[W.format("05-06-2020"), "2020-06-05", True, False], [W.format("12-06-2020"), "2020-06-12", True, False], [W.format("12-06-2019"), "2020-06-12", True, False], [W.format("03-07-2020"), "2020-07-03", True, False], ["A PLC-X.pdf", "2020-07-03", False, True]])
+        self.assertEqual([str(x) for x in w], ["2020-06-05", "2020-06-12", "2020-07-03"]); self.assertEqual([(str(a), str(b)) for a, b in gaps(w)], [("2020-06-12", "2020-07-03")])
 
 
 if __name__ == "__main__":

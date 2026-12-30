@@ -98,6 +98,8 @@ def ratios(text, kind="BONUS"):
         if new and held: hits.append((m.start(), new, held))
     for m in re.finditer(rf"{NUM}{OF_SHARES}\s*(?:(?:new|bonus|additional|ordinary|shares?|units?)\s+){{0,4}}for\s+{NUM}", t, re.I):
         hits.append((m.start(), number(m[1]), number(m[2])))
+    for m in re.finditer(r"\bbonus\s+(?:shares?\s+|issue\s+){0,2}(?:of\s+)?(\d{1,2})\s?:\s?(\d{1,3})\b(?!\s*(?:am|pm|:))", t, re.I):   # "a bonus share of 1:8"
+        hits.append((m.start(), int(m[1]), int(m[2])))
     return list(dict.fromkeys((n, h) for _, n, h in sorted(hits) if n and h and 0 < n <= 100 and 0 < h <= 200))
 
 
@@ -354,7 +356,7 @@ def filing(name, text, filed):
     else: return out
     # "... be capitalised ... and appropriated to members in the proportion of one share for every six": the ratio can be a long sentence away from "bonus"
     for m in re.finditer(r"(?i)\bbonus\b|\bin\s+(?:the\s+)?proportion\s+of\b|\b(?:ratio|basis)\s+of\b|\bbeing\s+(?=\d+\s+new\s+shares)", t):
-        if m[0].lower() != "bonus" and (not re.search(talks, t[max(0, m.start() - 1500):m.start()]) or re.search(r"(?i)\brights?\s+(?:issue|offer)|re-?construct|consolidat\w+\s+of\s+(?:every|the)", t[max(0, m.start() - 400):m.end() + 200])): continue
+        if m[0].lower() != "bonus" and (not re.search(talks, t[max(0, m.start() - 1500):m.end() + 700]) or re.search(r"(?i)\brights?\s+(?:issue|offer)|re-?construct|consolidat\w+\s+of\s+(?:every|the)", t[max(0, m.start() - 400):m.end() + 200])): continue
         w = t[max(0, m.start() - 170):m.end() + 420]
         r = ratio(t[m.start():m.end() + 330]) or ratio(t[max(0, m.start() - 170):m.end() + 40])
         if not r or r[0] > max(20, r[1]): continue

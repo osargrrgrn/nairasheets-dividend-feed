@@ -104,7 +104,32 @@ def normalize_number_words(text: str) -> str:
     text=re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+naira\b(?!\s+\w*\s*kobo)",naira_only,text)
     def kobo_only(m):
         n=words_to_int(m.group("n")); return f"{n} kobo" if n is not None else m.group(0)
-    return re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+kobo\b",kobo_only,text)
+    # "twenty-five (25) kobo": the figure and the words say the same thing twice. Only when they agree.
+    def said_twice(m):
+        n=words_to_int(m.group("n")); return f"{n} {m.group('u')}" if n is not None and n==float(m.group("d")) else m.group(0)
+    text=re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s*\(\s*(?P<d>\d{{1,3}}(?:\.0+)?)\s*\)\s*(?P<u>kobo)\b",said_twice,text)
+    text=re.sub(rf"(?i)\b(?P<n>{_NUMWORDS})\s+kobo\b",kobo_only,text)
+    # "2.00 (Two Naira) per share", "0.75 (Seventy-Five Kobo)": no naira sign, but the words in brackets settle the unit. Only when they agree exactly.
+    def proven(m):
+        d=float(m.group("d")); w=float(m.group("nn")) if m.group("nn") else float(m.group("kk"))/100
+        return f"N{m.group('d')} ({m.group('w')})" if abs(d-w)<1e-9 else m.group(0)
+    return re.sub(r"(?<![\w₦$.,])(?P<d>\d{1,3}\.\d{2})\s*\(\s*(?P<w>N(?P<nn>\d{1,3}(?:\.\d{2})?)|(?P<kk>\d{1,3}) kobo)\s*(?:only)?\s*\)",proven,text)
+
+# The one-page NGX form: "Proposed Dividend: 75k", "DIVIDEND (Final):- 660k", "PROPOSED DIVIDEND - 3.5KOBO", "Proposed Distribution: ₦10/unit". There is no "per share", because the
+# box is the amount per share. It is read only when the box holds one amount and nothing else, so a total, a second amount or a comment is never taken for it.
+FORM_NEXT=r"(?:proposed|bonus|qualification|closure|closing|register|agm\b|annual|payment|date|period|dividend|total|\d\s?\.\s|$)"
+FORM_AMOUNT=re.compile(rf"(?i)\b(?:proposed\s+|final\s+|interim\s+)*(?:dividend|distribution)\s*(?:\(\s*(?:final|interim|proposed)[^)]{{0,14}}\)\s*)?(?:[:\-–—]\s*){{1,3}}(?:(?P<cur>₦|NGN|N)\s*)?(?P<v>\d{{1,4}}(?:\.\d{{1,4}})?)(?!\d|\.\d)\s*(?P<u>kobo\b)?\s*(?:/\s?unit|/\s?share)?\s*(?:\(\s*(?P<w>[^)]{{1,40}})\)\s*)?\.?\s*(?={FORM_NEXT})")
+
+def form_amounts(text):
+    """[(naira per share, span)] from the boxes of an NGX form."""
+    out=[]
+    for m in FORM_AMOUNT.finditer(text):
+        v=float(m.group("v"))
+        if m.group("cur"): naira=v
+        elif m.group("u") and v>=1: naira=v/100
+        else: continue          # no unit, or a part of a kobo: which unit was meant is not certain
+        out.append((naira,m.span(),m.span("v"),m.group(0)))
+    return out
 
 NAIRA_WITH_KOBO_SUFFIX=re.compile(r"(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})\s*kobo\b(?=\s+per\b)|(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})kobo\b(?=\s*(?:\(|,|;|subject\b|will\b|per\b|for\b|\.))",re.I)
 
@@ -311,6 +336,7 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=
             add("USD",float(m.group(1)),126,window,m.group(0),m.span(),m.span(1))
         for score,pattern in usd_patterns:
             for m in re.finditer(pattern,window,re.I|re.S): add("USD",float(m.group(1))/100.0,score,window,m.group(0),m.span(),m.span(1))
+        for v,sp,ap,said in form_amounts(window): add("NGN",round(v,6),121,window,said,sp,ap)
     if not candidates: return "",None
     candidates.sort(key=lambda item:item[0],reverse=True); top,currency,value=candidates[0]
     comp=dividend_components(windows)
