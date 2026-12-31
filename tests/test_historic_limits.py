@@ -45,6 +45,10 @@ class Reading(unittest.TestCase):
     def test_dividend_with_last_years_figure(self):
         for t in ("a final dividend of N7.50 per share (2032: N6.00)", "dividend of 25 kobo per ordinary share", "The directors propose 30 kobo per share (2033: 20 kobo)"): self.assertTrue(h.PAID.search(t), t)
         self.assertFalse(h.PAID.search("Earnings per share 25 kobo. No dividend."))
+    def test_results_form_keeps_both_years(self):
+        form = "ZENDA PLC\nCash at End of the Year   5   4\nCORPORATE ACTION\nProposed Bonus     Nil   Nil\nProposed Dividend     N1.40 per share    N1.20 per share\nClosure Date    08/04/33     10/04/32\nDate of Payment    17/05/33    11/05/32\nAGM Date   16/05/33   10/05/32"
+        got = h.result_form(["cover", form]); self.assertIn("Closure Date  08/04/33  10/04/32", got); self.assertIn("Date of Payment  17/05/33  11/05/32", got)
+        self.assertEqual(h.result_form(["Dividend policy\nThe board decides."]), [])
     def test_only_the_pages_that_matter_are_turned_into_text(self):
         import sys, types; from unittest import mock; seen = []
         a = types.SimpleNamespace(convert_from_path=lambda f, dpi, first_page, last_page: seen.append(first_page) or ["x"]); b = types.SimpleNamespace(image_to_string=lambda *x, **k: "read")

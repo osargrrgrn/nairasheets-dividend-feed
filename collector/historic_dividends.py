@@ -51,6 +51,15 @@ PAID = re.compile(r"(?i)\bdividends?\b[^.;]{0,160}?(?:\b\d+(?:\.\d+)?\s*k(?:obo)
 FRONT, BACK = 30, 12
 
 
+def result_form(pages):
+    """The exchange's old results form ends with the corporate action: dividend, closure of register and payment, this year's column next to last year's. Kept line by line, because the columns carry the meaning."""
+    for page in pages:
+        ls = [re.sub(r"\s{2,}", "  ", l).strip()[:200] for l in page.splitlines() if l.strip()]
+        for i, l in enumerate(ls):
+            if re.match(r"(?i)(?:proposed\s+|final\s+|interim\s+)?dividends?\b|(?:proposed\s+)?bonus\b|corporate\s+actions?\b", l) and any(re.match(r"(?i)(?:closure|closing|clo\w*\s+date|register|qualification)", x) for x in ls[i:i + 9]) and any(re.search(r"(?i)payment", x) for x in ls[i:i + 14]): return ls[max(0, i - 3):i + 18]
+    return []
+
+
 def picked_pages(pdf, texts):
     """A scanned annual report has its dividend words in the directors' report near the front and its five-year summary near the end. Only those pages are turned into text, one at a time."""
     import pytesseract
@@ -98,7 +107,7 @@ def _report(r):
         from .evidence_run import around
         flat = re.sub(r"\s+", " ", t); rows = summaries(pages); none = [re.sub(r"\s+", " ", m[0]).strip()[:320] for m in NONE_PAID.finditer(flat)][:4]
         if len(t.strip()) < 300: return "FAILED", dict(name=name, url=url, why="no text, even after reading the pictures")
-        return "BOOK", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], pages=keep[:3], summary=rows, none=none, paid=around(flat, PAID, 120, 160, 5), scan=scan, sheets=len(pages))
+        return "BOOK", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], pages=keep[:3], summary=rows, none=none, paid=around(flat, PAID, 120, 160, 5), scan=scan, sheets=len(pages), form=result_form(pages), head=[l.strip()[:120] for l in t.splitlines() if l.strip()][:8])
     except Exception as exc: return "FAILED", dict(name=name, url=url, why=repr(exc)[:100])
 
 
@@ -139,6 +148,12 @@ def books_only():
     except OSError: return False
 
 
+def filed_before():
+    """A line "before 2019-01-01" in the trigger file leaves out the annual reports filed from that day on."""
+    try: return next((l[7:].strip() for l in open("data/historic_dividends_trigger.txt").read().split("\n")[1:] if l.startswith("before ")), "9")
+    except OSError: return "9"
+
+
 def other_notices(known):
     """Every filing whose title does not rule it out and which the share-action reader does not already cover."""
     from . import sharepoint_index as sp
@@ -166,6 +181,7 @@ def main():
             n = r.get("Name") or ""; k = "_" + re.sub(r"[^A-Z0-9]+", "_", n.upper()) + "_"
             if n.lower().endswith(".pdf") and ANNUAL.search(k) and not NOT_ANNUAL.search(k): books.append((n, sp._to_url(r["ServerRelativeUrl"]), (r.get("TimeCreated") or "")[:10]))
     books = [b for i, b in enumerate(sorted(set(books), key=lambda b: b[1])) if i % shards == shard]
+    books = [b for b in books if (b[2] or "0") < filed_before()]
     print("JOBS", shard, len(mine), len(books), flush=True)
     if books_only(): mine = []
     with ProcessPoolExecutor(int(os.environ.get("READERS", "4")), initializer=guard) as ex:
