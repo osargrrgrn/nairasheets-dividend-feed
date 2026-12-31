@@ -8030,7 +8030,7 @@
    "effectiveDate": "2022-03-30",
    "sharesBefore": 38574466082,
    "sharesAfter": 12858155360,
-   "fractions": "",
+   "fractions": "ROUND_UP",
    "exchangeAdjusted": false,
    "exchangePriceMatches": null,
    "approvalFrom": "exchange_listing",
@@ -8088,8 +8088,14 @@
     ]
    },
    "stage": "CONFIRMED",
-   "fractionReason": "no paper found that states a rule",
-   "fractionSources": []
+   "fractionReason": "",
+   "fractionSources": [
+    {
+     "document": "Project-Alert-Scheme-Document-Approved-by-the-SEC.pdf",
+     "url": "https://www.greenwichbankgroup.com/wp-content/uploads/2023/05/Project-Alert-Scheme-Document-Approved-by-the-SEC.pdf",
+     "words": "Rounding Up of Fractional Shares Post Reconstruction - Prior to the Reconstruction becoming effective, those Wema Bank shareholders holding shares that will result in fractional shares in the Retention Shares will have their shares rounded up. f"
+    }
+   ]
   },
   {
    "issuer": "ZICHIS",

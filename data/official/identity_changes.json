@@ -96,9 +96,20 @@
   "lastDay": "2023-11-17",
   "sameShares": false,
   "name": "CONSOLIDATED HALLMARK HOLDINGS PLC",
-  "class": "NOT_PROVEN",
-  "ratio": null,
-  "papers": []
+  "class": "HOLDING_COMPANY",
+  "ratio": [
+   1,
+   1
+  ],
+  "papers": [
+   {
+    "document": "36946_CONSOLIDATED_HALLMARK_INSURANCE_PLC _NOTICES_OF_COURT_.pdf",
+    "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/36946_CONSOLIDATED_HALLMARK_INSURANCE_PLC%20_NOTICES_OF_COURT_.pdf",
+    "filed": "2022-10-18",
+    "words": "the 10,840,000,000 (Ten Billion Eight Hundred and Forty Million) ordinary shares of 50 kobo each in the issued and paid-up share capital of the Company and held by the shareholders be and are hereby transferred to Consolidated Hallmark Holdings Plc (“the Holdco”) in exchange for the allotment of 10,840,000,000 (Ten Billion Eight Hundred and Forty Million) ordinary shares of 50 kobo each in the share capital of the Ho",
+    "equal": true
+   }
+  ]
  },
  {
   "old": "CUSTODYINS",

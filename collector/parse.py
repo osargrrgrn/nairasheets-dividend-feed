@@ -170,7 +170,7 @@ def stated_amounts(text):
     return out
 
 # "a final dividend of 40k ... out of which 6k had been paid": what this notice pays is the rest.
-PART_PAID=re.compile(rf"(?i)out\s+of\s+which\s+(?:an?\s+interim\s+(?:dividend\s+)?(?:of\s+)?)?{_MONEY}[^.;]{{0,60}}?\s(?:had|has|have|was|were)\s+(?:already\s+|earlier\s+|since\s+)?(?:been\s+)?paid")
+PART_PAID=re.compile(rf"(?i)out\s+of\s+which\s+(?:an?\s+interim\s+(?:dividend\s+)?(?:of\s+)?)?{_MONEY}(?:[^.;]|\.(?=\d)){{0,60}}?\s(?:had|has|have|was|were)\s+(?:already\s+|earlier\s+|since\s+)?(?:been\s+)?paid")
 def rest_to_pay(text,total):
     """(rest, True when the notice also writes the rest itself) or None."""
     m=PART_PAID.search(text)
@@ -327,7 +327,7 @@ def amount_not_this_dividend(window,start):
     if NOMINAL_VALUE_BEFORE.search(before): return True
     # "a full year dividend of N5.50 per share comprising an interim of N1.50 paid in August and a final of N4.00": the year's total
     if re.search(r"(?i)full[\s-]*year\s+(?:dividend|distribution)\s+of\s*(?:₦|NGN|N)?\s*$",before) and re.search(r"(?i)^[^.;]{0,20}(?:\.\d[^.;]{0,60})?\s(?:comprising|consisting\s+of|made\s+up\s+of|being)\b",window[start:start+130]): return True
-    if any(m.start()<=start<m.end() for m in PAID_CLAUSE_AFTER.finditer(window)): return True
+    if any(m.start()<=start<m.end() and not re.search(r"(?i)out\s+of\s+which",window[start:m.end()]) for m in PAID_CLAUSE_AFTER.finditer(window)): return True
     cut=max(before.rfind("."),before.rfind(";"))
     return bool(NOT_THIS_DIVIDEND.search(before[cut+1:] if cut>=0 else before))
 
@@ -543,6 +543,7 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); info={}; currency,dps=infer_currency_and_dps(text,doc_type,None,info)
     _rest=rest_to_pay(text,float(dps)) if dps and currency=="NGN" else None
     if _rest: dps,info['rest']=_rest[0],_rest
+    elif dps and re.search(r"(?i)out\s+of\s+which[^;]{0,90}\bpaid\b",text): info['part']=True
     if _ks and _kobo_suffix_needs_review(_ks): info['kobo_suffix']=_ks.group(0)
     # "N45 Kobo": forty-five naira or forty-five kobo. The document does not say, so neither do we.
     _ik=re.search(r"(?i)(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+)\s*k(?:obo)?\b(?!\s*each)",_orig)
@@ -565,6 +566,7 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     if info.get('conflict'): event.unverified=[f"dividend_per_share: competing amounts {info['conflict']}"]
     if info.get('unit') and dps and abs(info['unit'][0]-float(dps))<1e-9: event.unverified=list(event.unverified)+["dividend_per_share: "+info['unit'][1]]
     if info.get('rest'): event.unverified=[u for u in event.unverified if not u.startswith("dividend_per_share: competing")]+([] if info['rest'][1] else [f"dividend_per_share: worked out as the total less the part the notice says was already paid"])
+    if info.get('part'): event.unverified=list(event.unverified)+["dividend_per_share: the notice says part of the amount was already paid, and how much is left is not clear"]
     _said=words_against_figure(_orig,dps)
     if _said: event.unverified=list(event.unverified)+[f"dividend_per_share: '{_said}': the amount in words disagrees with the figure"]
     if info.get('ocr_eight'): event.unverified=list(event.unverified)+[f"dividend_per_share: OCR read '{info['ocr_eight']}'; the leading 8 is taken as the naira sign"]

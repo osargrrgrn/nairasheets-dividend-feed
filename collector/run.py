@@ -35,6 +35,7 @@ STATE = ROOT / "collector_state.json"
 ARCHIVE = ROOT / "disclosure_archive.json"
 FEED = DOCS / "dividends.csv"
 PENDING_FEED = DOCS / "pending_dividends.csv"
+ENTITLEMENTS_SINCE = "2024-01-01"      # the feed's first year; earlier years are built separately (collector.history)
 
 # Patch 21: never re-download the entire archive on every run.
 # New PDFs are always processed immediately. Older unresolved documents are
@@ -965,6 +966,10 @@ def main():
     from .assemble import assemble, document_labels, held_list, load as load_readings, make_reading, save as save_readings
     readings = load_readings()
 
+    if os.environ.get("REBUILD_FROZEN") != "1" and os.environ.get("DISCOVER_GAPS") == "1":
+        from .gap_discovery import discover_for_gaps
+        discovered = list(discovered) + discover_for_gaps(set(readings) | {i["url"] for i in discovered} | {u for u, st in processed.items() if st == "not_dividend"})
+
     for item in discovered:
         url = item["url"]
         title = item.get("title", "")
@@ -972,7 +977,7 @@ def main():
         if is_high_value_unprocessed(item, processed):
             priority_recheck_count += 1
 
-        if title_is_strongly_irrelevant(title, url):
+        if item.get("source") != "exchange_list_gap" and title_is_strongly_irrelevant(title, url):
             rejected_non_dividend += 1
             continue
 
@@ -1006,11 +1011,13 @@ def main():
             if is_revision_notice(title, provisional.dividend_per_share):
                 # A change, postponement or cancellation notice: read it, store what it says, and apply it to the event it is about.
                 readings[url] = make_reading(provisional, record_notice(url, title, provisional.ticker, text))
+                if item.get("filed"): readings[url]["filed"] = item["filed"][:10]
                 processed[url] = "revision"
                 continue
 
             # What this document says by itself, before anything is borrowed. The dividends are built from these records only (collector.assemble).
             readings[url] = make_reading(provisional)
+            if item.get("filed"): readings[url]["filed"] = item["filed"][:10]
 
             if is_obvious_statement_noise(title, provisional, text):
                 rejected_statement_noise += 1
@@ -1271,6 +1278,12 @@ def main():
     # unless a reading now covers the same issuer, currency and qualification or payment date.
     save_readings(readings)
     _published, _held = assemble(readings.values())
+    # The exchange's own list settles what the documents leave open. A dividend whose amount and register day are official but whose payment day is not goes to its own file:
+    # the published feed keeps its contract that every row can be paid on a stated day.
+    from .official_check import exchange_state, settle
+    _done, _waiting, _held = settle(list(readings.values()), _published, _held, open_days=None, since=ENTITLEMENTS_SINCE)
+    for e in _done + _waiting: e["event_id"] = make_event_id(e["ticker"], e["company"], e["qualification_date"], e["payment_date"], e["dividend_per_share"], e["dividend_type"])
+    _published = _published + _done
     _known = {(r["ticker"], r["currency"], d) for r in readings.values() for d in (r["qualification_date"], r["payment_date"]) if d}
 
     def _legacy(row):
@@ -1351,6 +1364,8 @@ def main():
     review = sorted(({"url": u, "title": readings[u].get("source_title", ""), "reason_codes": review_reason_codes(SimpleNamespace(**{"registrar": "", **readings[u]}), []), "errors": [], "parsed": readings[u], "classification": "review"}
                      if u in labels else i for u, i in {**noted, **{u: None for u, l in labels.items() if processed.get(u) == "review"}}.items() if u not in labels or processed.get(u) == "review"), key=lambda i: i.get("url") or "")
     write_csv(PENDING_FEED, merged_pending, with_provenance=True)
+    from .entitlements import write as write_entitlements
+    write_entitlements(DOCS, merged, _published, _waiting, exchange_state)
 
     (ROOT / "review_queue.json").write_text(
         json.dumps(review, indent=2, ensure_ascii=False),
