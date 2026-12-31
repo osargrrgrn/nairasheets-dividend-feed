@@ -2,15 +2,15 @@
   "method": "patch_51_sharepoint_index",
   "abokiforex": {
     "status": 200,
-    "detail_pages_found": 83,
-    "detail_pages_completed": 83,
-    "new_pdfs": 0,
+    "detail_pages_found": 89,
+    "detail_pages_completed": 89,
+    "new_pdfs": 10,
     "errors": []
   },
   "sharepoint_index": {
     "since": "2025-01-01T00:00:00Z",
     "pages": 2,
-    "files_seen": 6404,
+    "files_seen": 6418,
     "dividend_like": 587,
     "already_known": 586,
     "irrelevant": 1,
@@ -30,10 +30,63 @@
     "filtered_before_parser": 266,
     "eligible_candidates": 0,
     "new_pdfs": 0,
-    "errors": [],
+    "errors": [
+      "ReadTimeout(ReadTimeoutError(\"HTTPSConnectionPool(host='naijaticker.com', port=443): Read timed out. (read timeout=9)\"))"
+    ],
     "benchmark_candidates": 0
   },
-  "total_new_pdfs": 0,
-  "elapsed_seconds": 41.55,
-  "results": []
+  "total_new_pdfs": 10,
+  "elapsed_seconds": 42.6,
+  "results": [
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/209_STATEMENT_OF_EARNING_FORCAST_FOR_QUARTER_1_2027.pdf",
+      "title": "STATEMENT OF EARNING FORCAST FOR QUARTER 1 2027",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48584_ECOBANK_TRANSNATIONAL_INCORPORATED-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
+      "title": "ECOBANK TRANSNATIONAL INCORPORATED- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48587_BERGER_PAINTS_NIGERIA_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
+      "title": "BERGER PAINTS NIGERIA PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48593_FIRST_HOLDCO_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
+      "title": "FIRST HOLDCO PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48594_BUA_FOODS_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
+      "title": "BUA FOODS PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48596_LIVINGTRUST_MORTGAGE_BANK_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
+      "title": "LIVINGTRUST MORTGAGE BANK PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/48597_ARADEL_HOLDINGS_PLC-_NOTICES_OF_BOARD_MEETING_(BM)_-_NOTICE_BOARD_MEETING_(BM)_DECEMBER_2026.pdf",
+      "title": "ARADEL HOLDINGS PLC- NOTICES OF BOARD MEETING (BM) - NOTICE BOARD MEETING (BM) DECEMBER 2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/61_NOTIFICATION_OF_DIRECTOR_DEALING_EMMANUEL_OMUOJINE.31.12.2026.pdf",
+      "title": "NOTIFICATION OF DIRECTOR DEALING EMMANUEL OMUOJINE.31.12.2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/61_NOTIFICATION_OF_DIRECTOR_DEALING_OKECHUKWU_ASHIEGBU.31.12.2026.pdf",
+      "title": "NOTIFICATION OF DIRECTOR DEALING OKECHUKWU ASHIEGBU.31.12.2026",
+      "source": "abokiforex_listing"
+    },
+    {
+      "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/CORNERSTONE_PLC_-_COMPLETION_OF_ACQUISITION_OF_AIICO_INSURANCE_PLC.pdf",
+      "title": "CORNERSTONE PLC - COMPLETION OF ACQUISITION OF AIICO INSURANCE PLC",
+      "source": "abokiforex_listing"
+    }
+  ]
 }
