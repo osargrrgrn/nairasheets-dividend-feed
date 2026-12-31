@@ -1,0 +1,13 @@
+{
+  "_comment": "OLD -> NEW NGX trading symbols, parsed from NGX change-of-symbol filings. Auto-generated.",
+  "_last_updated": "2026-12-29",
+  "_sources": [
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/16248_NEWREST_ASL_CHANGE_OF_NAME__CORPORATE_ACTIONS_JANUARY_2017.pdf",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/31379_WAPIC_INSURANCE_PLC-NOTICE_OF_CHANGE_OF_NAME_-_WAPIC_I.pdf",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/43129_FBN_HOLDINGS_PLC-FIRST_HOLDCO_PLC_-_CHANGE_OF_NAME_NOTIFICATION_CORPORATE_ACTIONS_FEBRUARY_2025.pdf",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/43662_IKEJA_HOTEL_PLC-IHPLC-_NOTIFICATION_OF_COMPANY_SECRETARY_CHANGE_OF_NAME_CORPORATE_ACTIONS_APRIL_2025.pdf",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/47447_HBM_NIGERIA_PLC-NOTICE_OF_CHANGE_IN_TRADING_SYMBOL_CORPORATE_ACTIONS_JULY_2026.pdf",
+    "https://doclib.ngxgroup.com/Financial_NewsDocs/ACCESS_HOLDINGS_-_NOTIFICATION_ON_CHANGE_OF_NAME_OF_MEGATECH_INSURANCE_BROKERS_LTD.pdf"
+  ],
+  "WAPCO": "HBMNG"
+}

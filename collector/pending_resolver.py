@@ -1,3 +1,4 @@
+import os
 """
 collector/pending_resolver.py — Patch 45 (Tiered Publication Rules)
 
@@ -297,9 +298,11 @@ def _conflicting_values(rows, field):
 
 def _merge_component(rows):
     """Build one merged row, taking the best value for each field."""
+    from .reconcile import flagged_fields
     ranked = sorted(
         rows,
         key=lambda row: (
+            "dividend_per_share" in flagged_fields(row),  # a record that does not itself state the amount never leads
             _get_tier(row),  # Lower tier number = higher quality
             -source_strength(row.get("source_title", "")),
             -sum(bool(row.get(field)) for field in MERGE_FIELDS),
@@ -316,18 +319,16 @@ def _merge_component(rows):
             if field in DATE_FIELDS:
                 dates = [v for v in conflict if v]
                 if len(dates) > 1:
-                    # Allow if dates are within 3 days of each other
+                    # Two documents give different dates. Never pick the earliest or the latest: that quietly invents a date no document states.
+                    # Use a date only when the strongest source(s) agree on one value; otherwise hold the event for review.
                     try:
-                        from datetime import date
-                        parsed = [date.fromisoformat(d) for d in dates]
-                        if max(parsed) - min(parsed) > __import__('datetime').timedelta(days=3):
+                        best = max(source_strength(r.get("source_title", "")) for r in rows if r.get(field))
+                        top = {r.get(field) for r in rows if r.get(field) and source_strength(r.get("source_title", "")) == best}
+                        if len(top) == 1:
+                            merged[field] = next(iter(top))
+                        else:
                             conflicts.append(field)
                             continue
-                        # Use earliest date for qualification, latest for payment
-                        if field == "qualification_date":
-                            merged[field] = min(dates)
-                        else:
-                            merged[field] = max(dates)
                     except Exception:
                         conflicts.append(field)
                         continue
@@ -341,11 +342,8 @@ def _merge_component(rows):
                     merged[field] = row.get(field)
                     break
 
-    statuses = [(row.get("status") or "").lower().strip() for row in rows]
-    if "approved" in statuses:
-        merged["status"] = "approved"
-    elif "declared" in statuses:
-        merged["status"] = "declared"
+    from .reconcile import merged_status
+    merged["status"] = merged_status(rows) or merged.get("status", "")
 
     return merged, conflicts
 
@@ -415,6 +413,19 @@ def resolve_pending_events(pending_rows, published_rows=None):
             remaining.extend(component)
             continue
 
+        # A value a reader flagged as unverified (borrowed, misread, implausible dates) must not be promoted on the strength of that same flagged row.
+        # It may be promoted only if another row in the cluster gives the same value without flagging that field.
+        from .reconcile import flagged_fields as _flagged_fields
+        _unconfirmed = []
+        for _f in {f for r in component for f in _flagged_fields(r)}:
+            _same = [r for r in component if r.get(_f) and r.get(_f) == merged.get(_f)]
+            if _same and all(_f in _flagged_fields(r) for r in _same):
+                _unconfirmed.append(_f)
+        if _unconfirmed:
+            blocked_safety += 1
+            remaining.extend(component)
+            continue
+
         currency = _currency(merged)
         amount = _float(merged.get("dividend_per_share"))
 
@@ -451,6 +462,10 @@ def resolve_pending_events(pending_rows, published_rows=None):
 
         # Tier 1 and 2: publish with single source if complete
         # Tier 3: already handled above (needs multi-source)
+        if _ticker(merged) in (os.environ.get("TRACE_TICKERS") or "").split(","):
+            for _r in component:
+                print("TRACE PROMOTE %s %s %s %s %s %s" % (_ticker(_r), _r.get("dividend_per_share"), _r.get("currency"), _r.get("dividend_type"), _r.get("qualification_date"), (_r.get("source_url") or "")[-70:]), flush=True)
+            print("TRACE PROMOTE -> %s %s %s" % (merged.get("dividend_per_share"), merged.get("currency"), merged.get("dividend_type")), flush=True)
         merged["confidence"] = "high" if best_tier == 1 else "medium"
         merged["resolution"] = f"tier{best_tier}_auto_publish"
         # Ensure numeric types

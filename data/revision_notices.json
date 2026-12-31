@@ -1,0 +1,37 @@
+{
+ "https://doclib.ngxgroup.com/Financial_NewsDocs/42512_OKOMU_OIL_PALM_PLC.-CHANGE_IN_THE_PROPOSED_INTERIM_DIVIDEND_PAYMENT_DATE_CORPORATE_ACTIONS_OCTOBER_2024.pdf": {
+  "cancelled": false,
+  "new_payment": "2024-11-21",
+  "old_payment": "2024-11-18",
+  "ticker": "OKOMUOIL",
+  "title": "OKOMU OIL PALM PLC.-CHANGE IN THE PROPOSED INTERIM DIVIDEND PAYMENT DATE CORPORATE ACTIONS OCTOBER 2024"
+ },
+ "https://doclib.ngxgroup.com/Financial_NewsDocs/43453_AFRICA_PRUDENTIAL_PLC-CHANGE_IN_ANNUAL_GENERAL_MEETING_DATE_AND_AGENDA_CORPORATE_ACTIONS_MARCH_2025.pdf": {
+  "cancelled": false,
+  "new_payment": "2025-04-07",
+  "old_payment": "",
+  "ticker": "AFRIPRUD",
+  "title": "AFRICA PRUDENTIAL PLC-CHANGE IN ANNUAL GENERAL MEETING DATE AND AGENDA CORPORATE ACTIONS MARCH 2025"
+ },
+ "https://doclib.ngxgroup.com/Financial_NewsDocs/PRESCO_-_CHANGE_OF_DATE_OF_AGM.pdf": {
+  "cancelled": false,
+  "new_payment": "",
+  "old_payment": "",
+  "ticker": "PRESCO",
+  "title": "PRESCO - CHANGE OF DATE OF AGM"
+ },
+ "https://doclib.ngxgroup.com/Financial_NewsDocs/Transcorp_Project_Lead_Revised_Explanatory_Note_Updated.pdf": {
+  "cancelled": false,
+  "new_payment": "2024-05-28",
+  "old_payment": "",
+  "ticker": "TRANSCORP",
+  "title": "Transcorp Project Lead Revised Explanatory Note Updated"
+ },
+ "https://doclib.ngxgroup.com/Listings-site/corporate-disclosure-site/Documents/INDUSTRIAL_AND_MEDICAL_GASES_PLC_AMENDED_NOTICE_OF_AGM_.pdf": {
+  "cancelled": false,
+  "new_payment": "2025-06-25",
+  "old_payment": "",
+  "ticker": "IMG",
+  "title": "INDUSTRIAL AND MEDICAL GASES PLC AMENDED NOTICE OF AGM "
+ }
+}

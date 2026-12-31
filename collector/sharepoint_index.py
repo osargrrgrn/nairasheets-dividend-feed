@@ -62,14 +62,17 @@ CATEGORY_SUFFIX_RE = re.compile(r"_?CORPORATE[_ ]ACTIONS?[_ ][A-Z]+[_ ]20\d\d(?:
 
 # Titles that are dividend events or contain the dividend decision.
 TIER1_RE = re.compile(
-    r"DIVIDEND|DISTRIBUTION|NGX[_ ]NOTIFICATION|QUALIFICATION|"
+    r"DIVIDEND|DISTRIBUTION|UNIT[_ ]?HOLDER|NIDF|NGX[_ ]NOTIFICATION|QUALIFICATION|"
     r"CORPORATE[_ ]ACTIONS?[_ ]ANNOUNCEMENT|CORPORATE[_ ]ACTION[_ ](?:FY|20\d\d|\d{4})|"
-    r"CORPORATE[_ ]ACTION$",
+    r"CORPORATE[_ ]ACTIONS?$|CORPORATE[_ ]ACTIONS?[_ ]FOR[_ ]|REAL[_ ]ESTATE[_ ]INVESTMENT[_ ]TRUST",
     re.I,
 )
 TIER2_RE = re.compile(
-    r"AGM[_ ]RESOLUTION|RESOLUTIONS?[_ ]PASSED|RESOLUTIONS?[_ ](?:OF|AT)|OUTCOME[_ ]OF|"
+    r"NOTICES?[_ ]OF[_ ]ANNUAL[_ ]GENERAL|AGM[_ ]RESOLUTION|RESOLUTIONS?[_ ]PASSED|RESOLUTIONS?[_ ](?:OF|AT)|OUTCOME[_ ]OF|"
     r"NOTICE[_ ]OF[_ ]DECISION|POST[_ ]BOARD|BOARD[_ ]APPROVAL|"
+    # A changed, postponed or cancelled meeting usually moves the dividend payment date, and its title rarely says "dividend".
+    r"(?:CHANGE|RE-?SCHEDUL\w*?|POSTPONE\w*?|ADJOURN\w*?|REVISED|AMENDED|CANCEL\w*?)[A-Z_ ]*?[_ ](?:AGM|ANNUAL[_ ]GENERAL)|"
+    r"(?:AGM|GENERAL[_ ]MEETING)[A-Z_ ]*?[_ ](?:CHANGE|RE-?SCHEDUL|POSTPONE|ADJOURN|REVISED|AMENDED|CANCEL)|"
     # Generic "ANNOUNCEMENT" titles (Zenith, GTCO use these for dividends and
     # for everything else). Fetched after explicit dividend titles so they
     # never crowd out the budget; the parser discards the non-dividend ones.
@@ -132,9 +135,17 @@ def _doc_number(name: str) -> int:
     return int(m.group(1)) if m else -1  # unnumbered files sort last (descending order)
 
 
-def _fetch_page(session: requests.Session, since: str, skip: int):
+# NGX keeps some fund distribution announcements (for example NIDF) in a second library on a sub-site. It is readable the same way,
+# but only through the sub-site's own API root. Only dedicated dividend / distribution titles are taken from it.
+ALT_WEB = "/Listings-site/corporate-disclosure-site"
+ALT_FOLDER = ALT_WEB + "/Documents"
+SOURCES = ((FOLDER, "", False), (ALT_FOLDER, ALT_WEB, True))
+
+
+def _fetch_page(session: requests.Session, since: str, skip: int, folder: str = FOLDER, web: str = ""):
+    api = f"{BASE}{web}/_api/web/GetFolderByServerRelativeUrl('{folder}')/Files"
     url = (
-        f"{API}?$select=Name,ServerRelativeUrl,TimeCreated"
+        f"{api}?$select=Name,ServerRelativeUrl,TimeCreated"
         f"&$filter=TimeCreated ge datetime'{since}'"
         f"&$top={PAGE}&$skip={skip}"
     )
@@ -169,15 +180,16 @@ def discover_from_sharepoint(known: set, debug: dict, started: float) -> list:
 
     candidates = []
     try:
-        with requests.Session() as s:
+        for folder, web, only_dedicated in SOURCES:
+          with requests.Session() as s:
             skip = 0
             for _ in range(MAX_PAGES):
                 if time.monotonic() - started > 150:
                     dbg["errors"].append("time budget reached during paging")
                     break
-                rows, status = _fetch_page(s, dbg["since"], skip)
+                rows, status = _fetch_page(s, "2024-01-01T00:00:00Z" if only_dedicated else dbg["since"], skip, folder, web)
                 if rows is None:
-                    dbg["errors"].append(f"HTTP {status} at skip={skip}")
+                    dbg["errors"].append(f"HTTP {status} at skip={skip} in {folder}")
                     break
                 dbg["pages"] += 1
                 dbg["files_seen"] += len(rows)
@@ -187,7 +199,7 @@ def discover_from_sharepoint(known: set, debug: dict, started: float) -> list:
                     if not name.lower().endswith(".pdf"):
                         continue
                     tier = _tier(name)
-                    if tier is None:
+                    if tier is None or (only_dedicated and tier != 0):
                         continue
                     dbg["dividend_like"] += 1
 

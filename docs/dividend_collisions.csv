@@ -1,0 +1,9 @@
+ticker,event_a,amount_a,payment_a,event_b,amount_b,payment_b,note
+HBMNG,76608ff5428e798c,1.2,2025-04-25,fa8bd39ddfcacb4c,4.0,2025-05-20,different amounts within 45 days: separate dividends or a conflict; a person must decide
+SEPLAT,10972fe4341cc84e,0.06,2024-05-29,432b49de7ce3c068,0.03,2024-06-14,different amounts within 45 days: separate dividends or a conflict; a person must decide
+SEPLAT,3ca38138940a6888,0.069,2025-05-23,e44f45dca83d0466,0.046,2025-06-06,different amounts within 45 days: separate dividends or a conflict; a person must decide
+SEPLAT,be0c7ae2063a12fc,0.083,2026-05-29,a1d65ee2acd6ad8a,0.09,2026-06-19,different amounts within 45 days: separate dividends or a conflict; a person must decide
+SEPLAT,0595cbd46081c4f9,0.19,2026-11-27,05d6c87a13398284,0.233,2026-12-22,different amounts within 45 days: separate dividends or a conflict; a person must decide
+PRESCO,500985ed18db2176,20.0,2025-11-21,335f6751f73d43c7,10.0,2025-11-21,different amounts within 45 days: separate dividends or a conflict; a person must decide
+PRESCO,4268ce12e9be89c3,10.0,2026-08-27,b8f1c95e8c78cc69,14.66,2026-09-15,different amounts within 45 days: separate dividends or a conflict; a person must decide
+IKEJAHOTEL,4c48b1ee326810ec,0.15,2025-08-01,1955bb6836d11fab,0.03,2025-09-05,different amounts within 45 days: separate dividends or a conflict; a person must decide

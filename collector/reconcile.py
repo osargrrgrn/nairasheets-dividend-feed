@@ -14,8 +14,10 @@ a stronger, non-AGM official source.
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Iterable, Mapping, Optional
+import re
+from types import SimpleNamespace
+from datetime import date
 
 
 DATE_FIELDS = (
@@ -126,6 +128,108 @@ def _iso_date(value: str) -> Optional[date]:
         return None
 
 
+_MONTHS_ALL=("january","february","march","april","may","june","july","august","september","october","november","december")
+def document_date(candidate):
+    """The date the source document belongs to: its own announcement date, else the 'MONTH YEAR' ending its title. None when unknown."""
+    d=_iso_date(getattr(candidate,"announcement_date","") or "")
+    if d: return d
+    t=(getattr(candidate,"source_title","") or "").lower()
+    m=re.search(r"(%s)\s*,?\s*((?:19|20)\d\d)\s*$"%"|".join(_MONTHS_ALL),t.strip())
+    if m: return date(int(m.group(2)),_MONTHS_ALL.index(m.group(1))+1,15)
+    return None
+
+def period_compatible(candidate, row: Mapping, before: int = 75, after: int = 300) -> bool:
+    if isinstance(candidate, Mapping):
+        from types import SimpleNamespace
+        candidate = SimpleNamespace(**{k: candidate.get(k, "") for k in (*DATE_FIELDS, "source_title")})
+    """Reject a donor row from another financial year.
+    Both sides dated: the nearest dates must be close. Candidate undated: the donor's dates must fall just after the candidate document's own date.
+    If the document date cannot be established, an undated candidate may not borrow from a dated row."""
+    cand=[_iso_date(getattr(candidate,f,"") or "") for f in DATE_FIELDS]; cand=[d for d in cand if d]
+    donor=[_iso_date(row.get(f,"") or "") for f in DATE_FIELDS]; donor=[d for d in donor if d]
+    if not donor:
+        # A donor row with no dates at all (typically a pending row made from an AGM notice) used to be accepted from any year, so a 2023 or 2026 amount
+        # could be lent to a 2025 notice. Accept it only when its own document is dated and close to the candidate's document.
+        from types import SimpleNamespace
+        donor_doc=document_date(SimpleNamespace(announcement_date=row.get("announcement_date","") or "",source_title=row.get("source_title","") or ""))
+        cand_doc=document_date(candidate) or (min(cand) if cand else None)
+        if donor_doc is None or cand_doc is None: return False
+        return -before<=(donor_doc-cand_doc).days<=after or -after<=(donor_doc-cand_doc).days<=before
+    if cand: return min(abs((a-b).days) for a in cand for b in donor)<=180
+    doc=document_date(candidate)
+    if doc is None: return False
+    return any(-before<=(d-doc).days<=after for d in donor)
+
+EQUIVALENT_DATE_FIELDS = ("qualification_date", "payment_date", "closure_date")
+
+def currencies_conflict(candidate, row: Mapping) -> bool:
+    """True when both sides name a currency and they differ. An amount must never cross a currency."""
+    a=(getattr(candidate,"currency","") or "").upper().strip(); b=(row.get("currency") or "").upper().strip()
+    return bool(a and b and a!=b)
+
+def same_event_evidence(candidate, row: Mapping, tolerance: int = 7) -> bool:
+    """Is there real evidence that this row describes the SAME dividend event as the candidate? Used before an amount is borrowed.
+    Equivalent dates are compared (qualification with qualification, payment with payment, closure with closure), never one kind against another:
+    one dividend's payment date can sit next to another's qualification date. At least one such pair must agree within a week and none may be far apart.
+    Without a date of the same kind on both sides there is no evidence. A different currency is never the same event."""
+    if currencies_conflict(candidate,row): return False
+    pairs=[]
+    for f in EQUIVALENT_DATE_FIELDS:
+        a=_iso_date(getattr(candidate,f,"") or ""); b=_iso_date(row.get(f,"") or "")
+        if a and b: pairs.append(abs((a-b).days))
+    if pairs:
+        return min(pairs)<=tolerance and max(pairs)<=30
+    return False   # no date of the same kind on both sides. A notice with neither amount nor date states no dividend, so it may not become one.
+
+_FLAG_FIELDS = "dividend_per_share|qualification_date|payment_date|closure_date|currency|dividend_type"
+
+def flagged_fields(row: Mapping) -> set:
+    """Which fields of a row carry a warning. The list becomes one line of text when the pending file is saved ("field: why; field: why"), so both forms
+    are read. (Reading the saved text as if it were a list found no warnings at all, and flagged rows were published from the second run on.)"""
+    v = row.get("unverified") or ""
+    if isinstance(v, (list, tuple, set)): v = "; ".join(str(x) for x in v)
+    return set(re.findall(r"\b(%s)\s*:" % _FLAG_FIELDS, str(v)))
+
+_APPROVAL_TITLE = re.compile(r"(?i)(?:\b(?:resolutions?|outcome|results?|decisions?)\b.*\b(?:a\.?g\.?m|annual general|general meeting)|\b(?:a\.?g\.?m|annual general|general meeting)\b.*\b(?:resolutions?|outcome|results?|decisions?)\b|\bresolutions? passed\b)")
+_NOT_APPROVAL_TITLE = re.compile(r"(?i)\bboard\b|\bproposed resolutions?\b|\bnotices? of (?:the )?(?:\w+ )?(?:annual|extra|agm|general)")
+
+def is_shareholder_approval(row: Mapping) -> bool:
+    """Does this row come from a document reporting that shareholders PASSED the dividend? A status of "declared" alone proves nothing: the reader
+    gives that label to any document without "proposed" wording, including AGM notices and quarterly accounts. An amount the document did not itself
+    state (borrowed or flagged) is not evidence that shareholders approved that amount."""
+    title = re.sub(r"[_\-.]+", " ", row.get("source_title") or "")
+    if not title or _NOT_APPROVAL_TITLE.search(title) or not _APPROVAL_TITLE.search(title): return False
+    # The row's own label is not consulted for "proposed": minutes say "the following resolutions were proposed and duly passed".
+    if (row.get("status") or "").lower() == "cancelled": return False
+    return _float(row.get("dividend_per_share")) > 0 and "dividend_per_share" not in flagged_fields(row)
+
+def merged_status(rows) -> str:
+    """One status for several documents about the same event. A cancellation is never undone by a merge; approval by shareholders beats a proposal;
+    without an approval document a proposal stays a proposal, whatever default label the other documents carry."""
+    rows = list(rows); st = [(r.get("status") or "").lower().strip() for r in rows]
+    if "cancelled" in st: return "cancelled"
+    if "approved" in st: return "approved"
+    if any(is_shareholder_approval(r) for r in rows): return "declared"
+    if "proposed" in st: return "proposed"
+    return next((x for x in st if x), "")
+
+def mark_unverified(candidate, field, why):
+    """Field-level provenance that survives every later confidence recalculation. An unverified field blocks automatic publication."""
+    lst=getattr(candidate,"unverified",None) or []
+    lst=[lst] if isinstance(lst,str) else list(lst)
+    lst.append(f"{field}: {why}")
+    candidate.unverified=lst
+    candidate.confidence="review"
+
+def missing_fields(candidate) -> set:
+    return {f for f in _FLAG_FIELDS.split("|") if not getattr(candidate, f, "")}
+
+def inherit_flags(candidate, donor: Mapping, was_missing: set):
+    """A value taken from a flagged record stays flagged; a field the notice stated for itself is not tainted by the other record's warnings."""
+    for f in sorted(flagged_fields(donor) & was_missing):
+        if getattr(candidate, f, "") and f not in flagged_fields({"unverified": getattr(candidate, "unverified", None)}):
+            mark_unverified(candidate, f, "taken from a flagged record (%s)" % str(donor.get("event_id", "")))
+
 def amounts_match(a, b) -> bool:
     a = _float(a)
     b = _float(b)
@@ -179,6 +283,12 @@ def event_match_score(candidate, row: Mapping) -> int:
         getattr(candidate, "dividend_type", ""),
         row.get("dividend_type", ""),
     ):
+        return -1
+
+    if not period_compatible(candidate, row):
+        return -1
+
+    if currencies_conflict(candidate, row):
         return -1
 
     candidate_dict = {
@@ -269,11 +379,23 @@ def reconcile_evidence(
 
     matches.sort(key=lambda item: item[0], reverse=True)
     _, best = matches[0]
+    _missing = missing_fields(candidate)
 
     if _float(getattr(candidate, "dividend_per_share", 0)) <= 0:
         amount = _float(best.get("dividend_per_share"))
+        _linked = {(r.get("qualification_date"), r.get("payment_date")) for _, r in matches if same_event_evidence(candidate, r) and _float(r.get("dividend_per_share")) > 0}
+        _undated = not any(getattr(candidate, f, "") for f in DATE_FIELDS)
+        if amount > 0 and (not same_event_evidence(candidate, best) or (_undated and len(_linked) > 1)):
+            # The reader found no amount, and the other row is not clearly the same event: leave the amount empty so the notice is held for review.
+            mark_unverified(candidate, "dividend_per_share", "no amount read; the nearest other record is not clearly the same event (%s)" % str(best.get("event_id", "")))
+            candidate.confidence = "review"
+            amount = 0
         if amount > 0:
             candidate.dividend_per_share = amount
+            mark_unverified(candidate, "dividend_per_share", "borrowed from " + str(best.get("event_id", "")))
+
+    if _float(getattr(candidate, "dividend_per_share", 0)) <= 0:
+        return candidate, None, False     # still no amount: do not dress it up with another record's dates
 
     if not getattr(candidate, "currency", ""):
         candidate.currency = best.get("currency") or "NGN"
@@ -293,8 +415,10 @@ def reconcile_evidence(
 
     current_status = (getattr(candidate, "status", "") or "").lower()
     old_status = (best.get("status") or "").lower()
-    if current_status in {"", "proposed"} and old_status in {"declared", "approved"}:
-        candidate.status = old_status
+    if not current_status or (current_status == "proposed" and is_shareholder_approval(best)):
+        candidate.status = old_status or current_status
+
+    inherit_flags(candidate, best, _missing)
 
     # Independent strong-source support can rehabilitate an AGM/review source.
     candidate_row = {
@@ -492,6 +616,10 @@ def fill_missing_dates_from_archive(pending_rows, all_evidence_rows):
                 continue
 
             if not amounts_match(amount, other_amount):
+                continue
+
+            # a donor from another financial year must never lend its dates
+            if not period_compatible(row, other):
                 continue
 
             changed = False

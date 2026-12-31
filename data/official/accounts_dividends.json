@@ -1,0 +1,91 @@
+[
+ {
+  "ticker": "NPFMCRFBK",
+  "document": "42984_NPF_MICROFINANCE_BANK_PLC-_YEAR_END_-_FINANCIAL_STATEMENT_FOR_2024_FINANCIAL_STATEMENTS_JANUARY_2025.pdf",
+  "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/42984_NPF_MICROFINANCE_BANK_PLC-_YEAR_END_-_FINANCIAL_STATEMENT_FOR_2024_FINANCIAL_STATEMENTS_JANUARY_2025.pdf",
+  "filed": "2025-01-29",
+  "yearEnd": [
+   2024,
+   12
+  ],
+  "audited": false,
+  "paid": []
+ },
+ {
+  "ticker": "NPFMCRFBK",
+  "document": "43528_NPF_MICROFINANCE_BANK_PLC-_QUARTER_5_-_FINANCIAL_STATEMENT_FOR_2024_FINANCIAL_STATEMENTS_MARCH_2025.pdf",
+  "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/43528_NPF_MICROFINANCE_BANK_PLC-_QUARTER_5_-_FINANCIAL_STATEMENT_FOR_2024_FINANCIAL_STATEMENTS_MARCH_2025.pdf",
+  "filed": "2025-03-29",
+  "yearEnd": [
+   2024,
+   12
+  ],
+  "audited": true,
+  "paid": [
+   [
+    0.12,
+    "5,992,954 5,992,954 Proposed dividend per share (kobo) 10 12 Final dividend per share proposed 10 12 Dividend paid during the year 719,155 599,295 Total dividend paid during the year 719,155 599,295 Dividend paid per (kobo) 12"
+   ]
+  ]
+ },
+ {
+  "ticker": "AIRTELAFRI",
+  "document": "44247_AIRTEL_AFRICA_PLC-2025_ANNUAL_REPORT_AND_NOTICE_OF_ANNUAL_GENERAL_MEETING_CORPORATE_ACTIONS_JUNE_2025.pdf",
+  "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/44247_AIRTEL_AFRICA_PLC-2025_ANNUAL_REPORT_AND_NOTICE_OF_ANNUAL_GENERAL_MEETING_CORPORATE_ACTIONS_JUNE_2025.pdf",
+  "filed": "2025-06-09",
+  "yearEnd": [
+   2025,
+   3
+  ],
+  "audited": false,
+  "paid": []
+ },
+ {
+  "ticker": "NPFMCRFBK",
+  "document": "46423_NPF_MICROFINANCE_BANK_PLC-_QUARTER_5_-_FINANCIAL_STATEMENT_FOR_2025_FINANCIAL_STATEMENTS_MARCH_2026.pdf",
+  "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/46423_NPF_MICROFINANCE_BANK_PLC-_QUARTER_5_-_FINANCIAL_STATEMENT_FOR_2025_FINANCIAL_STATEMENTS_MARCH_2026.pdf",
+  "filed": "2026-03-30",
+  "yearEnd": [
+   2025,
+   12
+  ],
+  "audited": true,
+  "paid": []
+ },
+ {
+  "ticker": "AIRTELAFRI",
+  "document": "47142_AIRTEL_AFRICA_PLC-2026_ANNUAL_REPORT_AND_NOTICE_OF_ANNUAL_GENERAL_MEETING_CORPORATE_ACTIONS_JUNE_2026.pdf",
+  "url": "https://doclib.ngxgroup.com/Financial_NewsDocs/47142_AIRTEL_AFRICA_PLC-2026_ANNUAL_REPORT_AND_NOTICE_OF_ANNUAL_GENERAL_MEETING_CORPORATE_ACTIONS_JUNE_2026.pdf",
+  "filed": "2026-06-09",
+  "yearEnd": [
+   2026,
+   3
+  ],
+  "audited": false,
+  "paid": []
+ },
+ {
+  "ticker": "AIRTELAFRI",
+  "document": "Airtel Africa Plc - Audited Financial Statement fo rthe year ended 31 March 2026.pdf",
+  "url": "https://doclib.ngxgroup.com/Listings-site/corporate-disclosure-site/Documents/Airtel%20Africa%20Plc%20-%20Audited%20Financial%20Statement%20fo%20rthe%20year%20ended%2031%20March%202026.pdf",
+  "filed": "2026-05-08",
+  "yearEnd": [
+   2026,
+   3
+  ],
+  "audited": false,
+  "paid": []
+ },
+ {
+  "ticker": "AIRTELAFRI",
+  "document": "Airtel_Africa_Plc_-_Audited_Financial_Statement_for_the_year_ended_31_March_2026.pdf",
+  "url": "https://doclib.ngxgroup.com/Listings-site/corporate-disclosure-site/Documents/Airtel_Africa_Plc_-_Audited_Financial_Statement_for_the_year_ended_31_March_2026.pdf",
+  "filed": "2026-05-08",
+  "yearEnd": [
+   2026,
+   3
+  ],
+  "audited": false,
+  "paid": []
+ }
+]

@@ -249,12 +249,34 @@ def update_ticker_renames(debug: dict) -> int:
     return len(learned)
 
 
+_register = None
+
+
+def register() -> list:
+    """Changes of symbol proven by an official paper (collector.identity_evidence): name and symbol changes, and 1-for-1 exchanges into a holding company. Never a guess."""
+    global _register
+    if _register is None:
+        try: _register = [c for c in json.loads((ROOT / "data/official/identity_changes.json").read_text(encoding="utf-8")) if c.get("class") != "NOT_PROVEN" and c.get("ratio") and c["ratio"][0] == c["ratio"][1]]
+        except Exception: _register = []
+    return _register
+
+
+def symbol_map() -> dict:
+    """{old: current symbol}, with chains followed. The register comes first; notices read since add to it."""
+    step = {**_load_renames(), **{c["old"]: c["new"] for c in register()}}; out = {}
+    for old in step:
+        t, seen = old, {old}
+        while t in step and step[t] not in seen: t = str(step[t]).upper(); seen.add(t)
+        out[old] = t
+    return out
+
+
 def canonical_ticker(ticker: str) -> str:
     """Follow the rename chain to the current NGX symbol (cycle-safe)."""
     t = (ticker or "").upper().strip()
     if not t:
         return t
-    mapping = _load_renames()
+    mapping = {**_load_renames(), **{c["old"]: c["new"] for c in register()}}
     seen = {t}
     while t in mapping:
         t = str(mapping[t]).upper()

@@ -1,4 +1,5 @@
 import io
+import os
 import re
 import requests
 from pypdf import PdfReader
@@ -42,7 +43,41 @@ def _ocr_pdf_bytes(pdf_bytes: bytes) -> str:
         return ""
 
 
+def download_pdf_text_ex(url: str, budget_s: int = 300):
+    """Like download_pdf_text but reads page by page with selective OCR and reports how much was really read."""
+    from .page_reader import read_pdf
+    r = requests.get(url, timeout=45, headers=HEADERS)
+    r.raise_for_status()
+    return read_pdf(r.content, budget_s=budget_s)
+
+
+def _text_cache_path(url: str):
+    """Optional on-disk cache of extracted text (set PDF_TEXT_CACHE_DIR). Used only by the isolated rebuild so that re-checking a parser change
+    does not repeat the slow download and OCR. Live runs never set it."""
+    import hashlib
+    import os
+    d = os.environ.get("PDF_TEXT_CACHE_DIR")
+    if not d:
+        return None
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, hashlib.sha1(url.encode("utf-8")).hexdigest() + ".txt")
+
+
 def download_pdf_text(url: str) -> str:
+    cp = _text_cache_path(url)
+    if cp and os.path.exists(cp):
+        with open(cp, encoding="utf-8") as f:
+            return f.read()
+    text = _download_pdf_text_uncached(url)
+    import os as _os
+    if cp and ((text and text.strip()) or _os.environ.get("REBUILD_FROZEN")):
+        with open(cp + ".tmp", "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(cp + ".tmp", cp)
+    return text
+
+
+def _download_pdf_text_uncached(url: str) -> str:
     r = requests.get(url, timeout=45, headers=HEADERS)
     r.raise_for_status()
 
