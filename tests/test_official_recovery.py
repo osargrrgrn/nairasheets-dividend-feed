@@ -104,6 +104,12 @@ class FeedFile(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             p = pathlib.Path(t) / "f.csv"; write_csv(p, [d] + rows_without_payment_day([w], [d])); r = list(csv.DictReader(p.open(encoding="utf-8-sig")))
         self.assertEqual([(x["payment_date"], x["payment_date_status"], x["payment_note"]) for x in r], [("2025-06-02", "confirmed", ""), ("", "unconfirmed", "no official paper found that states it clearly")])
+    def test_dividend_table_in_accounts(self):
+        from collector.accounts_evidence import read
+        t = "Dividend proposed 400,000 720,000 Number of shares issued and ranking for dividend {n} 6,000,000 Proposed dividend per share (kobo) 10 12 Dividend paid during the year 720,000 600,000 Dividend paid per share ({u}) {e} 10 There were no events"
+        self.assertEqual([a for a, _ in read(t.format(n="6,000,000", u="kobo", e="12"))], [0.12]); self.assertEqual([a for a, _ in read(t.format(n="6,000,000,000", u="kobo", e="12"))], [0.12])
+        self.assertEqual([a for a, _ in read(t.format(n="480,000", u="naira", e="1.50"))], [1.5])
+        self.assertEqual(read(t.format(n="6,000,000", u="kobo", e="15")), []); self.assertEqual(read("Dividend paid per share (kobo) 12 10"), []); self.assertEqual(read("Proposed dividend per share (kobo) 12 10 Dividend proposed 720,000 Number of shares in issue 6,000,000"), [])
     def test_accounts_are_shared_out(self):
         from collector.accounts_evidence import choose
         files = [(f"{i}_ZENDA-ANNUAL_REPORT_{i}.pdf", f"z{i}", "2025-06-01", "ZENDA") for i in range(20)] + [("9_MOKO-QUARTER_5-_FINANCIAL_STATEMENT_FOR_2024.pdf", "m5", "2025-03-31", "MOKO"), ("8_MOKO-FINANCIAL_STATEMENTS_FOR_2024.pdf", "m1", "2025-02-01", "MOKO"), ("7_MOKO-QUARTER_5.pdf", "old", "2020-03-31", "MOKO")]

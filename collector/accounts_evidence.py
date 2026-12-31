@@ -36,6 +36,22 @@ def year_end(text):
     return max(c, key=lambda k: (c[k], k)) if c else None
 
 
+FIGURE = r"\(?(\d[\d,]*(?:\.\d+)?)\)?"
+ROW_EACH = re.compile(rf"(?i)dividends?\s+paid\s+per\s*(?:ordinary\s+)?(?:share\s*)?\(\s*(kobo|k|naira|₦|N)\s*\)\s*{FIGURE}(?!\s*%)")
+ROW_TOTAL = re.compile(rf"(?i)(?:total\s+)?dividends?\s+paid\s+(?:during|in|for)\s+the\s+year\s*{FIGURE}")
+ROW_SHARES = re.compile(rf"(?i)number\s+of\s+(?:ordinary\s+)?shares\s+(?:in\s+issue|issued|ranking)[^\d]{{0,60}}{FIGURE}")
+
+
+def table(t):
+    """[(naira per share, words)] from a dividend table: "Dividend paid per share (kobo) 12 10". This year's column comes first. The row counts only if the total paid, divided by the shares, gives
+    the same amount, in the accounts' own units or in thousands."""
+    out = []; num = lambda x: float(x.replace(",", ""))
+    for m in ROW_EACH.finditer(t):
+        each = num(m[2]) / (100 if m[1].lower() in ("kobo", "k") else 1); near = t[max(0, m.start() - 900): m.end()]; totals = [num(x[1]) for x in ROW_TOTAL.finditer(near)]; shares = [num(x[1]) for x in ROW_SHARES.finditer(near)]
+        if each and any(s and abs(a * k / s / each - 1) <= .01 for a in totals for s in shares for k in (1, 1000, .001)): out.append((round(each, 6), t[max(0, m.start() - 200): m.end()].strip()))
+    return out
+
+
 def read(text):
     """[(naira per share, words)] for dividends the accounts say were paid. A sentence that only proposes one is not evidence of payment."""
     t = re.sub(r"\s+", " ", text or ""); out = {}
@@ -44,6 +60,7 @@ def read(text):
         if not PAID.search(s) or NOT_PAID.search(s): continue
         v = float(m["v"]); naira = v if m["cur"] else v / 100 if m["u"] and v >= 1 else None
         if naira: out.setdefault(round(naira, 6), s.strip()[:320])
+    for v, w in table(t): out.setdefault(v, w)
     return sorted(out.items())
 
 
