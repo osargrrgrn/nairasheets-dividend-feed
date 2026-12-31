@@ -29,10 +29,11 @@ def _key(r): return r["ticker"], (r.get("currency") or "NGN").upper(), round(flo
 
 def rows_without_payment_day(waiting, published):
     """Feed rows for the entitlements that wait for a payment day. One that is also published with a day is left out: the day is known after all."""
+    from .feed_integrity import _clean_company
     have = {_key(r) for r in published}; out = {}
     for e in map(canonical, waiting):
         if not e["qualification_date"] or not float(e["dividend_per_share"] or 0) > 0 or _key(e) in have: continue
-        out.setdefault(_key(e), dict(e, payment_date="", payment_date_status="unconfirmed", payment_note=(e.get("payment_note") or "").replace("payment_date: ", ""), date_evidence="", confidence=e.get("confidence") or "medium"))
+        out.setdefault(_key(e), dict(e, company=_clean_company(e) or e.get("company", ""), payment_date="", payment_date_status="unconfirmed", payment_note=(e.get("payment_note") or "").replace("payment_date: ", ""), date_evidence="", confidence=e.get("confidence") or "medium"))
     return sorted(out.values(), key=lambda r: (r["qualification_date"], r["ticker"], r["event_id"]))
 
 

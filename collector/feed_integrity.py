@@ -8,6 +8,7 @@ economic-event uniqueness before dividends.csv is written.
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Iterable, Mapping
 
@@ -181,7 +182,10 @@ def _clean_company(row: Mapping) -> str:
         pass
     try:
         from .tickers import ALIASES
-        names = [n for n, t in ALIASES.items() if t == ticker]
+        names = [n for n, t in ALIASES.items() if t == ticker and re.sub(r"\W|PLC$", "", n.upper()) != ticker]
+        if not names:      # known only by its symbol: use the name the exchange prints
+            from .share_actions import official_names
+            names = [n for v in official_names().values() if ticker in v["symbols"] for n in v["names"][-1:] if re.sub(r"\W|PLC$", "", n.upper()) != ticker]
         if names:
             raw = max(names, key=len)
             small = {"PLC", "OF", "AND", "FOR", "THE", "LIMITED", "LTD"}
