@@ -21,23 +21,29 @@ def _ocr_pdf_bytes(pdf_bytes: bytes) -> str:
     """
     try:
         import pytesseract
-        from pdf2image import convert_from_bytes
-        from PIL import Image
+        import tempfile
+        from pdf2image import convert_from_path
+        from .page_reader import _dpi_for
 
-        images = convert_from_bytes(pdf_bytes, dpi=200)
+        # One page at a time: a long scan turned into pictures all at once can take more memory than the machine has.
+        sheets = PdfReader(io.BytesIO(pdf_bytes)).pages
         pages = []
-        for image in images:
-            try:
-                text = pytesseract.image_to_string(image, lang="eng")
-                pages.append(text or "")
-            except Exception:
-                pages.append("")
+        with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
+            f.write(pdf_bytes); f.flush()
+            for i in range(len(sheets)):
+                try:
+                    image = convert_from_path(f.name, dpi=_dpi_for(sheets[i], 200), first_page=i + 1, last_page=i + 1)[0]
+                    pages.append(pytesseract.image_to_string(image, lang="eng") or "")
+                except TimeoutError: raise
+                except Exception:
+                    pages.append("")
         return "\n".join(pages)
 
     except ImportError as exc:
         # OCR dependencies not installed — log and return empty
         print(f"[OCR] Dependencies missing ({exc}) — skipping OCR fallback", flush=True)
         return ""
+    except TimeoutError: raise
     except Exception as exc:
         print(f"[OCR] Failed: {exc}", flush=True)
         return ""
@@ -88,6 +94,7 @@ def _download_pdf_text_uncached(url: str) -> str:
     for page in reader.pages:
         try:
             pages.append(page.extract_text() or "")
+        except TimeoutError: raise
         except Exception:
             pages.append("")
 
