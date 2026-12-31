@@ -33,6 +33,17 @@ class Later(unittest.TestCase):
     def test_later_without_saying_it_is_an_update(self): self.assertEqual(settle_date("payment_date", [self.paper("311_ZENDA_DIVIDEND.pdf", "2031-05-10", "2031-04-01"), self.paper("Dividend_Notice.pdf", "2031-05-20", "2031-05-09")])[0], "")
 
 
+class Again(unittest.TestCase):
+    def go(self, title="311_ZENDA_DIVIDEND_APRIL.pdf", second="329_ZENDA_DIVIDEND_APRIL.pdf", filed="2031-04-08", q="2031-05-02"):
+        d = {"a": dict(source_title=title, payment_date="2031-05-20", qualification_date="2031-05-02", dividend_per_share=0.3, filed="2031-04-01"), "b": dict(source_title=second, payment_date="2031-05-27", qualification_date=q, dividend_per_share=0.3, filed=filed)}
+        return b.reissued({"documents": ["a", "b"]}, d)
+    def test_same_notice_sent_again(self): self.assertEqual(self.go(), "2031-05-27")
+    def test_another_kind_of_paper(self): self.assertEqual(self.go(second="329_ZENDA_AGM_RESOLUTIONS.pdf"), "")
+    def test_sent_after_the_first_day_had_passed(self): self.assertEqual(self.go(filed="2031-05-21"), "")
+    def test_other_terms_changed_too(self): self.assertEqual(self.go(q="2031-05-03"), "")
+    def test_same_day_is_no_order(self): self.assertEqual(self.go(filed="2031-04-01"), "")
+
+
 class Folder(unittest.TestCase):
     def test_company_is_the_one_the_paper_names(self):
         with tempfile.TemporaryDirectory() as d:

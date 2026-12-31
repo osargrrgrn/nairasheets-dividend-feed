@@ -11,6 +11,7 @@ Dividends whose papers disagree are listed apart with the reason, never settled 
 import csv
 import glob
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from datetime import date
@@ -72,6 +73,17 @@ def sort_held(held, rows, filed):
     return opened, bare, echo, disputed
 
 
+KIND = re.compile(r"[^A-Z]+")
+def reissued(e, docs):
+    """The payment day of a notice the company sent out again under the very same title, with everything else unchanged and before the first day had come. The second one replaces the first.
+    Notices with other titles that disagree are not touched."""
+    ps = sorted((docs[u] for u in e.get("documents") or [] if u in docs and docs[u]["payment_date"]), key=lambda p: p["filed"])
+    if len(ps) < 2 or len({p["payment_date"] for p in ps}) != 2 or len({(p["dividend_per_share"], p["qualification_date"]) for p in ps}) != 1: return ""
+    last = ps[-1]; old = [p for p in ps if p["payment_date"] != last["payment_date"]]
+    same = all(KIND.sub("", p["source_title"].upper()) == KIND.sub("", last["source_title"].upper()) for p in old)
+    return last["payment_date"] if same and all(p["filed"] < last["filed"] < p["payment_date"] for p in old) else ""
+
+
 def tax_of(row, papers):
     """The tax words of the papers of this very dividend: same company and amount, and the same qualification day or filed within 100 days of it."""
     q = row["qualification_date"] or row["payment_date"] or row["filed"]; use = []
@@ -93,6 +105,9 @@ def main():
     opened, bare, echo, disputed = sort_held(held, rows, {u: p["filed"] for u, p in docs.items()}); held = disputed
     for name, es in (("payment_open", opened), ("amount_only", bare)):
         for e in es: rows.append({**{k: e.get(k, "") for k in FIELDS}, "proof": name, "documents": len(e.get("documents") or [1]), "payment_date": "", "qualification_date": e.get("qualification_date") if name == "payment_open" else "", "note": "; ".join(e.get("unverified") or [])[:300]})
+    for r, e in zip([r for r in rows if r["proof"] == "payment_open"], opened):
+        day = reissued(e, docs)
+        if day: r.update(payment_date=day, proof="two_documents", note="the company sent the notice again with this payment day; the earlier notice gave another")
     print("repeats of a dividend already listed", len(echo))
     for r in rows: r["tax"], n = tax_of(r, papers); r["note"] = "; ".join(x for x in (r.get("note"), n) if x)
     print("tax", Counter(r["tax"] for r in rows))

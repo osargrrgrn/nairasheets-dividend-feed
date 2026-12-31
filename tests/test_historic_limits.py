@@ -42,6 +42,14 @@ class Reading(unittest.TestCase):
     def test_no_dividend_is_stated(self):
         self.assertTrue(h.NONE_PAID.search("The Directors do not recommend the payment of a dividend for the year.")); self.assertTrue(h.NONE_PAID.search("No dividend was declared or paid during the year"))
         self.assertFalse(h.NONE_PAID.search("The Directors recommend a dividend of 5 kobo. Claims are not paid."))
+    def test_dividend_with_last_years_figure(self):
+        for t in ("a final dividend of N7.50 per share (2032: N6.00)", "dividend of 25 kobo per ordinary share", "The directors propose 30 kobo per share (2033: 20 kobo)"): self.assertTrue(h.PAID.search(t), t)
+        self.assertFalse(h.PAID.search("Earnings per share 25 kobo. No dividend."))
+    def test_only_the_pages_that_matter_are_turned_into_text(self):
+        import sys, types; from unittest import mock; seen = []
+        a = types.SimpleNamespace(convert_from_path=lambda f, dpi, first_page, last_page: seen.append(first_page) or ["x"]); b = types.SimpleNamespace(image_to_string=lambda *x, **k: "read")
+        with mock.patch.dict(sys.modules, {"pdf2image": a, "pytesseract": b}): out = h.picked_pages("f", [""] * 100)
+        self.assertEqual((len(seen), max(seen), out[0], out[50], out[99]), (h.FRONT + h.BACK, 100, "read", "", "read"))
 
 
 if __name__ == "__main__": unittest.main()

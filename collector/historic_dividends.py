@@ -47,6 +47,23 @@ def summaries(pages):
     return out[:4]
 
 
+PAID = re.compile(r"(?i)\bdividends?\b[^.;]{0,160}?(?:\b\d+(?:\.\d+)?\s*k(?:obo)?\b|(?:[N₦#]|NGN|naira)\s?\d+(?:\.\d+)?)[^;]{0,40}?\bper\s+(?:\w+\s+){0,4}share|\b(?:kobo|k|\d)\s+per\s+(?:\w+\s+){0,4}share[^;]{0,80}?\((?:19|20)\d\d\s*[:;\-–]")
+FRONT, BACK = 30, 12
+
+
+def picked_pages(pdf, texts):
+    """A scanned annual report has its dividend words in the directors' report near the front and its five-year summary near the end. Only those pages are turned into text, one at a time."""
+    import pytesseract
+    from pdf2image import convert_from_path
+    n = len(texts); out = list(texts)
+    for i in [*range(min(FRONT, n)), *range(max(FRONT, n - BACK), n)]:
+        if len(texts[i].strip()) > 200: continue
+        try: out[i] = pytesseract.image_to_string(convert_from_path(pdf, dpi=170, first_page=i + 1, last_page=i + 1)[0], lang="eng", config="--psm 6 -c preserve_interword_spaces=1") or ""
+        except TimeoutError: raise
+        except Exception: pass
+    return out
+
+
 def _notice(r):
     from .evidence_run import _text, around
     from .parse import parse_dividend_pdf
@@ -71,14 +88,17 @@ def _report(r):
         g = requests.get(url, headers=sp.HEADERS, timeout=120); g.raise_for_status()
         with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
             f.write(g.content); f.flush(); t = subprocess.run(["pdftotext", "-layout", f.name, "-"], capture_output=True, timeout=180).stdout.decode("utf-8", "replace")
+            pages = t.split("\f"); pages = pages[:-1] if len(pages) > 1 and not pages[-1].strip() else pages; scan = len(t.strip()) < 100 * len(pages)
+            if scan: pages = picked_pages(f.name, pages); t = "\f".join(pages)
         keep = []
-        for page in t.split("\f"):
+        for page in pages:
             if not HISTORY.search(page): continue
             ls = [re.sub(r"\s{2,}", "  ", l).strip()[:180] for l in page.splitlines() if l.strip()]
             if sum(bool(re.search(r"\b(?:19|20)\d\d\b", l) and re.search(r"\d\.\d|\bkobo|\d\s*k\b", l)) for l in ls) >= 3: keep.append(ls[:80])
-        rows = summaries(t.split("\f")); none = [re.sub(r"\s+", " ", m[0]).strip()[:320] for m in NONE_PAID.finditer(re.sub(r"\s+", " ", t))][:4]
-        if len(t.strip()) < 2000: return "FAILED", dict(name=name, url=url, why="a scan without text")
-        return "BOOK", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], pages=keep[:3], summary=rows, none=none)
+        from .evidence_run import around
+        flat = re.sub(r"\s+", " ", t); rows = summaries(pages); none = [re.sub(r"\s+", " ", m[0]).strip()[:320] for m in NONE_PAID.finditer(flat)][:4]
+        if len(t.strip()) < 300: return "FAILED", dict(name=name, url=url, why="no text, even after reading the pictures")
+        return "BOOK", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], pages=keep[:3], summary=rows, none=none, paid=around(flat, PAID, 120, 160, 5), scan=scan, sheets=len(pages))
     except Exception as exc: return "FAILED", dict(name=name, url=url, why=repr(exc)[:100])
 
 
@@ -113,6 +133,12 @@ def wanted(shard):
     return not only or shard in only
 
 
+def books_only():
+    """A line "books" in the trigger file reads the annual reports alone; the notices were read before."""
+    try: return "books" in open("data/historic_dividends_trigger.txt").read().split("\n")[1:]
+    except OSError: return False
+
+
 def other_notices(known):
     """Every filing whose title does not rule it out and which the share-action reader does not already cover."""
     from . import sharepoint_index as sp
@@ -141,6 +167,7 @@ def main():
             if n.lower().endswith(".pdf") and ANNUAL.search(k) and not NOT_ANNUAL.search(k): books.append((n, sp._to_url(r["ServerRelativeUrl"]), (r.get("TimeCreated") or "")[:10]))
     books = [b for i, b in enumerate(sorted(set(books), key=lambda b: b[1])) if i % shards == shard]
     print("JOBS", shard, len(mine), len(books), flush=True)
+    if books_only(): mine = []
     with ProcessPoolExecutor(int(os.environ.get("READERS", "4")), initializer=guard) as ex:
         for job, work in ((_notice_b, mine), (_report_b, books)):
             for r in ex.map(job, work, chunksize=2):
