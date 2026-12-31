@@ -16,6 +16,8 @@ class Merge(unittest.TestCase):
     def test_filed_day_finds_the_dividend(self): self.assertEqual(self.one(R(q="", filed="2032-04-01"), F())[0][0]["qualification_date"], "2032-05-04")
     def test_other_amount_year_or_company_is_another_dividend(self):
         for f in (F(a=.6), F(q="2033-05-04", p="2033-06-01"), F(t="OTHER")): rows, n = self.one(R(), f); self.assertEqual((len(rows), n), (2, {"new": 1})); self.assertIn("proposed_form", [r["proof"] for r in rows])
+    def test_only_proved_records_may_be_income(self):
+        self.assertEqual(sorted(r["use"] for r in self.one(R(), F(a=.6))[0]), ["entitlement", "proposal"]); self.assertEqual(self.one(R(q="", filed="2032-04-01"), F(how="derived"))[0][0]["use"], "estimate"); self.assertEqual(self.one(R(q="", filed="2032-04-01"), F(t="OTHER", q="", p=""))[0][0]["use"], "amount_only")
     def test_two_forms_once(self): self.assertEqual(len(one_form([F(), F()])), 1); self.assertEqual(one_form([F(p=""), F()])[0]["payment_date"], "2032-06-01")
     def test_two_forms_that_differ(self): o, = one_form([F(how="derived"), F(q="2032-05-05", how="derived")]); self.assertEqual((o["qualification_date"], o["payment_date"]), ("", "2032-06-01"))
     def test_stated_beats_derived(self): o, = one_form([F(q="2032-05-03", how="derived"), F()]); self.assertEqual((o["qualification_date"], o["qualification_from"]), ("2032-05-04", "stated"))

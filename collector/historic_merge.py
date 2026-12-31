@@ -31,6 +31,14 @@ def one_form(forms):
     return out
 
 
+def use(r):
+    """What a record may be used for. Only "entitlement" may ever be counted as dividend income; the others are shown and never added up.
+    estimate: the qualification day was worked out from the closing of the register. proposal: nobody has shown it was approved. amount_only: no day."""
+    if r["proof"] == "proposed_form": return "proposal"
+    if not r["qualification_date"]: return "amount_only"
+    return "estimate" if r["qualification_from"] == "derived" else "entitlement"
+
+
 def merge(rows, forms):
     rows = [dict(r, qualification_from="stated" if r["qualification_date"] else "") for r in rows]; notes = Counter()
     for f in one_form(forms):
@@ -47,6 +55,7 @@ def merge(rows, forms):
         if "qualification_date" in filled: r["qualification_from"] = f["qualification_from"]
         if filled: notes["days added"] += 1; r["proof"] = "notice_and_form"; r["documents"] = int(r["documents"] or 1) + 1
         else: notes["agrees"] += 1; r["documents"] = int(r["documents"] or 1) + 1
+    for r in rows: r["use"] = use(r)
     return sorted(rows, key=lambda r: (r["ticker"], when(r))), notes
 
 
@@ -54,7 +63,7 @@ def main():
     out = Path(sys.argv[1]); read = lambda n: list(csv.DictReader(open(out / n)))
     rows, notes = merge(read("historical_dividends.csv"), read("dividend_forms.csv"))
     with open(out / "historical_all.csv", "w", newline="") as f: w = csv.DictWriter(f, list(rows[0])); w.writeheader(); w.writerows(rows)
-    print("dividends", len(rows), dict(notes)); print(Counter(r["proof"] for r in rows))
+    print("dividends", len(rows), dict(notes)); print(Counter(r["proof"] for r in rows), Counter(r["use"] for r in rows))
     by = {}
     for r in rows: by.setdefault(when(r)[:4], Counter())["who qualified known" if r["qualification_date"] else "amount only"] += 1
     for y in sorted(by): print(y, dict(by[y]))

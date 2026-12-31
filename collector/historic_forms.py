@@ -57,9 +57,16 @@ def first_day(cell, how=""):
     return ""
 
 
+def easter(y):
+    a, b, c = y % 19, y // 100, y % 100; d = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30; e = (32 + 2 * (b % 4) + 2 * (c // 4) - d - c % 4) % 7; m = (a + 11 * d + 22 * e) // 451
+    return date(y, (d + e - 7 * m + 114) // 31, (d + e - 7 * m + 114) % 31 + 1)
+def holiday(d):
+    """Nigerian public holidays whose day is known in advance. Muslim holidays and days off declared at short notice are not here: an inferred day stays an estimate."""
+    e = easter(d.year); return (d.month, d.day) in {(1, 1), (5, 1), (10, 1), (12, 25), (12, 26), (5, 29) if d.year < 2019 else (6, 12)} or d in (e - timedelta(2), e + timedelta(1))
 def before(day):
+    """The trading day before the register closed, as far as fixed holidays and weekends tell."""
     d = date.fromisoformat(day) - timedelta(1)
-    while d.weekday() > 4: d -= timedelta(1)
+    while d.weekday() > 4 or holiday(d): d -= timedelta(1)
     return d.isoformat()
 
 
@@ -95,16 +102,26 @@ def official():
     d = json.loads((Path(__file__).parent.parent / "data/official/official_names.json").read_text()); return {k: [words(n) for n in v["names"] + [k, *v.get("symbols", [])]] for k, v in d.items() if isinstance(v, dict) and v.get("names")}
 
 
-def company(b, names=None):
+def squash(t): return re.sub(r"[^A-Z0-9]", "", t.upper())
+def reviewed():
+    """Names on old forms that a person matched to a company, one by one, each with its reason."""
+    return {squash(k): v["symbol"] for k, v in json.loads((Path(__file__).parent.parent / "data/official/form_names.json").read_text()).items()}
+
+
+def company(b, names=None, known=None):
     """The company of a form: the one its first lines name, when the exchange has exactly one company of that whole name. "Zenda Assurance Plc" is not Zenda Plc.
     The title of the file decides only when the form names nobody, or uses no word that is foreign to that company's own names."""
-    names = names or official(); told = []
+    names = names or official(); known = reviewed() if known is None else known; told = []
+    sure = {known[squash(l)] for l in b.get("head") or [] if squash(l) in known}
+    if len(sure) == 1: return sure.pop()
     for l in b.get("head") or []:
         l = re.split(r"\s{3,}|\d{2,4}\b", l)[0] if not re.match(r"\s*\d", l) else ""
         if re.search(r"(?i)\bplc\b|\blimited\b|\bltd\b", l) and words(l): told.append(words(l))
+    title = {v for k, v in known.items() if squash(re.sub(r"^\d+_", "", b.get("name") or "")).startswith(k)}
+    if len(title) == 1: return title.pop()
     if not told: return b["who"] or ""
     whole = lambda a, n: bool(n) and all(any(alike(x, y) for y in n) for x in a) and all(any(alike(x, y) for x in a) for y in n)
-    hits = {k for t in told for k, ns in names.items() if any(whole(t, n) for n in ns)}
+    hits = {k for t in told for k, ns in names.items() if t in ns} or {k for t in told for k, ns in names.items() if any(whole(t, n) for n in ns)}      # the exact words first, then shortened ones
     if len(hits) == 1: k = hits.pop(); return k if b["who"] in (k, "", None) or b["who"] not in names else ""
     own = {w for n in names.get(b["who"] or "", []) for w in n}
     return b["who"] if own and not hits and all(any(alike(x, y) for y in own) for t in told for x in t) else ""

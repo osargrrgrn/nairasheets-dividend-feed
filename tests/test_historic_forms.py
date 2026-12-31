@@ -16,10 +16,11 @@ class Cells(unittest.TestCase):
 
 
 class Company(unittest.TestCase):
-    def go(self, who, *head): return company({"who": who, "head": list(head)}, {"ZENDA": [{"ZENDA"}], "ZENPROP": [{"ZENDA", "PROPERTY", "DEVELOPMENT"}], "OTHER": [{"OTHER", "MILLS"}]})
+    def go(self, who, *head, name=""): return company({"who": who, "head": list(head), "name": name}, {"ZENDA": [{"ZENDA"}], "ZENPROP": [{"ZENDA", "PROPERTY", "DEVELOPMENT"}], "OTHER": [{"OTHER", "MILLS"}]}, {"ZENDACEMENTWORKSPLC": "ZENDA", "ZENDAAUDITED": "ZENDA"})
     def test_named_in_the_form(self): self.assertEqual(self.go("", "RESULTS ANNOUNCEMENT", "ZENDA NIGERIA PLC", "March 2032"), "ZENDA")
     def test_another_company_that_shares_the_first_word(self): self.assertEqual(self.go("ZENDA", "RESULTS", "ZENDA ASSURANCE PLC"), "")
     def test_shortened_words(self): self.assertEqual(self.go("", "ZENDA PROPERTY DEV. CO. PLC"), "ZENPROP")
+    def test_reviewed_name(self): self.assertEqual(self.go("", "Zenda Cement Works Plc"), "ZENDA"); self.assertEqual(self.go("", "Statement of income", name="123_ZENDA_AUDITED_2033.pdf"), "ZENDA"); self.assertEqual(self.go("", "Statement of income", name="NEW_ZENDA_AUDITED.pdf"), "")
     def test_name_inside_the_heading(self): self.assertEqual(self.go("OTHER", "STATEMENT OF COMPREHENSIVE INCOME (OTHER MILLS NIGERIA PLC)"), "OTHER")
     def test_title_and_form_disagree(self): self.assertEqual(self.go("OTHER", "ZENDA PLC"), "")
     def test_form_without_a_name(self): self.assertEqual(self.go("OTHER", "Statement of income"), "OTHER")
@@ -36,6 +37,8 @@ class Form(unittest.TestCase):
     def test_group_and_company_columns_are_left(self): self.assertEqual(read(["Proposed Dividend  Nil  Nil  N4  Nil", "Closure Date  Nil  Nil  TBD  Nil"]), [])
     def test_impossible_order_of_days_drops_them(self):
         e, = read(["Proposed Dividend  15 kobo", "Closure Date  30th March 2032", "Payment Date  19th January 2032"]); self.assertEqual((e["qualification"], e["payment"]), ("", ""))
+    def test_day_before_skips_fixed_holidays(self):
+        for want, t in (("2012-04-05", "10th April 2012"), ("2012-09-28", "2nd October 2012"), ("2013-04-30", "2nd May 2013"), ("2018-05-28", "30th May 2018"), ("2019-05-29", "30th May 2019")): self.assertEqual(read(["Proposed Dividend  15 kobo", "Closure Date  " + t])[0]["qualification"], want, t)
     def test_day_before_a_monday_is_friday(self): self.assertEqual(read(["Proposed Dividend  15 kobo", "Closure Date  6th September 2032"])[0]["qualification"], "2032-09-03")
 
 
