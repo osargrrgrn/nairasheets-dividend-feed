@@ -15,8 +15,10 @@ import csv
 import json
 import sys
 from collections import Counter, defaultdict
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
+
+from .historic_forms import before      # weekends and the public holidays whose day is fixed
 
 ROOT = Path(__file__).resolve().parent.parent
 LONGEST = 200      # days from ex day to payment; longer than that, the two belong to different dividends
@@ -24,10 +26,6 @@ FIELDS = ["ticker", "dividend_per_share", "dividend_type", "ex_date", "qualifica
 
 
 def d(s): return date.fromisoformat(s)
-def before(s, holidays=frozenset()):
-    x = d(s) - timedelta(days=1)
-    while x.weekday() > 4 or x.isoformat() in holidays: x -= timedelta(days=1)
-    return x.isoformat()
 
 
 def newest(v): return max([v[k] for k in ("exDiv", "paid", "finalDate", "interimDate") if v.get(k)] or [""])
@@ -55,7 +53,7 @@ def payments(v):
     return out
 
 
-def dividends(ticker, states, holidays=frozenset()):
+def dividends(ticker, states):
     """Every dividend the lists show, oldest first."""
     out, had, exs, old = [], set(), {}, None
     for day, v, kind in sane(states):
@@ -71,14 +69,14 @@ def dividends(ticker, states, holidays=frozenset()):
             fit = [x for x in exs if 0 <= (d(p) - d(x)).days <= LONGEST]; x = max(fit) if fit else ""
             if x and exs[x]["used"] not in (None, p): x = ""
             if x: exs[x]["used"] = p
-            had.add((p, a)); out.append(dict(ticker=ticker, dividend_per_share=a, dividend_type=t, ex_date=x, qualification_date=before(x, holidays) if x else "", payment_date=p, kind="complete" if x else "no_ex_day", first_seen=day, list=kind))
+            had.add((p, a)); out.append(dict(ticker=ticker, dividend_per_share=a, dividend_type=t, ex_date=x, qualification_date=before(x) if x else "", payment_date=p, kind="complete" if x else "no_ex_day", first_seen=day, list=kind))
     for x, e in exs.items():
-        if not e["used"]: out.append(dict(ticker=ticker, dividend_per_share="", dividend_type="", ex_date=x, qualification_date=before(x, holidays), payment_date="", kind="no_amount", first_seen=e["seen"], list=e["kind"]))
+        if not e["used"]: out.append(dict(ticker=ticker, dividend_per_share="", dividend_type="", ex_date=x, qualification_date=before(x), payment_date="", kind="no_amount", first_seen=e["seen"], list=e["kind"]))
     return sorted(out, key=lambda e: e["ex_date"] or e["payment_date"])
 
 
-def everything(marks, holidays=frozenset()):
-    out = [e for t in sorted(marks) for e in dividends(t, [tuple(s) for s in marks[t]], holidays)]
+def everything(marks):
+    out = [e for t in sorted(marks) for e in dividends(t, [tuple(s) for s in marks[t]])]
     for e in out:
         if e["list"] == "daily": e["payment_date"] = ""
     return [e for e in out if e["ex_date"] or e["payment_date"]]

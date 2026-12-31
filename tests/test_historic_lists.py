@@ -12,7 +12,7 @@ class Lists(unittest.TestCase):
     def test_ex_day_then_payment(self):
         self.assertEqual(short(dividends("ORIBA", [s("2010-04-30", "2010-04-20"), s("2010-05-31", "2010-04-20", "2010-05-05", "0.75"), s("2011-05-31", "2011-04-07", "2011-04-21", "0.75")])),
                          [(0.75, "2010-04-20", "2010-05-05", "complete"), (0.75, "2011-04-07", "2011-04-21", "complete")])
-    def test_last_day_that_counts(self): self.assertEqual((before("2010-04-20"), before("2012-05-28"), before("2012-05-28", {"2012-05-25"})), ("2010-04-19", "2012-05-25", "2012-05-24"))
+    def test_last_day_that_counts(self): self.assertEqual((before("2010-04-20"), before("2012-05-28"), before("2023-04-11")), ("2010-04-19", "2012-05-25", "2023-04-06"))
     def test_no_new_ex_day_is_said(self): self.assertEqual(short(dividends("ORIBA", [s("2011-05-31", "2011-04-06", "2011-04-15", "0.85"), s("2012-05-31", "2011-04-06", "2012-04-05", "0.95")]))[1], (0.95, "", "2012-04-05", "no_ex_day"))
     def test_ex_day_without_amount(self): self.assertEqual(short(dividends("ORIBA", [s("2010-10-29", "2010-10-07")])), [("", "2010-10-07", "", "no_amount")])
     def test_one_ex_day_serves_one_payment(self): self.assertEqual([e[3] for e in short(dividends("ORIBA", [s("2010-05-31", "2010-04-20", "2010-05-05", "0.5"), s("2010-08-31", "2010-04-20", "2010-08-20", "0.2")]))], ["complete", "no_ex_day"])
