@@ -59,9 +59,32 @@ def merge(rows, forms):
     return sorted(rows, key=lambda r: (r["ticker"], when(r))), notes
 
 
+def add_lists(rows, listed, until):
+    """The exchange's own lists, for what no company paper gives. They never change a day or an amount that a paper states.
+    A paper without days gets the list's day (as an estimate); a dividend no paper has is added as "exchange_list". Only before the day the live feed starts."""
+    notes = Counter(); fresh = []
+    for l in listed:
+        w = l["qualification_date"] or l["payment_date"]
+        if not l["dividend_per_share"] or w >= until: continue
+        a = float(l["dividend_per_share"]); same = [r for r in rows if r["ticker"] == l["ticker"] and r["currency"] == "NGN" and abs(float(r["dividend_per_share"]) - a) < 0.006 and when(r) and gap(when(r), w) <= (15 if r["qualification_date"] else 200)]
+        near = [r for r in rows if r["ticker"] == l["ticker"] and when(r) and r["qualification_date"] and gap(r["qualification_date"], w) <= 15]
+        if len(same) == 1:
+            r = same[0]; notes["agrees with a paper"] += 1
+            if r["proof"] == "proposed_form": r["proof"] = "form_and_list"; notes["proposal the exchange then recorded"] += 1
+            if not r["qualification_date"] and l["qualification_date"]: r["qualification_date"] = l["qualification_date"]; r["qualification_from"] = "derived"; notes["day added"] += 1
+            if not r["payment_date"] and l["payment_date"] and "disagree" not in r["note"]: r["payment_date"] = l["payment_date"]
+        elif same or near: notes["a paper says otherwise"] += 1
+        else: notes["new"] += 1; fresh.append({k: "" for k in rows[0]} | dict(ticker=l["ticker"], dividend_per_share=a, currency="NGN", dividend_type=l["dividend_type"], qualification_date=l["qualification_date"], qualification_from="derived" if l["qualification_date"] else "", payment_date=l["payment_date"],
+            status="recorded", proof="exchange_list", documents=1, tax="unsaid", source_url="NGX daily official list, " + l["first_seen"]))
+    rows += fresh
+    for r in rows: r["use"] = use(r)
+    return sorted(rows, key=lambda r: (r["ticker"], when(r))), notes
+
+
 def main():
     out = Path(sys.argv[1]); read = lambda n: list(csv.DictReader(open(out / n)))
     rows, notes = merge(read("historical_dividends.csv"), read("dividend_forms.csv"))
+    if (out / "list_dividends.csv").exists(): rows, more = add_lists(rows, read("list_dividends.csv"), "2024-01-01"); print("lists", dict(more))
     with open(out / "historical_all.csv", "w", newline="") as f: w = csv.DictWriter(f, list(rows[0])); w.writeheader(); w.writerows(rows)
     print("dividends", len(rows), dict(notes)); print(Counter(r["proof"] for r in rows), Counter(r["use"] for r in rows))
     by = {}
