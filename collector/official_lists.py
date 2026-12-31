@@ -166,6 +166,12 @@ def monthend():
     n = len(pages); k = n // 4; print("MONTHEND pages", n, "strip", k, flush=True)
     for i in range(4):
         for y in sorted(pages[i * k])[:3]: print("STRIP", i, y, [(round(a), round(b), w) for a, b, w in pages[i * k][y]])
+    from collections import Counter
+    spread = Counter(round(b / 4) * 4 for p in range(2 * k, 3 * k) for v in pages[p].values() for a, b, w in v if b > 330); print("RIGHT EDGES past 330", sorted(spread.items()), flush=True)
+    shown = 0
+    for p in range(2 * k, 3 * k):
+        for y, v in sorted(pages[p].items()):
+            if any(b > 335 for a, b, w in v) and shown < 25 and p % 7 == 0: shown += 1; print("SAMPLE", p, y, [(round(a), round(b), w) for a, b, w in v], flush=True)
     for l in monthend_changes(pages, k): print("ME", json.dumps(l), flush=True)
 
 
@@ -191,12 +197,15 @@ def monthend_changes(pages, k):
                     if gap <= 12 and c not in ("eps", "pe"): v[c] = iso(w, True) if c.startswith("ex") or c.endswith("Date") else w if re.fullmatch(r"[\d,]*\.?\d+", w) else ""
             rows.append((sym, name, traded, v))
     # companies printed together, until one comes round again, belong to one month
-    block, seen, months = [], set(), []
+    # A new sector starts with a company never seen before while the last block's month is still open: its trades are years older than the block's, so it opens a new one.
+    block, seen, months, met = [], set(), [], set()
     def close():
         m = max((rows[i][2] for i in block), default=""); months.extend((i, m) for i in block)
     for i, r in enumerate(rows):
-        if r[0] in seen: close(); block, seen = [], set()
-        block.append(i); seen.add(r[0])
+        newest = max((rows[j][2] for j in block), default="")
+        fresh = r[0] not in met and r[2] and newest and int(newest[:4]) - int(r[2][:4]) >= 2
+        if r[0] in seen or fresh: close(); block, seen = [], set()
+        block.append(i); seen.add(r[0]); met.add(r[0])
     close(); month = dict(months)
     out, last = [], {}
     for i, (sym, name, _, v) in enumerate(rows):

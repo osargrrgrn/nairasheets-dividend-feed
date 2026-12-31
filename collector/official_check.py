@@ -49,3 +49,75 @@ def disagree(events, marks=None, current=None):
             if (events[i]["currency"] or "NGN").upper() != "NGN" or near(total): continue
             out[i] = f"dividend_per_share: the exchange's daily list shows {', '.join('%g' % a for a in sorted(amounts))} for the ex-dividend day {seen[0][0]}"
     return out
+
+
+# ---- the list as evidence -----------------------------------------------------------------------------------------------------------------------
+def _day(v):
+    try: return date.fromisoformat(v)
+    except (TypeError, ValueError): return None
+
+
+def day_before(ex, open_days=None):
+    """The last trading day before the ex-dividend day: whoever held at its close is on the register. Taken from the exchange's own trading days when given."""
+    from datetime import timedelta
+    d = _day(ex) - timedelta(1)
+    while d.weekday() >= 5 or (open_days is not None and min(open_days) <= d.isoformat() <= max(open_days) and d.isoformat() not in open_days): d -= timedelta(1)
+    return d.isoformat()
+
+
+def listed_dividends(symbol, marks=None):
+    """[(ex day, amount)] for each ex-dividend day on the daily list, once, however many days it was repeated."""
+    got = {}
+    for _, v, kind in (marks if marks is not None else _list()).get(symbol, []):
+        if kind != "daily" or not v.get("exDiv"): continue
+        for f in ("final", "interim"):
+            a = _amount(v.get(f))
+            if a: got.setdefault(v["exDiv"], a)
+    return sorted(got.items())
+
+
+def agrees(stated, listed): return abs(stated - listed) <= 0.0051
+
+
+def support(event, marks=None, current=None, open_days=None):
+    """What the exchange's list adds to one held dividend, or None.
+
+    Only when exactly one ex-dividend day on the list has this amount and fits every date the documents give. The amount then has two official sources and the
+    register day is known. The payment date is never taken from the list: it does not print one."""
+    if current is None:
+        from .share_actions import _current
+        current = _current()
+    if (event.get("currency") or "NGN").upper() != "NGN" or event.get("status") == "cancelled" or any(w.startswith("status:") for w in event.get("unverified") or []): return None
+    q, p = _day(event.get("qualification_date")), _day(event.get("payment_date")); told = [_day(x) for x in event.get("stated_qualifications") or []]; filed = _day(event.get("filed"))
+    fits = []
+    for ex, a in listed_dividends(current.get(event["ticker"].upper(), event["ticker"].upper()), marks):
+        if not agrees(event["dividend_per_share"], a): continue
+        e = _day(ex)
+        if q and not 0 < (e - q).days <= 5: continue
+        if not q and told and not any(0 < (e - t).days <= 5 for t in told): continue
+        if not q and not told and not filed and not p: continue
+        if p and not 0 <= (p - e).days <= 200 and not (q and 0 < (e - q).days <= 5): continue
+        if not (q or told) and filed and not -120 <= (e - filed).days <= 150: continue
+        fits.append(ex)
+    if len(fits) != 1: return None
+    stated = [t for t in ([q] if q else told) if 0 < (_day(fits[0]) - t).days <= 5]
+    return dict(ex=fits[0], qualification=max(stated).isoformat() if stated else day_before(fits[0], open_days), basis="document" if stated else "ex_dividend_day")
+
+
+SETTLED_BY_LIST = ("dividend_per_share:", "qualification_date:", "source:", "feed: date_before")
+
+
+def recover(held, marks=None, current=None, open_days=None):
+    """(complete, payment_open, still_held). A held dividend the list confirms is released: complete when the documents settle its payment day, otherwise with the
+    payment day left open. What was in doubt and what settled it is kept on the record."""
+    complete, waiting, left = [], [], []
+    for e in held:
+        s = support(e, marks, current, open_days)
+        if not s: left.append(e); continue
+        r = dict(e); doubts = list(e.get("unverified") or []); r["qualification_date"] = s["qualification"]; r["ex_dividend_date"] = s["ex"]; r["qualification_basis"] = s["basis"]; r["exchange_check"] = "agrees"
+        p = _day(e.get("payment_date")); wait = (p - _day(s["ex"])).days if p else None
+        good = p and 0 <= wait <= 150 and not any(d.startswith("payment_date:") for d in doubts)
+        r["settled"] = doubts; r["unverified"] = []; r["confidence"] = "medium"
+        if good: complete.append(r)
+        else: r["payment_date"] = ""; r["payment_basis"] = "not_established"; waiting.append(r)
+    return complete, waiting, left

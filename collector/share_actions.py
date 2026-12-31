@@ -203,7 +203,7 @@ def issuer(name):
 
 def _by_one_word(t, by):
     """"AGM resolutions of Nigerian Enamelware", "ETI group notice": the exchange's own symbol as the first word, or one long word that only one company's name has."""
-    if len(t) > 1 and len(t[0]) >= 3 and t[0] in _current() and t[0] not in GENERIC: return _current()[t[0]]
+    if len(t) > 1 and len(t[0]) >= 3 and t[0] in _current() and t[0] not in GENERIC and not _shared_first_word(t[0]): return _current()[t[0]]
     hit = {x for w in t if len(w) >= 8 and w not in GENERIC and w not in _JUNK for v in [_word_owner().get(w)] if v and len(v) == 1 for x in v}
     return next(iter(hit)) if len(hit) == 1 else ""
 
@@ -231,12 +231,27 @@ def _shortened(t, by):
 GENERIC = {"INSURANCE", "ASSURANCE", "CORPORATION", "BANK", "HOLDINGS", "GROUP", "INTERNATIONAL", "INDUSTRIES", "COMMUNICATIONS", "HOTEL", "HOTELS", "OIL", "FUND", "TRUST", "PRODUCTS", "GREAT", "ENERGY", "CEMENT", "FOODS"}
 
 
+@lru_cache(None)
+def _first_words():
+    own = defaultdict(set)
+    for i, v in official_names().items():
+        for n in v["names"]:
+            k = re.findall(r"[A-Z0-9]+", n.upper())
+            if k: own[k[0]].add(i)
+    return own
+
+
+def _shared_first_word(w):
+    """A parent's symbol is often the first word of its subsidiaries' names too. Then the word alone names nobody and the whole name must be read."""
+    return len(_first_words().get(w, ())) > 1
+
+
 def file_issuer(name):
     """NGX file names begin with the document number and the issuer: 41307_NEM_INSURANCE_PLC-CORPORATE_ACTION..."""
     base = re.sub(r"(?i)\.pdf$", "", name).replace("_", " ")
     base = re.sub(r"^\s*\d{2,6}\s+", "", base)
     first = re.match(r"([A-Za-z]{5,12})\b", base)
-    if first and first[1].upper() in {t for v in _aliases()[1].values() for t in v}: return first[1]
+    if first and first[1].upper() in {t for v in _aliases()[1].values() for t in v} and not _shared_first_word(first[1].upper()): return first[1]
     m = re.match(r"(?i)(.{2,70}?\bPLC\b\.?|.{2,70}?\b(?:FUND|REIT|TRUST|INCORPORATED|HOLDINGS)\b)", base)
     return re.sub(r"\s+", " ", m[1] if m else re.split(r"\s-\s|-", base)[0]).strip()
 
