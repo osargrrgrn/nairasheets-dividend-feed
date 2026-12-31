@@ -22,6 +22,8 @@ class Held(unittest.TestCase):
     def test_repeat_without_days(self): self.assertEqual(self.sort(held("ZENDA", 0.25, [NO.format("qualification_date"), NO.format("payment_date")])), [0, 0, 1, 0])
     def test_same_amount_a_year_later_is_its_own_dividend(self): self.assertEqual(self.sort(held("ZENDA", 0.25, [NO.format("qualification_date"), NO.format("payment_date")]), "2032-05-25"), [0, 1, 0, 0])
     def test_another_company_is_no_repeat(self): self.assertEqual(self.sort(held("OTHERCO", 0.25, [NO.format("qualification_date"), NO.format("payment_date")])), [0, 1, 0, 0])
+    def test_several_papers_without_days_are_one_dividend(self):
+        w = [NO.format("qualification_date"), NO.format("payment_date")]; es = [held("ZENDA", 0.4, w, filed_as=u) for u in "abc"]; got = b.sort_held(es, [ROW], {"a": "2032-03-01", "b": "2032-05-01", "c": "2033-03-01"}); self.assertEqual([len(x) for x in got], [0, 2, 1, 0])
 
 
 class Later(unittest.TestCase):

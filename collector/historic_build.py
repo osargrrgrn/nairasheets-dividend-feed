@@ -16,7 +16,9 @@ from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
-FIELDS = ["ticker", "dividend_per_share", "currency", "dividend_type", "qualification_date", "payment_date", "status", "proof", "documents", "filed", "note", "source_url"]
+from .tax_basis import basis, is_correction, settle
+
+FIELDS = ["ticker", "dividend_per_share", "currency", "dividend_type", "qualification_date", "payment_date", "status", "proof", "documents", "filed", "tax", "note", "source_url"]
 
 
 def lines(folder, kind):
@@ -35,7 +37,7 @@ def readings(folder):
         if not d["ticker"]:
             if d["dividend_per_share"] > 0: nameless.append(r)
             continue
-        base = dict.fromkeys(("company", "registrar", "announcement_date", "closure_date"), ""); d = {**base, **d, "source_url": r["url"], "source_title": r["name"], "filed": r["filed"]}
+        base = dict.fromkeys(("company", "registrar", "announcement_date", "closure_date"), ""); d = {**base, **d, "source_url": r["url"], "source_title": r["name"], "filed": r["filed"], "tax_words": r.get("tax") or r.get("said") or []}
         out[r["url"]] = d
     return out, nameless
 
@@ -62,11 +64,21 @@ def sort_held(held, rows, filed):
         if parts == {"payment_date"} and e.get("qualification_date") and len(why) == len(e.get("unverified") or []): opened.append(e); known[e["ticker"]].append((float(e["dividend_per_share"]), e["currency"], e["qualification_date"]))
         elif parts and parts <= silent and "qualification_date" in parts or not parts: last.append(e)
         else: disputed.append(e)
-    for e in last:
+    for e in sorted(last, key=lambda e: min([filed[u] for u in e.get("documents") or [e["source_url"]] if filed.get(u)] or ["9"])):
         days = sorted(filed[u] for u in e.get("documents") or [e["source_url"]] if filed.get(u)); e["filed"] = days[0] if days else ""
         same = [k for k in known[e["ticker"]] if abs(k[0] - float(e["dividend_per_share"])) < 1e-6 and k[1] == e["currency"]]
-        (echo if days and any(k[2] and min(far(k[2], d) for d in days) <= 200 for k in same) else bare).append(e)
+        again = bool(days) and any(k[2] and min(far(k[2], d) for d in days) <= 200 for k in same); (echo if again else bare).append(e)
+        if days and not again: known[e["ticker"]].append((float(e["dividend_per_share"]), e["currency"], days[0]))
     return opened, bare, echo, disputed
+
+
+def tax_of(row, papers):
+    """The tax words of the papers of this very dividend: same company and amount, and the same qualification day or filed within 100 days of it."""
+    q = row["qualification_date"] or row["payment_date"] or row["filed"]; use = []
+    for p in papers:
+        if p["ticker"] != row["ticker"] or abs(p["dividend_per_share"] - float(row["dividend_per_share"])) > 1e-6: continue
+        if p["qualification_date"] == q or p["filed"] and q and abs((date.fromisoformat(p["filed"]) - date.fromisoformat(q)).days) <= 100: use.append((p["filed"], basis(p["tax_words"]), is_correction(p["tax_words"])))
+    return settle(use)
 
 
 def as_dict(e): return dict(e) if isinstance(e, dict) else {k: getattr(e, k, "") for k in ("ticker", "dividend_per_share", "currency", "dividend_type", "qualification_date", "payment_date", "status", "source_url", "unverified", "hold_reason", "review_reason")}
@@ -82,6 +94,8 @@ def main():
     for name, es in (("payment_open", opened), ("amount_only", bare)):
         for e in es: rows.append({**{k: e.get(k, "") for k in FIELDS}, "proof": name, "documents": len(e.get("documents") or [1]), "payment_date": "", "qualification_date": e.get("qualification_date") if name == "payment_open" else "", "note": "; ".join(e.get("unverified") or [])[:300]})
     print("repeats of a dividend already listed", len(echo))
+    for r in rows: r["tax"], n = tax_of(r, papers); r["note"] = "; ".join(x for x in (r.get("note"), n) if x)
+    print("tax", Counter(r["tax"] for r in rows))
     rows.sort(key=lambda r: (r["ticker"], r["qualification_date"] or r["payment_date"] or r["filed"]))
     with open(out / "historical_dividends.csv", "w", newline="", encoding="utf-8") as f: w = csv.DictWriter(f, FIELDS); w.writeheader(); w.writerows(rows)
     json.dump(held, open(out / "historical_held.json", "w"), indent=0, default=str, ensure_ascii=False)

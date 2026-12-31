@@ -58,7 +58,7 @@ def _notice(r):
         if not re.search(r"(?i)dividend|distribution", t): return None
         e = parse_dividend_pdf(t, url, name)
         got = {k: getattr(e, k, "") for k in ("ticker", "dividend_per_share", "currency", "dividend_type", "qualification_date", "payment_date", "closure_date", "announcement_date", "status", "confidence", "unverified")} if e else None
-        return "READ", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], tier=_tier(name), read=got, said=around(t, re.compile(r"(?i)dividend\s+(?:of|per|for|payment|payable|will|warrant|recommend|declared|-|:)|kobo\s+(?:per|for)|qualification\s+date|payment\s+date|closure\s+of\s+register"), 120, 260, 4))
+        return "READ", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], tier=_tier(name), read=got, tax=around(t, re.compile(r"(?i)with-?\s*holding\s+tax|\bWHT\b|\bpioneer\b"), 260, 260, 5), said=around(t, re.compile(r"(?i)dividend\s+(?:of|per|for|payment|payable|will|warrant|recommend|declared|-|:)|kobo\s+(?:per|for)|qualification\s+date|payment\s+date|closure\s+of\s+register"), 120, 260, 4))
     except Exception as exc: return "FAILED", dict(name=name, url=url, why=repr(exc)[:100])
 
 
