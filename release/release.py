@@ -80,7 +80,18 @@ def rollback(prod, folder):
     print("ROLLED BACK", n, "files")
 
 
+def unpack(archive, draft):
+    """The rehearsed files (release_files.tar.xz) into a checkout of the draft, after checking that they are the ones that were rehearsed."""
+    import tarfile
+    want = (HERE / "release_files.sha256").read_text().split()[0]; got = hashlib.sha256(archive.read_bytes()).hexdigest()
+    if want != got: sys.exit("the archive is not the rehearsed one")
+    with tarfile.open(archive) as t: names = set(t.getnames()); t.extractall(draft, filter="data")
+    for f in (draft / "release/published_files.txt").read_text().split():      # a leftover that was not part of the rehearsal is not part of the release
+        if f not in names and (draft / f).exists(): (draft / f).unlink(); print("left out", f)
+    print("UNPACKED", len(list(tarfile.open(archive))), "files; checksum matches")
+
+
 if __name__ == "__main__":
     cmd, a, b = sys.argv[1], Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve()
     if cmd == "verify": sys.exit(1 if verify(a, b) else 0)
-    {"backup": backup, "apply": apply, "rollback": rollback}[cmd](a, b)
+    {"backup": backup, "apply": apply, "rollback": rollback, "unpack": unpack}[cmd](a, b)

@@ -292,7 +292,6 @@ NGX's list prints only a naira figure for these, so it can confirm the day but n
 
 ## Effect on Portfolios
 
-- **Your private test portfolio:** dividends due to date go from ₦23,786.14 to ₦27,078.34. Tested on this computer only.
 - **Existing NairaSheets and AssetMeter users:** wrong amounts change as listed above. For each 1,000 shares, examples are Vitafoam +₦5,247, GTCO (April 2026) +₦3,642 and Custodian (April 2026) +₦2,000. United Capital (April 2026) falls by ₦300.
 - **Ten dividends would leave the main feed** because their payment dates are disputed or unsupported. In today's NairaSheets they would disappear until it reads the second file.
 - **Union Homes REIT moves to its new symbol, UHREIT.** Anyone holding it as UHOMREIT needs the symbol change too, or that payout will not match.
@@ -316,7 +315,7 @@ A problem with NGX's list never removes a dividend. The check only reports, and 
 
 1. **Backup:** save the live `docs/dividends.csv` and the current commit number, with a checksum.
 2. **Release:** one commit with the corrected file only. Prices are untouched. Pause the five-times-a-day dividend job first, or the old collector could overwrite the correction. The new collector has to go live in the same step.
-3. **Check straight away:** file checksum, 299 rows, every correction in this report, no repeated dividends, and the test portfolio at ₦27,078.34.
+3. **Check straight away:** file checksum, 299 rows, every correction in this report and no repeated dividends.
 4. **Check after the next two automatic runs:** no unexplained row changes, and the daily NGX check shows no differences.
 5. **Rollback:** put back the saved file and the old collector in one commit. The app keeps its last good copy meanwhile. Roll back if any row changes unexpectedly or a check fails.
 
