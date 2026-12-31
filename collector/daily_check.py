@@ -63,6 +63,22 @@ RATE_BAND = 0.35          # how far a naira-per-dollar rate implied by one divid
 def _amounts(row): return float(row.get("dividend_per_share") or 0)
 
 
+def changed(seq, days, amount):
+    """[(ex day, amount that agrees with the feed, newest amount)] where the exchange's list later printed another amount for the same day. A misprint the exchange itself put right,
+    so that its newest list agrees with the feed, is not one."""
+    from .official_check import _amount, agrees
+    out = []
+    for ex in sorted(set(days)):
+        columns = {}
+        for d, v, kind in sorted(seq, key=lambda x: x[0]):
+            if kind == "daily" and v.get("exDiv") == ex:
+                for f in ("final", "interim"):
+                    if _amount(v.get(f)): columns.setdefault(f, []).append(_amount(v[f]))
+        said = [x for x in columns.values() if any(agrees(amount, a) for a in x)]
+        if said and not any(agrees(amount, x[-1]) for x in columns.values()): out.append((ex, amount, said[0][-1]))
+    return out
+
+
 def findings(feed, marks, current, since="2024-01-01", old_symbols=()):
     """Every point a person should look at, as (kind, ticker, day, words). Nothing here changes anything."""
     from statistics import median
@@ -92,7 +108,8 @@ def findings(feed, marks, current, since="2024-01-01", old_symbols=()):
                 elif big > 200 * _amounts(r) and not agrees(big, 100 * _amounts(r)): out.append(("currency", r["ticker"], r["qualification_date"], f"shown as naira {_amounts(r):g}; NGX prints {big:g}. It may be a foreign-currency amount"))
                 else: out.append(("amount", r["ticker"], r["qualification_date"], f"feed {_amounts(r):g}, NGX {', '.join(f'{a:g}' for _, a in seen)}"))
             elif state == "not_shown": out.append(("not_shown", r["ticker"], r["qualification_date"], f"{_amounts(r):g}: NGX lists this company's dividends and does not show this one"))
-            if len({a for ex, a in seen if ex == seen[0][0]}) > 1: out.append(("list", r["ticker"], r["qualification_date"], f"NGX printed different amounts for {seen[0][0]}: {', '.join(sorted({f'{a:g}' for ex, a in seen if ex == seen[0][0]}))}"))
+            if state == "agrees":
+                for ex, first, last in changed(marks.get(cur(r["ticker"]), []), [ex for ex, _ in seen], _amounts(r)): out.append(("list", r["ticker"], r["qualification_date"], f"for {ex} NGX first printed {first:g}, as in the feed, and now prints {last:g}"))
             for o in rows[i + 1:]:
                 if o["qualification_date"] and o.get("currency") == r.get("currency") and _amounts(o) == _amounts(r) and abs((D(o["qualification_date"]) - D(r["qualification_date"])).days) <= 14: out.append(("duplicate", r["ticker"], r["qualification_date"], f"{_amounts(r):g} appears twice, register days {r['qualification_date']} and {o['qualification_date']}"))
     for who, ex, amounts in gaps(feed, marks, current, since):

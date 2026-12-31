@@ -16,11 +16,12 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data/official/accounts_dividends.json"
 D = date.fromisoformat
 ACCOUNTS = re.compile(r"(?i)audited|annual[_ -]*report|quarter[_ -]*5|year[_ -]*end|_afs\b|_fs_|financial[_ -]*statements?_for_\d{4}")
-INTERIM = re.compile(r"(?i)quarter[_ -]*[1-4]\b|_q[1-4]\b|unaudited")
+INTERIM = re.compile(r"(?i)quarter[_ -]*[1-4](?!\d)|_q[1-4](?![a-z0-9])|unaudited|half[_ -]*year|notice[_ -]*of[_ -]*(?:full[_ -]*year[_ -]*)?results")
 AMOUNT = r"(?:(?P<cur>₦|NGN|N)\s*)?(?P<v>\d{1,4}(?:\.\d{1,4})?)\s*(?P<u>kobo|k)?\b"
 SAID = re.compile(rf"(?i)dividends?\b[^.;]{{0,160}}?(?<![\d.,]){AMOUNT}\s*(?:per|for\s+(?:every|each))\s+(?:\d+\s*(?:kobo|k)\s+)?(?:ordinary\s+)?share")
 PAID = re.compile(r"(?i)\b(?:was|were|been|and)\s+(?:duly\s+)?paid\b|\bpaid\s+(?:during|in|to|out)\b|\bpaid\s+(?:a\s+)?(?:final\s+|interim\s+)?dividend|dividends?\s+(?:declared\s+and\s+)?paid\b")
 NOT_PAID = re.compile(r"(?i)\b(?:propos\w*|recommend\w*|not\s+(?:yet\s+)?(?:been\s+)?paid|unclaimed|will\s+be)\b")
+FULL_YEAR = re.compile(r"(?i)(?<!un)audited|quarter[_ -]*5|annual[_ -]*report|_afs\b")
 YEAR_END = re.compile(r"(?i)(?:year|period)\s+ended\s+(?:on\s+)?(?:the\s+)?(?:\d{1,2}(?:st|nd|rd|th)?\s+(\w+)|(\w+)\s+\d{1,2}(?:st|nd|rd|th)?)\s*,?\s*(20\d\d)")
 MONTHS = "january february march april may june july august september october november december".split()
 
@@ -62,6 +63,19 @@ def load():
     except Exception: return []
 
 
+def choose(asked, files, seen, limit, each=3):
+    """[(company, address, name, filed)] to read this run. Every missing dividend gets its first paper before any gets a second, full-year accounts come before other papers, and no
+    company can use up the run. `files` = [(name, address, filed, company)]."""
+    turns = []
+    for i, (who, ex, _) in enumerate(asked):
+        mine = [(not FULL_YEAR.search(n), abs((D(f) - D(ex)).days), n, u, f) for n, u, f, w in files if w == who and u not in seen and f and 30 <= (D(f) - D(ex)).days <= 560]
+        turns += [(k, i, who, u, n, f) for k, (_, _, n, u, f) in enumerate(sorted(mine)[:each])]
+    out, taken = [], set()
+    for _, _, who, u, n, f in sorted(turns):
+        if u not in taken and len(out) < limit: taken.add(u); out.append((who, u, n, f))
+    return out
+
+
 def main(limit=8):
     from . import sharepoint_index as sp
     from .doc_text import listing
@@ -78,15 +92,11 @@ def main(limit=8):
         for r in listing(f"{min(g[1] for g in asked)[:4]}-01-01T00:00:00Z", folder, web):
             n = r.get("Name") or ""
             if n.lower().endswith(".pdf") and ACCOUNTS.search(n) and not INTERIM.search(n): files.append((n, sp._to_url(r["ServerRelativeUrl"]), (r.get("TimeCreated") or "")[:10], issuer(file_issuer(n))[0]))
-    for who, ex, _ in asked:
-        for n, u, f, w in files:
-            if limit <= 0: break
-            if w != who or u in seen or not f or not 30 <= (D(f) - D(ex)).days <= 560: continue
-            seen.add(u); limit -= 1
-            try: text = download_pdf_text(u) or ""
-            except Exception as exc: print("ACCOUNTS failed", n[:70], repr(exc)[:80], flush=True); continue
-            y = year_end(re.sub(r"\s+", " ", text)); paid = read(text); print("ACCOUNTS", who, n[:90], y, paid, flush=True)
-            if y: known.append(dict(ticker=who, document=n, url=u, filed=f, yearEnd=list(y), audited=bool(re.search(r"(?i)independent\s+auditor", text)), paid=[list(p) for p in paid]))
+    for who, u, n, f in choose(asked, files, seen, limit):
+        try: text = download_pdf_text(u) or ""
+        except Exception as exc: print("ACCOUNTS failed", n[:70], repr(exc)[:80], flush=True); continue
+        y = year_end(re.sub(r"\s+", " ", text)); paid = read(text); print("ACCOUNTS", who, n[:90], y, paid, flush=True)
+        if y: known.append(dict(ticker=who, document=n, url=u, filed=f, yearEnd=list(y), audited=bool(re.search(r"(?i)independent\s+auditor", text)), paid=[list(p) for p in paid]))
     OUT.write_text(json.dumps(sorted(known, key=lambda x: x["url"]), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 

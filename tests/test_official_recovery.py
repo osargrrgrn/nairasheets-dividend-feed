@@ -103,7 +103,23 @@ class FeedFile(unittest.TestCase):
         self.assertEqual(rows_without_payment_day([w], [dict(d, dividend_per_share=0.5)]), [])
         with tempfile.TemporaryDirectory() as t:
             p = pathlib.Path(t) / "f.csv"; write_csv(p, [d] + rows_without_payment_day([w], [d])); r = list(csv.DictReader(p.open(encoding="utf-8-sig")))
-        self.assertEqual([(x["payment_date"], x["payment_date_status"], x["payment_note"]) for x in r], [("2025-06-02", "confirmed", ""), ("", "unconfirmed", "no document states it")])
+        self.assertEqual([(x["payment_date"], x["payment_date_status"], x["payment_note"]) for x in r], [("2025-06-02", "confirmed", ""), ("", "unconfirmed", "no official paper found that states it clearly")])
+    def test_accounts_are_shared_out(self):
+        from collector.accounts_evidence import choose
+        files = [(f"{i}_ZENDA-ANNUAL_REPORT_{i}.pdf", f"z{i}", "2025-06-01", "ZENDA") for i in range(20)] + [("9_MOKO-QUARTER_5-_FINANCIAL_STATEMENT_FOR_2024.pdf", "m5", "2025-03-31", "MOKO"), ("8_MOKO-FINANCIAL_STATEMENTS_FOR_2024.pdf", "m1", "2025-02-01", "MOKO"), ("7_MOKO-QUARTER_5.pdf", "old", "2020-03-31", "MOKO")]
+        asked = [("ZENDA", "2024-11-06", [4.0]), ("ZENDA", "2025-03-06", [5.0]), ("MOKO", "2024-10-08", [0.12])]; got = [u for _, u, _, _ in choose(asked, files, set(), 4)]
+        self.assertIn("m5", got[:3]); self.assertEqual(len(got), 4); self.assertNotIn("old", [u for _, u, _, _ in choose(asked, files, set(), 99)]); self.assertNotIn("m5", [u for _, u, _, _ in choose(asked, files, {"m5"}, 99)])
+        self.assertLessEqual(sum(w == "ZENDA" for w, *_ in choose(asked, files, set(), 99)), 6)
+    def test_list_that_contradicts_itself(self):
+        from collector.daily_check import changed
+        day = lambda d, **v: [d, dict(exDiv="2025-05-13", **v), "daily"]
+        self.assertEqual(changed([day("2025-05-14", final="0.5"), day("2025-05-20", final="0.8")], ["2025-05-13"], 0.5), [("2025-05-13", 0.5, 0.8)])
+        self.assertEqual(changed([day("2025-05-14", final="0.8"), day("2025-05-20", final="0.5")], ["2025-05-13"], 0.5), [])
+        self.assertEqual(changed([day("2025-05-14", final="0.5"), day("2025-05-20", final="0.5", interim="0.2")], ["2025-05-13"], 0.5), [])
+        self.assertEqual(changed([day("2025-05-14", final="0.5"), ["2026-05-20", {"exDiv": "2026-05-13", "final": "0.9"}, "daily"]], ["2025-05-13"], 0.5), [])
+    def test_note_is_plain(self):
+        from collector.entitlements import plain_note
+        self.assertEqual(plain_note("payment_date: official documents disagree: 2025-06-02 (1_ZENDA); 2025-06-09 (2_ZENDA, 3_ZENDA)"), "official papers give different dates: 2025-06-02, 2025-06-09")
     def test_symbols_follow_chains_and_leave_the_unproven(self):
         from collector import symbol_changes as sc
         reg = [dict(old="OLDA", new="MIDA", ratio=[1, 1]), dict(old="MIDA", new="NEWA", ratio=[1, 1])]
