@@ -10,6 +10,16 @@ from .parse import DATE_TOKEN, date_from_match
 REVISION_TITLE = re.compile(r"\b(change|changed|postpone\w*|reschedul\w*|amend\w*|revis\w*|cancel\w*|withdraw\w*|correction|extension)\b", re.I)
 CANCEL = re.compile(r"\b(cancel(?:led|lation)?|withdr(?:aw|awn|ew)|will not (?:be )?pa(?:y|id)|no longer)\b", re.I)
 
+
+def cancels_dividend(text):
+    """The cancelling word must be about the dividend. Papers on a share reconstruction speak of "cancellation of shares", and that cancels no dividend."""
+    for m in CANCEL.finditer(text):
+        a = max(text.rfind(".", 0, m.start()), text.rfind(";", 0, m.start()), m.start() - 120); stop = re.search(r"[.;]", text[m.end():m.end() + 90]); b = m.end() + (stop.start() if stop else 90)
+        near = text[a + 1:b]
+        if re.search(r"(?i)dividend|distribution|payment", near) and not re.search(r"(?i)(?:cancel\w*|withdr\w+)\s+(?:and\s+extinguish\w*\s+)?(?:of\s+)?(?:the\s+|an?\s+|any\s+|\d[\d,]*\s+)*(?:\w+\s+){0,3}?shares", near): return True
+    return False
+
+
 def is_revision_notice(title: str, amount) -> bool:
     return bool(REVISION_TITLE.search((title or "").replace("_", " "))) and not float(amount or 0)
 
@@ -24,7 +34,7 @@ def read_revision(text: str) -> dict:
     if not new:
         # A change-of-meeting notice often restates the dividend clause: "dividend will be paid on April 7, 2025 to shareholders whose names appear ..."
         new = _first(r"dividend\s+(?:will|shall)\s+be\s+(?:paid|payable)\s+on\s+(?:the\s+)?", t)
-    return dict(old_payment=old, new_payment=new, cancelled=bool(CANCEL.search(t)))
+    return dict(old_payment=old, new_payment=new, cancelled=cancels_dividend(t))
 
 def target_event(events, ticker, old_payment, notice_day):
     """The one earlier event of this issuer the notice is about, or None when it is not exactly one."""

@@ -1,5 +1,6 @@
 """Recovery with the exchange's list, the daily check and its safeguards. All issuers are made up."""
 import unittest
+import unittest.mock
 
 from collector import daily_check as dc
 from collector.gap_discovery import wanted
@@ -83,6 +84,21 @@ class Rounding(unittest.TestCase):
     def test_rule_reaches_its_event(self): self.assertEqual(settle_rule(self.act, [self.rule()], [])[0], "ROUND_UP")
     def test_other_company_or_kind_does_not(self): self.assertEqual([settle_rule(self.act, [self.rule(**k)], [])[0] for k in (dict(company="OTHER"), dict(kind="BONUS"))], ["", ""])
     def test_disagreement_applies_nothing(self): self.assertEqual(settle_rule(self.act, [self.rule(), self.rule(rule="ROUND_DOWN", url="v")], [])[0], "")
+
+
+class WhoAndWhat(unittest.TestCase):
+    def test_a_name_of_common_words_names_nobody_else(self):
+        from collector import tickers
+        with unittest.mock.patch.dict(tickers.ALIASES, {"REAL ESTATE INVESTMENT TRUST": "GENX"}, clear=True):
+            self.assertEqual(tickers.resolve_ticker("", "44052 QUILLA REAL ESTATE INVESTMENT TRUST DISTRIBUTION"), ""); self.assertEqual(tickers.resolve_ticker("", "44052 REAL ESTATE INVESTMENT TRUST DISTRIBUTION"), "GENX")
+    def test_reconstruction_paper_cancels_no_dividend(self):
+        from collector.revisions import cancels_dividend
+        self.assertFalse(cancels_dividend("The reconstruction involves the cancellation of three shares in every four held. Dividend will be paid on 28 May"))
+        self.assertTrue(cancels_dividend("The Board hereby announces that the proposed dividend of 10 kobo has been cancelled"))
+    def test_registrar_and_funds(self):
+        from collector.identify import recognise
+        t = "QUILLA PROPERTY FUND announces a distribution of N3.70 per unit to unitholders. Registrar: Africa Prudential Plc, Lagos. Africa Prudential Plc will pay. "
+        self.assertEqual(recognise("", "Corporate Action Announcement", t), "")
 
 
 if __name__ == "__main__": unittest.main()
