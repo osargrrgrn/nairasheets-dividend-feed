@@ -2,6 +2,7 @@ import re
 import hashlib
 from datetime import date, datetime, timezone
 from dateutil import parser as dateparser
+from .joined_words import separate
 from .schema import DividendEvent
 
 MONTHS = (
@@ -263,6 +264,7 @@ DATE_CONTEXT_RE=re.compile(r"\b(qualification\s+date|record\s+date|payment\s+dat
 APPROVAL_CONTEXT_RE=re.compile(r"\b(recommended|declared|approved|proposed|payable|will\s+be\s+paid)\b",re.I)
 
 def has_dividend_evidence(text: str) -> bool:
+    text=separate(text)
     if not DIVIDEND_WORD_RE.search(text): return False
     supporting=sum([bool(PER_SHARE_RE.search(text)),bool(DATE_CONTEXT_RE.search(text)),bool(APPROVAL_CONTEXT_RE.search(text))])
     return supporting>=1
@@ -538,7 +540,7 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     ticker=guard_ticker(ticker,source_title,_TICKER_TO_COMPANY.get((ticker or "").upper().strip(),""))
     # PDF text carries hard line breaks (often " \n" in the middle of a sentence). Every pattern below assumes single spaces, so a break between the
     # amount and its wording used to hide the amount entirely and let another document lend its own. Read the text as one line.
-    text=re.sub(r"\s+"," ",text or "")
+    text=re.sub(r"\s+"," ",separate(text))
     text=OCR_NAIRA_AS_AMPERSAND.sub("N",text)
     _ks=NAIRA_WITH_KOBO_SUFFIX.search(text or ""); _o8=OCR_NAIRA_AS_EIGHT.search(text or ""); _orig=text or ""
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); info={}; currency,dps=infer_currency_and_dps(text,doc_type,None,info)

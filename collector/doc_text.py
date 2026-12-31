@@ -131,6 +131,15 @@ def main():
                 if re.search(r"(?i)[a-z]{4}", first) and not re.match(r"(?:Main Board|ASeM|Premium)", first): print("HEAD", i, "|", " / ".join(t[:14])[:420])
                 if i % 47 == 0: print("AT", i, len(t), "|", re.sub(r"\s+", " ", first)[:110], "|", re.sub(r"\s+", " ", t[-1])[:110] if t else "")
             continue
+        if w.startswith("near:"):
+            # near:<number>|<words>: every place in one document where the words stand, and what the accounts reader makes of the whole
+            from .accounts_evidence import read as paid_in, year_end
+            num, _, find = w[5:].partition("|"); r = by_num.get(num)
+            if not r: print("no document", num); continue
+            t = re.sub(r"\s+", " ", download_pdf_text(sp._to_url(r["ServerRelativeUrl"])) or ""); last = -999; print(f"\n### near {num} chars={len(t)} year={year_end(t)} paid={paid_in(t)}")
+            for m in re.finditer("(?i)" + find, t):
+                if m.start() - last > 300: last = m.start(); print("  NEAR", m.start(), "||", t[max(0, m.start() - 200): m.end() + 330])
+            continue
         if w.startswith("frags:"):
             # frags:<path>|<pages>: every piece of text with its place on the page, to learn where each column stands
             import io
