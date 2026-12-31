@@ -18,7 +18,7 @@ from datetime import date
 from pathlib import Path
 
 from .assemble import says_update
-from .tax_basis import basis, is_correction, settle, year_free
+from .tax_basis import basis, final_free, is_correction, settle, year_free
 
 FIELDS = ["ticker", "dividend_per_share", "currency", "dividend_type", "qualification_date", "payment_date", "status", "proof", "documents", "filed", "tax", "note", "source_url"]
 
@@ -105,11 +105,16 @@ def tax_of(row, papers):
 
 
 def books_free(folders):
-    """{(company, financial year): url} of the annual reports that say the whole dividend of their year carries no withholding tax."""
+    """{(company, financial year, "total" or "final"): url} of the annual reports that say their dividend carries no withholding tax. Reports that are only on a company's own site are read by a person and listed
+    in data/official/tax_statements.csv with their own words; they pass through the same reading as every other report."""
     out = {}
+    with open(Path(__file__).resolve().parent.parent / "data/official/tax_statements.csv", newline="") as f:
+        for r in csv.DictReader(f):
+            for y in year_free([r["words"]], int(r["financial_year"]) + 1): out[r["ticker"], y, "total"] = r["source_url"]
     for folder in folders:
         for b in lines(folder, "BOOK"):
-            for y in year_free(b.get("tax") or [], int((b["filed"] or "0")[:4])) if b["who"] else []: out.setdefault((b["who"], y), b["url"])
+            for kind, say in (("total", year_free), ("final", final_free)) if b["who"] else ():
+                for y in say(b.get("tax") or [], int((b["filed"] or "0")[:4])): out.setdefault((b["who"], y, kind), b["url"])
     return out
 
 
@@ -138,8 +143,8 @@ def main():
     for r in rows: r["tax"], n = tax_of(r, papers); r["note"] = "; ".join(x for x in (r.get("note"), n) if x)
     free = books_free([src] + [a for i, a in enumerate(sys.argv) if sys.argv[i - 1] == "--books"])
     for r in rows:
-        hit = next((free[r["ticker"], y] for y in of_year(r) if (r["ticker"], y) in free), None) if r["tax"] == "pioneer" else None
-        if hit: r["tax"] = "exempt"; r["note"] = "; ".join(x for x in (r["note"], "the annual report says the dividend of that year carries no withholding tax: " + hit) if x)
+        hit = next((free[r["ticker"], y, k] for y in of_year(r) for k in ("total", *(["final"] if r["dividend_type"].startswith("final") else [])) if (r["ticker"], y, k) in free), None) if r["tax"] == "pioneer" else None
+        if hit: r["tax"] = "exempt"; r["note"] = "; ".join(x for x in (r["note"], "the annual report says this dividend carries no withholding tax: " + hit) if x)
     print("tax", Counter(r["tax"] for r in rows))
     rows.sort(key=lambda r: (r["ticker"], r["qualification_date"] or r["payment_date"] or r["filed"]))
     with open(out / "historical_dividends.csv", "w", newline="", encoding="utf-8") as f: w = csv.DictWriter(f, FIELDS); w.writeheader(); w.writerows(rows)

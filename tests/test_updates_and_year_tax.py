@@ -2,7 +2,7 @@
 import unittest
 from collector.assemble import assemble, says_update
 from collector.historic_build import of_year
-from collector.tax_basis import year_free
+from collector.tax_basis import final_free, year_free
 
 
 def paper(n, pay, filed, update=False, amount=0.3, q="2026-07-03"):
@@ -29,6 +29,9 @@ class YearTax(unittest.TestCase):
         self.assertEqual(year_free(["Total dividend for the year ended 31 December 2019 was paid from pioneer profits and is not subject to withholding tax."], 2021), [2019])
     def test_one_dividend_says_nothing_about_the_other(self):
         self.assertEqual(year_free(["The additional dividend proposed is payable from the pioneer profits and is not subject to deduction of withholding tax."], 2022), [])
+    def test_the_final_one_is_settled_alone(self):
+        s = ["The additional dividend proposed is payable from the pioneer profits and is not subject to deduction of withholding tax. The proposed dividend is subject to approval."]; self.assertEqual((final_free(s, 2022), year_free(s, 2022)), ([2021], []))
+        self.assertEqual(final_free(["The final dividend is subject to withholding tax."], 2022), [])
     def test_taxed_or_not_pioneer(self):
         self.assertEqual(year_free(["The total dividend for the year is N2 per share, from pioneer profits, subject to withholding tax."], 2022), [])
         self.assertEqual(year_free(["The total dividend for the year is N2 per share. Our bonds are not subject to withholding tax."], 2022), [])
