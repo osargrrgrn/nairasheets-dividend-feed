@@ -1,0 +1,42 @@
+"""The draft historical table: what a held record still proves, and what it does not. All companies are invented."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from collector import historic_build as b
+from collector.assemble import settle_date
+
+NO = "{}: no document states it without a warning"
+def held(t, amount, why, q="", filed_as="u"): return dict(ticker=t, dividend_per_share=amount, currency="NGN", qualification_date=q, unverified=why, documents=[filed_as], source_url=filed_as)
+ROW = dict(ticker="ZENDA", dividend_per_share=0.25, currency="NGN", qualification_date="2031-05-02", payment_date="2031-05-20", filed="")
+
+
+class Held(unittest.TestCase):
+    def sort(self, e, filed="2031-05-25"): return [len(x) for x in b.sort_held([e], [ROW], {"u": filed})]
+    def test_only_the_payment_day_is_open(self): self.assertEqual(self.sort(held("ZENDA", 0.4, [NO.format("payment_date")], "2032-05-02")), [1, 0, 0, 0])
+    def test_payment_days_that_disagree_leave_the_right_settled(self): self.assertEqual(self.sort(held("ZENDA", 0.4, ["payment_date: official documents disagree: a; b"], "2032-05-02")), [1, 0, 0, 0])
+    def test_doubtful_qualification_day_is_disputed(self): self.assertEqual(self.sort(held("ZENDA", 0.4, ["qualification_date: official documents disagree: a; b"])), [0, 0, 0, 1])
+    def test_doubtful_amount_is_never_listed(self): self.assertEqual(self.sort(held("ZENDA", 0.025, ["dividend_per_share: a fraction of a kobo (2.5 kobo)", NO.format("payment_date")], "2032-05-02")), [0, 0, 0, 1])
+    def test_a_single_accounts_source_is_not_payment_only(self): self.assertEqual(self.sort(held("ZENDA", 0.4, [NO.format("payment_date"), "source: a single accounts or meeting notice; needs a second official document"], "2032-05-02"))[0], 0)
+    def test_repeat_without_days(self): self.assertEqual(self.sort(held("ZENDA", 0.25, [NO.format("qualification_date"), NO.format("payment_date")])), [0, 0, 1, 0])
+    def test_same_amount_a_year_later_is_its_own_dividend(self): self.assertEqual(self.sort(held("ZENDA", 0.25, [NO.format("qualification_date"), NO.format("payment_date")]), "2032-05-25"), [0, 1, 0, 0])
+    def test_another_company_is_no_repeat(self): self.assertEqual(self.sort(held("OTHERCO", 0.25, [NO.format("qualification_date"), NO.format("payment_date")])), [0, 1, 0, 0])
+
+
+class Later(unittest.TestCase):
+    def paper(self, name, day, filed): return dict(source_url="https://x/" + name, source_title=name, payment_date=day, qualification_date="2031-05-02", announcement_date="", filed=filed, unverified="")
+    def test_update_filed_later_wins(self): self.assertEqual(settle_date("payment_date", [self.paper("311_ZENDA_DIVIDEND.pdf", "2031-05-10", "2031-04-01"), self.paper("Updated_Dividend_Notice.pdf", "2031-05-20", "2031-05-09")])[0], "2031-05-20")
+    def test_update_filed_earlier_does_not(self): self.assertEqual(settle_date("payment_date", [self.paper("311_ZENDA_DIVIDEND.pdf", "2031-05-10", "2031-05-12"), self.paper("Updated_Dividend_Notice.pdf", "2031-05-20", "2031-05-09")])[0], "")
+    def test_later_without_saying_it_is_an_update(self): self.assertEqual(settle_date("payment_date", [self.paper("311_ZENDA_DIVIDEND.pdf", "2031-05-10", "2031-04-01"), self.paper("Dividend_Notice.pdf", "2031-05-20", "2031-05-09")])[0], "")
+
+
+class Folder(unittest.TestCase):
+    def test_company_is_the_one_the_paper_names(self):
+        with tempfile.TemporaryDirectory() as d:
+            read = dict(ticker="WRONG", dividend_per_share=0.5, currency="NGN", qualification_date="", payment_date="", unverified="")
+            Path(d, "a.log").write_text("noise\n" + "\n".join("READ " + json.dumps(dict(name="n", url=u, who=w, filed="2031-01-01", read={**read, "ticker": t})) for u, w, t in (("1", "ZENDA", "WRONG"), ("2", None, ""))))
+            docs, nameless = b.readings(d); self.assertEqual((docs["1"]["ticker"], len(docs), len(nameless)), ("ZENDA", 1, 1))
+
+
+if __name__ == "__main__": unittest.main()

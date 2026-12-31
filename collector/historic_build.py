@@ -1,0 +1,101 @@
+"""Historical dividends from what the notices of every year say, by the same rules as the live feed (collector.assemble). Draft only: nothing here is read by the live collector or feed.
+
+    python -m collector.historic_build LOG_FOLDER OUT_FOLDER [--live docs/dividends.csv]
+
+Every line carries how well it is proven:
+    two_documents   two or more papers of the company state the amount, and they agree on the qualification day
+    one_document    one clear paper
+    payment_open    amount and qualification day are settled, so who is entitled is known; the day it was paid is not
+    amount_only     the company stated the amount; no paper gives a clear qualification day, only the time it was filed
+Dividends whose papers disagree are listed apart with the reason, never settled by guessing. A year without a line is a year without a paper: that is not the same as a year without a dividend."""
+import csv
+import glob
+import json
+import sys
+from collections import Counter, defaultdict
+from datetime import date
+from pathlib import Path
+
+FIELDS = ["ticker", "dividend_per_share", "currency", "dividend_type", "qualification_date", "payment_date", "status", "proof", "documents", "filed", "note", "source_url"]
+
+
+def lines(folder, kind):
+    for f in sorted(glob.glob(f"{folder}/*.log")):
+        for l in open(f, encoding="utf-8", errors="ignore"):
+            if l.startswith(kind + " {"):
+                try: yield json.loads(l[len(kind) + 1:])
+                except ValueError: print("unreadable line in", f)
+
+
+def readings(folder):
+    """The assembler's records, one per paper. The company is the one the paper itself names; a paper that names none is left out and counted."""
+    out, nameless = {}, []
+    for r in lines(folder, "READ"):
+        d = dict(r["read"]); d["ticker"] = r["who"] or d.get("ticker") or ""
+        if not d["ticker"]:
+            if d["dividend_per_share"] > 0: nameless.append(r)
+            continue
+        base = dict.fromkeys(("company", "registrar", "announcement_date", "closure_date"), ""); d = {**base, **d, "source_url": r["url"], "source_title": r["name"], "filed": r["filed"]}
+        out[r["url"]] = d
+    return out, nameless
+
+
+def proof(e, papers):
+    """How many different papers of the company state this amount for this qualification day."""
+    same = [p for p in papers if p["ticker"] == e["ticker"] and abs(p["dividend_per_share"] - float(e["dividend_per_share"])) < 1e-6 and p["currency"] == e["currency"]]
+    q, y = e.get("qualification_date") or "", (e.get("payment_date") or e.get("qualification_date") or "")
+    near = [p for p in same if q and p["qualification_date"] == q or y and p["payment_date"] == y]
+    if not q or not e.get("payment_date"): return "amount_only", near
+    return ("two_documents" if len({p["source_url"] for p in near}) > 1 else "one_document"), near
+
+
+def sort_held(held, rows, filed):
+    """What a held record still proves. (payment_open, amount_only, echoes, disputed). An echo is a paper without days that repeats a dividend already in the list, filed within 200 days of it."""
+    opened, bare, echo, disputed = [], [], [], []
+    known = defaultdict(list)
+    for r in rows: known[r["ticker"]].append((float(r["dividend_per_share"]), r["currency"], r["qualification_date"] or r["payment_date"]))
+    def far(a, b): return abs((date.fromisoformat(a) - date.fromisoformat(b)).days)
+    last = []
+    for e in held:
+        why = [w for w in e.get("unverified") or [] if not w.startswith("source: a single accounts")]
+        parts = {w.split(":")[0] for w in why}; silent = {w.split(":")[0] for w in why if w.endswith("no document states it without a warning")}
+        if parts == {"payment_date"} and e.get("qualification_date") and len(why) == len(e.get("unverified") or []): opened.append(e); known[e["ticker"]].append((float(e["dividend_per_share"]), e["currency"], e["qualification_date"]))
+        elif parts and parts <= silent and "qualification_date" in parts or not parts: last.append(e)
+        else: disputed.append(e)
+    for e in last:
+        days = sorted(filed[u] for u in e.get("documents") or [e["source_url"]] if filed.get(u)); e["filed"] = days[0] if days else ""
+        same = [k for k in known[e["ticker"]] if abs(k[0] - float(e["dividend_per_share"])) < 1e-6 and k[1] == e["currency"]]
+        (echo if days and any(k[2] and min(far(k[2], d) for d in days) <= 200 for k in same) else bare).append(e)
+    return opened, bare, echo, disputed
+
+
+def as_dict(e): return dict(e) if isinstance(e, dict) else {k: getattr(e, k, "") for k in ("ticker", "dividend_per_share", "currency", "dividend_type", "qualification_date", "payment_date", "status", "source_url", "unverified", "hold_reason", "review_reason")}
+
+
+def main():
+    from .assemble import assemble
+    src, out = sys.argv[1], Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True); docs, nameless = readings(src); papers = list(docs.values())
+    published, held = assemble(papers); published, held = [as_dict(e) for e in published], [as_dict(e) for e in held]; rows = []
+    for e in published:
+        p, near = proof(e, papers); rows.append({**{k: e.get(k, "") for k in FIELDS}, "proof": p, "documents": len({x["source_url"] for x in near})})
+    opened, bare, echo, disputed = sort_held(held, rows, {u: p["filed"] for u, p in docs.items()}); held = disputed
+    for name, es in (("payment_open", opened), ("amount_only", bare)):
+        for e in es: rows.append({**{k: e.get(k, "") for k in FIELDS}, "proof": name, "documents": len(e.get("documents") or [1]), "payment_date": "", "qualification_date": e.get("qualification_date") if name == "payment_open" else "", "note": "; ".join(e.get("unverified") or [])[:300]})
+    print("repeats of a dividend already listed", len(echo))
+    rows.sort(key=lambda r: (r["ticker"], r["qualification_date"] or r["payment_date"] or r["filed"]))
+    with open(out / "historical_dividends.csv", "w", newline="", encoding="utf-8") as f: w = csv.DictWriter(f, FIELDS); w.writeheader(); w.writerows(rows)
+    json.dump(held, open(out / "historical_held.json", "w"), indent=0, default=str, ensure_ascii=False)
+    print("papers", len(docs), "nameless with an amount", len(nameless), "dividends", len(rows), "held", len(held)); print(Counter(r["proof"] for r in rows))
+    print("by year", sorted(Counter((r["qualification_date"] or r["payment_date"] or r["filed"])[:4] for r in rows).items()))
+    if "--live" in sys.argv:
+        live = list(csv.DictReader(open(sys.argv[sys.argv.index("--live") + 1], encoding="utf-8-sig"))); mine = defaultdict(list)
+        for r in rows: mine[r["ticker"]].append(r)
+        c, wrong = Counter(), []
+        for l in live:
+            m = [r for r in mine[l["ticker"]] if r["qualification_date"] == l["qualification_date"]]; ok = [r for r in m if abs(float(r["dividend_per_share"]) - float(l["dividend_per_share"])) < 1e-6 and r["currency"] == l["currency"]]
+            k = "same" if ok else "different amount" if m else "not here"; c[k] += 1
+            if k == "different amount": wrong.append((l["ticker"], l["qualification_date"], l["dividend_per_share"], [r["dividend_per_share"] for r in m]))
+        print("against the live feed", c); [print("  DIFFERENT", *w) for w in wrong]
+
+
+if __name__ == "__main__": main()

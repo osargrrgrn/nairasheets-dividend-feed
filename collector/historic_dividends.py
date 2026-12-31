@@ -20,6 +20,33 @@ NEVER = re.compile(r"FINANCIAL_STATEMENT|ANNUAL_REPORT|UNAUDITED|_UFS|EARNINGS?_
 HISTORY = re.compile(r"(?i)unclaimed\s+dividend|dividend\s+(?:payment\s+)?(?:history|record|track)|(?:ten|five|10|5)[- ]year\s+dividend|history\s+of\s+dividend")
 
 
+SUMMARY = re.compile(r"(?i)(?:five|5|four|4|ten|10)\s*[-–]?\s*years?'?s?\s+(?:group\s+|company\s+)?(?:financial|summary|performance|record|statistic)|financial\s+summary|historical\s+(?:financial\s+)?(?:data|record)")
+NONE_PAID = re.compile(r"(?i)[^.]{0,160}\b(?:(?:do|does|did|has|have)\s+not\s+(?:recommend|propose|declare)\w*\s[^.]{0,60}\bdividends?\b|\bno\s+dividends?\s+(?:was|were|has|have|is|are|had)\s[^.]{0,80}(?:recommend|propos|declar|paid|pay))[^.]{0,120}")
+MONTH = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+LOOK = str.maketrans({"l": "1", "I": "1", "L": "1", "|": "1", "t": "1", "!": "1", "o": "0", "O": "0", "z": "2", "Z": "2", "g": "9", "q": "9", "S": "5", "s": "5", "B": "8"})
+
+
+def clean_dates(t):
+    """What a scan does to the digits of a date: "May L3, 2Ot9" is 13 May 2019. Only a day and a year on either side of a month's name are touched, each must hold a real digit, and the result has
+    to be a possible day and a year from 1990 to 2039; anything else stays as it is and is then not read as a date."""
+    def day(x): y = x.translate(LOOK); return y if re.search(r"\d", x) and y.isdigit() and 1 <= int(y) <= 31 else x
+    def year(x): y = x.translate(LOOK); return y if re.search(r"\d", x) and re.fullmatch(r"(?:199\d|20[0-3]\d)", y) else x
+    C = r"[\dlILt|!oOzZgqSsB]"
+    t = re.sub(rf"(?i)\b({MONTH})(\s+)({C}{{1,2}})((?:st|nd|rd|th)?\s*,?\s+)({C}{{4}})(?![A-Za-z\d])", lambda m: m[1] + m[2] + day(m[3]) + m[4] + year(m[5]), t)
+    return re.sub(rf"(?i)(?<![A-Za-z\d])({C}{{1,2}})((?:st|nd|rd|th)?\s+(?:day\s+of\s+)?)({MONTH})(\s*,?\s+)({C}{{4}})(?![A-Za-z\d])", lambda m: day(m[1]) + m[2] + m[3] + m[4] + year(m[5]), t)
+
+
+def summaries(pages):
+    """The pages of an annual report that give the dividend per share of several years: the heading, the line of years and every line about dividends or amounts per share."""
+    out = []
+    for p in pages:
+        if not SUMMARY.search(p) or not re.search(r"(?i)dividends?", p): continue
+        ls = [re.sub(r"\s{2,}", "  ", l).strip()[:200] for l in p.splitlines() if l.strip()]
+        if not any(len(set(re.findall(r"\b(?:19|20)\d\d\b", l))) >= 3 for l in ls) or not any(re.search(r"(?i)dividend", l) and re.search(r"\d", l) for l in ls): continue
+        out.append([l for i, l in enumerate(ls) if i < 6 or len(set(re.findall(r"\b(?:19|20)\d\d\b", l))) >= 2 or re.search(r"(?i)dividend|per\s+share|kobo|\bDPS\b", l)][:40])
+    return out[:4]
+
+
 def _notice(r):
     from .evidence_run import _text, around
     from .parse import parse_dividend_pdf
@@ -27,7 +54,7 @@ def _notice(r):
     from .sharepoint_index import _tier
     name, url, day, _ = r
     try:
-        t = _text(url)
+        t = clean_dates(_text(url))
         if not re.search(r"(?i)dividend|distribution", t): return None
         e = parse_dividend_pdf(t, url, name)
         got = {k: getattr(e, k, "") for k in ("ticker", "dividend_per_share", "currency", "dividend_type", "qualification_date", "payment_date", "closure_date", "announcement_date", "status", "confidence", "unverified")} if e else None
@@ -49,7 +76,9 @@ def _report(r):
             if not HISTORY.search(page): continue
             ls = [re.sub(r"\s{2,}", "  ", l).strip()[:180] for l in page.splitlines() if l.strip()]
             if sum(bool(re.search(r"\b(?:19|20)\d\d\b", l) and re.search(r"\d\.\d|\bkobo|\d\s*k\b", l)) for l in ls) >= 3: keep.append(ls[:80])
-        return ("TABLE", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], pages=keep[:3])) if keep else None
+        rows = summaries(t.split("\f")); none = [re.sub(r"\s+", " ", m[0]).strip()[:320] for m in NONE_PAID.finditer(re.sub(r"\s+", " ", t))][:4]
+        if len(t.strip()) < 2000: return "FAILED", dict(name=name, url=url, why="a scan without text")
+        return "BOOK", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], pages=keep[:3], summary=rows, none=none)
     except Exception as exc: return "FAILED", dict(name=name, url=url, why=repr(exc)[:100])
 
 

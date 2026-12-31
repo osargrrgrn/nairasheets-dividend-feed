@@ -81,6 +81,8 @@ def later(a, b):
     if na is not None and nb is not None and na != nb: return na > nb
     da, db = doc_day(a), doc_day(b)
     if da and db and da != db: return da > db
+    fa, fb = _d(a.get("filed")), _d(b.get("filed"))      # the day the exchange's library received it; only the historical readings carry it
+    if fa and fb and fa != fb: return fa > fb
     return None
 
 

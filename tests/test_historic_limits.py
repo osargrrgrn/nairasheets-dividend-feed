@@ -29,4 +29,19 @@ class Limits(unittest.TestCase):
 def run(r): return h.bounded(hungry if r[0] == "big.pdf" else fine, r)
 
 
+
+
+class Reading(unittest.TestCase):
+    def test_digits_a_scan_misread(self):
+        for a, b in (("On May L3, 2Ot9, dividends", "On May 13, 2019, dividends"), ("26th day of April 2o1g.", "26th day of April 2019."), ("6 May 2020", "6 May 2020"), ("May zz, 2o19", "May zz, 2019")): self.assertEqual(h.clean_dates(a), b)
+    def test_other_words_stay(self):
+        for t in ("It is so to say, May told us", "March oils sold", "Lots of 50 sold in May so good", "in May 2019 to 30 June 2020", "dividend of 13 kobo on 5 July 2015"): self.assertEqual(h.clean_dates(t), t)
+    def test_five_year_summary(self):
+        page = "ZENDA MILLS PLC\nFIVE YEAR FINANCIAL SUMMARY\n   2034   2033   2032   2031   2030\nTurnover  9 8 7 6 5\nDividend per share (kobo)   25   20   15   -   10\nNotes"
+        self.assertIn("Dividend per share (kobo)  25  20  15  -  10", h.summaries(["cover", page])[0]); self.assertEqual(h.summaries(["Dividend 2030 5", "Five year financial summary\nTurnover 2030 2031 2032"]), [])
+    def test_no_dividend_is_stated(self):
+        self.assertTrue(h.NONE_PAID.search("The Directors do not recommend the payment of a dividend for the year.")); self.assertTrue(h.NONE_PAID.search("No dividend was declared or paid during the year"))
+        self.assertFalse(h.NONE_PAID.search("The Directors recommend a dividend of 5 kobo. Claims are not paid."))
+
+
 if __name__ == "__main__": unittest.main()
