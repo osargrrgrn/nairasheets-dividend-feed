@@ -964,7 +964,7 @@ def main():
     tiny_amount_rows_held = 0
     gap_suspect_rows_held = 0
 
-    from .assemble import assemble, document_labels, held_list, load as load_readings, make_reading, save as save_readings
+    from .assemble import assemble, document_labels, held_list, load as load_readings, make_reading, save as save_readings, says_update
     readings = load_readings()
 
     if os.environ.get("REBUILD_FROZEN") != "1" and os.environ.get("DISCOVER_GAPS") == "1":
@@ -1018,6 +1018,7 @@ def main():
 
             # What this document says by itself, before anything is borrowed. The dividends are built from these records only (collector.assemble).
             readings[url] = make_reading(provisional)
+            if says_update(text): readings[url]["says_update"] = True
             if item.get("filed"): readings[url]["filed"] = item["filed"][:10]
 
             if is_obvious_statement_noise(title, provisional, text):

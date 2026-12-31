@@ -42,3 +42,20 @@ def settle(papers):
     if kinds == {"exempt", "pioneer"}: return "exempt", ""
     if len(kinds) == 1: return kinds.pop(), ""
     return "open", "the papers disagree on the tax: " + ", ".join(sorted(kinds))
+
+
+YEAR_TOTAL = re.compile(rf"(?i)\btotal\s+(?:\w+\s+){{0,3}}dividends?\s+(?:\w+\s+){{0,2}}(?:for|of|in\s+respect\s+of)\s+the\s+(?:financial\s+)?year\b")
+def year_free(snips, filed_year):
+    """Financial years for which an annual report says that its TOTAL dividend of the year carries no withholding tax. A sentence about one dividend (an "additional" or final one) settles nothing for the
+    others, and this is only ever used for a dividend whose own notice says "pioneer profits" and no more: a notice that says tax is taken always stands."""
+    out = []
+    for s in snips:
+        t = re.sub(r"\s+", " ", s); m = YEAR_TOTAL.search(t)
+        if not m: continue
+        rest = re.split(r"(?<=[a-z\d)])\.{1,2}\s+(?=[A-Z])", t[m.start():])[0]
+        if FREE.search(rest) and not TAKEN.search(rest) and PIONEER_WORD.search(rest):
+            y = re.search(r"(?i)year\s+(?:ended\s+)?(?:\d{1,2}\w{0,2}\s+)?(?:[A-Z][a-z]+,?\s+)?((?:19|20)\d\d)", rest); out.append(int(y[1]) if y else filed_year - 1)
+    return sorted(set(out))
+
+
+PIONEER_WORD = re.compile(r"(?i)\bpioneer\b")

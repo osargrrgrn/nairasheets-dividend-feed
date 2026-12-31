@@ -17,7 +17,8 @@ from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
-from .tax_basis import basis, is_correction, settle
+from .assemble import says_update
+from .tax_basis import basis, is_correction, settle, year_free
 
 FIELDS = ["ticker", "dividend_per_share", "currency", "dividend_type", "qualification_date", "payment_date", "status", "proof", "documents", "filed", "tax", "note", "source_url"]
 
@@ -38,7 +39,7 @@ def readings(folder):
         if not d["ticker"]:
             if d["dividend_per_share"] > 0: nameless.append(r)
             continue
-        base = dict.fromkeys(("company", "registrar", "announcement_date", "closure_date"), ""); d = {**base, **d, "source_url": r["url"], "source_title": r["name"], "filed": r["filed"], "tax_words": r.get("tax") or r.get("said") or []}
+        base = dict.fromkeys(("company", "registrar", "announcement_date", "closure_date"), ""); d = {**base, **d, "source_url": r["url"], "source_title": r["name"], "filed": r["filed"], "says_update": says_update(((r.get("said") or r.get("tax")) or [""])[0]), "tax_words": r.get("tax") or r.get("said") or []}
         out[r["url"]] = d
     return out, nameless
 
@@ -93,6 +94,21 @@ def tax_of(row, papers):
     return settle(use)
 
 
+def books_free(folders):
+    """{(company, financial year): url} of the annual reports that say the whole dividend of their year carries no withholding tax."""
+    out = {}
+    for folder in folders:
+        for b in lines(folder, "BOOK"):
+            for y in year_free(b.get("tax") or [], int((b["filed"] or "0")[:4])) if b["who"] else []: out.setdefault((b["who"], y), b["url"])
+    return out
+
+
+def of_year(row):
+    """The financial years a dividend can belong to: an interim of the same year, a final of the year before."""
+    d = row["qualification_date"] or row["payment_date"] or row["filed"]; y = int(d[:4]); kind = (row["dividend_type"] or "").lower()
+    return [y - 1] if kind.startswith("final") else [y] if kind.startswith("interim") else []
+
+
 def as_dict(e): return dict(e) if isinstance(e, dict) else {k: getattr(e, k, "") for k in ("ticker", "dividend_per_share", "currency", "dividend_type", "qualification_date", "payment_date", "status", "source_url", "unverified", "hold_reason", "review_reason")}
 
 
@@ -110,6 +126,10 @@ def main():
         if day: r.update(payment_date=day, proof="two_documents", note="the company sent the notice again with this payment day; the earlier notice gave another")
     print("repeats of a dividend already listed", len(echo))
     for r in rows: r["tax"], n = tax_of(r, papers); r["note"] = "; ".join(x for x in (r.get("note"), n) if x)
+    free = books_free([src] + [a for i, a in enumerate(sys.argv) if sys.argv[i - 1] == "--books"])
+    for r in rows:
+        hit = next((free[r["ticker"], y] for y in of_year(r) if (r["ticker"], y) in free), None) if r["tax"] == "pioneer" else None
+        if hit: r["tax"] = "exempt"; r["note"] = "; ".join(x for x in (r["note"], "the annual report says the dividend of that year carries no withholding tax: " + hit) if x)
     print("tax", Counter(r["tax"] for r in rows))
     rows.sort(key=lambda r: (r["ticker"], r["qualification_date"] or r["payment_date"] or r["filed"]))
     with open(out / "historical_dividends.csv", "w", newline="", encoding="utf-8") as f: w = csv.DictWriter(f, FIELDS); w.writeheader(); w.writerows(rows)

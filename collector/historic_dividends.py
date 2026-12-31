@@ -87,6 +87,40 @@ def unreadable_text(t, pages):
     return pages > 8 and len(t.strip()) > 2000 and not re.search(r"(?i)profit|share|dividend|director", t)
 
 
+def other_ways(pdf):
+    """A paper the usual tools cannot open: rewritten by two other programs, its pictures taken out as they are, and a second renderer. Returns (page texts, what each way gave)."""
+    import glob, shutil
+    import pytesseract
+    from PIL import Image
+    from pdf2image import convert_from_path
+    Image.MAX_IMAGE_PIXELS = None; how = {}; best = []
+    size = lambda ps: sum(len(p.strip()) for p in ps)
+    def read(img):
+        try: img = img.convert("L"); img.thumbnail((2400, 2400)); return pytesseract.image_to_string(img, lang="eng", config="--psm 6 -c preserve_interword_spaces=1")
+        except Exception: return ""
+    with tempfile.TemporaryDirectory() as d:
+        def run(name, *cmd):
+            if not shutil.which(cmd[0]): how[name] = "not installed"; return False
+            r = subprocess.run(cmd, capture_output=True, timeout=400); how[name] = (r.stderr.decode("latin-1").strip()[-160:] or f"exit {r.returncode}"); return True
+        run("info", "pdfinfo", pdf); files = [pdf]
+        for name, cmd in (("qpdf", ("qpdf", pdf, d + "/q.pdf")), ("gs", ("gs", "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", "-o", d + "/g.pdf", pdf))):
+            if run(name, *cmd) and os.path.exists(cmd[2] if name == "qpdf" else d + "/g.pdf"): files.append(d + ("/q.pdf" if name == "qpdf" else "/g.pdf"))
+        for f in files:
+            t = subprocess.run(["pdftotext", "-layout", f, "-"], capture_output=True, timeout=180).stdout.decode("utf-8", "replace").split("\f")
+            if size(t) > size(best): best = t
+        if size(best) >= 300: return best, how
+        run("pictures", "pdfimages", "-all", files[-1], d + "/p"); got = sorted(glob.glob(d + "/p*")); how["pictures"] = f"{len(got)} found. {how.get('pictures', '')}"
+        for p in got[:120]:
+            try: best = best + [read(Image.open(p))]
+            except Exception as e: how["picture"] = repr(e)[:80]
+        if size(best) >= 300: return best, how
+        try:
+            import pypdfium2
+            doc = pypdfium2.PdfDocument(pdf); how["pdfium"] = f"{len(doc)} pages"; best = [read(doc[i].render(scale=1.6).to_pil()) for i in range(min(len(doc), 120))]
+        except Exception as e: how["pdfium"] = repr(e)[:120]
+    return best, how
+
+
 def _notice(r):
     from .evidence_run import _text, around
     from .parse import parse_dividend_pdf
@@ -125,8 +159,11 @@ def _report(r):
             if sum(bool(re.search(r"\b(?:19|20)\d\d\b", l) and re.search(r"\d\.\d|\bkobo|\d\s*k\b", l)) for l in ls) >= 3: keep.append(ls[:80])
         from .evidence_run import around
         flat = re.sub(r"\s+", " ", t); rows = summaries(pages); none = [re.sub(r"\s+", " ", m[0]).strip()[:320] for m in NONE_PAID.finditer(flat)][:4]
-        if len(t.strip()) < 300: return "FAILED", dict(name=name, url=url, why="no text, even after reading the pictures")
-        return "BOOK", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], pages=keep[:3], summary=rows, none=none, paid=around(flat, PAID, 120, 160, 14 if deep else 5), deep=deep, empty=empty, scan=scan, sheets=len(pages), form=result_form(pages), head=[l.strip()[:120] for l in t.splitlines() if l.strip()][:8])
+        if len(t.strip()) < 300:
+            with tempfile.NamedTemporaryFile(suffix=".pdf") as f: f.write(g.content); f.flush(); pages, how = other_ways(f.name)
+            t = "\f".join(pages); flat = re.sub(r"\s+", " ", t); rows = summaries(pages); none = [re.sub(r"\s+", " ", m[0]).strip()[:320] for m in NONE_PAID.finditer(flat)][:4]; scan = True
+            if len(t.strip()) < 300: return "FAILED", dict(name=name, url=url, why="no text by any way", bytes=len(g.content), starts=g.content[:24].decode("latin-1"), tried=how)
+        return "BOOK", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], pages=keep[:3], summary=rows, none=none, paid=around(flat, PAID, 120, 160, 14 if deep else 5), deep=deep, empty=empty, scan=scan, sheets=len(pages), tax=around(flat, re.compile(r"(?i)(?:with-?\s*holding\s+tax|\bWHT\b)"), 330, 160, 40), form=result_form(pages), head=[l.strip()[:120] for l in t.splitlines() if l.strip()][:8])
     except Exception as exc: return "FAILED", dict(name=name, url=url, why=repr(exc)[:100])
 
 
@@ -201,6 +238,8 @@ def main():
             if n.lower().endswith(".pdf") and ANNUAL.search(k) and not NOT_ANNUAL.search(k): books.append((n, sp._to_url(r["ServerRelativeUrl"]), (r.get("TimeCreated") or "")[:10]))
     books = [b for i, b in enumerate(sorted(set(books), key=lambda b: b[1])) if i % shards == shard]
     books = [b for b in books if (b[2] or "0") < filed_before()]
+    named = [l[6:].strip() for l in trigger() if l.startswith("paper ")]
+    if named: books = [b for b in books if any(n in b[0] for n in named)]
     print("JOBS", shard, len(mine), len(books), flush=True)
     if books_only(): mine = []
     with ProcessPoolExecutor(int(os.environ.get("READERS", "4")), initializer=guard) as ex:

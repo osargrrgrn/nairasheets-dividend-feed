@@ -25,6 +25,12 @@ SAME_EVENT_DAYS = 45
 AMENDS = re.compile(r"(?i)\b(?:amend\w*|revis\w*|re-?schedul\w*|postpone\w*|chang\w*|correct\w*|corrigend\w*|updat\w*|adjourn\w*)\b")
 NOT_AMENDS = re.compile(r"(?i)change of (?:name|address|registrar|auditor)|change in (?:shareholding|directorate)")
 
+# The paper itself says it replaces an earlier one: "Updated Corporate Actions Announcement", "Updates on the AGM and Payment Dates". Only its opening counts; further down such words are about something else.
+SAYS_UPDATE = re.compile(r"(?i)\b(?:updated|amended|revised|corrected)\s+(?:\w+\s+){0,3}(?:announcement|notice|disclosure|corporate\s+actions?)\b|\b(?:updates?|changes?|amendments?|revisions?|corrections?)\s+(?:on|to|of|in)\s+(?:\w+\W+){0,6}?(?:payment|qualification|closure|record)\s+dates?\b")
+
+
+def says_update(text): return bool(SAYS_UPDATE.search(re.sub(r"\s+", " ", text or "").strip()[:300]))
+
 
 # ---- readings -----------------------------------------------------------------------------------------------------------------------------------
 def make_reading(event, revision=None):
@@ -88,7 +94,7 @@ def later(a, b):
 
 def is_amendment(r):
     t = _title(r)
-    return bool(r.get("revision") or (AMENDS.search(t) and not NOT_AMENDS.search(t)))
+    return bool(r.get("revision") or r.get("says_update") or (AMENDS.search(t) and not NOT_AMENDS.search(t)))
 
 
 def _specific(r):
