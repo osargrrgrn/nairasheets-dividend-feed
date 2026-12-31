@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ProcessPoolExecutor
 
 # Papers that never announce a dividend. Everything else is read: what a title fails to say has cost whole dividends ("CORPORATE_DISCLOSURE", "..._PLC_CORPORATE_ACTIONS_JULY_2018").
@@ -60,17 +61,30 @@ def result_form(pages):
     return []
 
 
-def picked_pages(pdf, texts):
-    """A scanned annual report has its dividend words in the directors' report near the front and its five-year summary near the end. Only those pages are turned into text, one at a time."""
+def trigger():
+    try: return open("data/historic_dividends_trigger.txt").read().split("\n")[1:]
+    except OSError: return []
+
+
+def picked_pages(pdf, texts, deep=False):
+    """Pages that are pictures, turned into text one at a time. Quick: the directors' report near the front and the five-year summary near the end. Deep: every such page, because the notes to the accounts sit in between.
+    Returns (texts, how many picture pages gave nothing)."""
     import pytesseract
     from pdf2image import convert_from_path
-    n = len(texts); out = list(texts)
-    for i in [*range(min(FRONT, n)), *range(max(FRONT, n - BACK), n)]:
+    n = len(texts); out = list(texts); empty = 0
+    for i in (range(n) if deep else [*range(min(FRONT, n)), *range(max(FRONT, n - BACK), n)]):
         if len(texts[i].strip()) > 200: continue
-        try: out[i] = pytesseract.image_to_string(convert_from_path(pdf, dpi=170, first_page=i + 1, last_page=i + 1)[0], lang="eng", config="--psm 6 -c preserve_interword_spaces=1") or ""
-        except TimeoutError: raise
-        except Exception: pass
-    return out
+        for how in (dict(dpi=170), dict(dpi=100, grayscale=True)):      # a page too large for the memory limit is tried once more, smaller
+            try: out[i] = pytesseract.image_to_string(convert_from_path(pdf, first_page=i + 1, last_page=i + 1, **how)[0], lang="eng", config="--psm 6 -c preserve_interword_spaces=1") or ""; break
+            except TimeoutError: raise
+            except Exception: pass
+        empty += len(out[i].strip()) < 20
+    return out, empty
+
+
+def unreadable_text(t, pages):
+    """A long report whose text layer never says profit, share or dividend has letters that mean nothing (a font without a table): its pictures have to be read instead."""
+    return pages > 8 and len(t.strip()) > 2000 and not re.search(r"(?i)profit|share|dividend|director", t)
 
 
 def _notice(r):
@@ -94,11 +108,16 @@ def _report(r):
     from .share_actions import document_issuer, issuer
     name, url, day = r
     try:
-        g = requests.get(url, headers=sp.HEADERS, timeout=120); g.raise_for_status()
+        for wait in (5, 20, None):      # the library sometimes does not answer
+            try: g = requests.get(url, headers=sp.HEADERS, timeout=120); g.raise_for_status(); break
+            except requests.RequestException:
+                if wait is None: raise
+                time.sleep(wait)
         with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
             f.write(g.content); f.flush(); t = subprocess.run(["pdftotext", "-layout", f.name, "-"], capture_output=True, timeout=180).stdout.decode("utf-8", "replace")
-            pages = t.split("\f"); pages = pages[:-1] if len(pages) > 1 and not pages[-1].strip() else pages; scan = len(t.strip()) < 100 * len(pages)
-            if scan: pages = picked_pages(f.name, pages); t = "\f".join(pages)
+            pages = t.split("\f"); pages = pages[:-1] if len(pages) > 1 and not pages[-1].strip() else pages; scan = len(t.strip()) < 100 * len(pages); deep = "deep" in trigger(); empty = 0
+            if unreadable_text(t, len(pages)): scan, pages = True, [""] * len(pages)
+            if scan or deep: pages, empty = picked_pages(f.name, pages, deep); t = "\f".join(pages)
         keep = []
         for page in pages:
             if not HISTORY.search(page): continue
@@ -107,7 +126,7 @@ def _report(r):
         from .evidence_run import around
         flat = re.sub(r"\s+", " ", t); rows = summaries(pages); none = [re.sub(r"\s+", " ", m[0]).strip()[:320] for m in NONE_PAID.finditer(flat)][:4]
         if len(t.strip()) < 300: return "FAILED", dict(name=name, url=url, why="no text, even after reading the pictures")
-        return "BOOK", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], pages=keep[:3], summary=rows, none=none, paid=around(flat, PAID, 120, 160, 5), scan=scan, sheets=len(pages), form=result_form(pages), head=[l.strip()[:120] for l in t.splitlines() if l.strip()][:8])
+        return "BOOK", dict(name=name, url=url, filed=day, who=issuer(document_issuer(name, t))[0], pages=keep[:3], summary=rows, none=none, paid=around(flat, PAID, 120, 160, 14 if deep else 5), deep=deep, empty=empty, scan=scan, sheets=len(pages), form=result_form(pages), head=[l.strip()[:120] for l in t.splitlines() if l.strip()][:8])
     except Exception as exc: return "FAILED", dict(name=name, url=url, why=repr(exc)[:100])
 
 
@@ -132,7 +151,7 @@ def bounded(job, r, seconds=LIMIT_S):
 
 
 def _notice_b(r): return bounded(_notice, r)
-def _report_b(r): return bounded(_report, r)
+def _report_b(r): return bounded(_report, r, 2400 if "deep" in trigger() else LIMIT_S)
 
 
 def wanted(shard):

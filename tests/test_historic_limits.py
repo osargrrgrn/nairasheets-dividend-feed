@@ -51,9 +51,13 @@ class Reading(unittest.TestCase):
         self.assertEqual(h.result_form(["Dividend policy\nThe board decides."]), [])
     def test_only_the_pages_that_matter_are_turned_into_text(self):
         import sys, types; from unittest import mock; seen = []
-        a = types.SimpleNamespace(convert_from_path=lambda f, dpi, first_page, last_page: seen.append(first_page) or ["x"]); b = types.SimpleNamespace(image_to_string=lambda *x, **k: "read")
-        with mock.patch.dict(sys.modules, {"pdf2image": a, "pytesseract": b}): out = h.picked_pages("f", [""] * 100)
+        a = types.SimpleNamespace(convert_from_path=lambda f, first_page, last_page, **k: seen.append(first_page) or ["x"]); b = types.SimpleNamespace(image_to_string=lambda *x, **k: "read")
+        with mock.patch.dict(sys.modules, {"pdf2image": a, "pytesseract": b}): out, none = h.picked_pages("f", [""] * 100)
         self.assertEqual((len(seen), max(seen), out[0], out[50], out[99]), (h.FRONT + h.BACK, 100, "read", "", "read"))
+        seen.clear()
+        with mock.patch.dict(sys.modules, {"pdf2image": a, "pytesseract": b}): out, none = h.picked_pages("f", ["", "words " * 60, *[""] * 98], deep=True)
+        self.assertEqual((len(seen), out[1][:5], out[50], none), (99, "words", "read", 99))
+    def test_letters_that_mean_nothing(self): self.assertTrue(h.unreadable_text("qx zv " * 900, 20)); self.assertFalse(h.unreadable_text("Profit for the year " * 200, 20)); self.assertFalse(h.unreadable_text("qx zv " * 900, 2))
 
 
 if __name__ == "__main__": unittest.main()
