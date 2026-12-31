@@ -33,7 +33,7 @@ def discover_for_gaps(known, since="2024-01-01"):
     marks = ROOT / "data/official/list_dates.json"
     if not marks.exists(): return []
     feed = []
-    for f in ("docs/dividends.csv", "docs/dividends_payment_unconfirmed.csv"):
+    for f in ("docs/dividends.csv",):
         if (ROOT / f).exists(): feed += list(csv.DictReader((ROOT / f).open(encoding="utf-8-sig")))
     asked = gaps(feed, json.loads(marks.read_text(encoding="utf-8")), _current(), since)
     if not asked: return []

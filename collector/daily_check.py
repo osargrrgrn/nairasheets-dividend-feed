@@ -1,6 +1,7 @@
 """The daily check of the feed against the exchange's own daily list. Read-only: it reports and never changes the feed.
 
-    python -m collector.daily_check <report.json>
+    python -m collector.daily_check <report.json>        compares, and writes the note a person gets
+    python -m collector.daily_check --update-lists      brings the saved dividend columns up to the newest sound list (publishing job)
 
 A check is only worth something when the list itself is sound, so that is decided first:
     FAILED       the list could not be fetched or read. Yesterday's result is not repeated as if it were today's
@@ -53,44 +54,119 @@ def add_day(marks, day, got):
     return out
 
 
-def compare(feed, marks, current, since):
+KINDS = {
+    "amount": "Wrong Amount", "currency": "Currency", "missing": "Missing Dividend", "duplicate": "Repeated Dividend", "date": "Date Difference", "not_shown": "Not On NGX's List", "list": "NGX's List Contradicts Itself",
+    "symbol": "Old Symbol"}
+RATE_BAND = 0.35          # how far a naira-per-dollar rate implied by one dividend may lie from the usual one
+
+
+def _amounts(row): return float(row.get("dividend_per_share") or 0)
+
+
+def findings(feed, marks, current, since="2024-01-01", old_symbols=()):
+    """Every point a person should look at, as (kind, ticker, day, words). Nothing here changes anything."""
+    from statistics import median
+
     from .evidence_run import gaps
-    from .official_check import exchange_state
-    states = {}
-    for r in feed: states.setdefault(exchange_state(r, marks, current), []).append([r["ticker"], str(r["dividend_per_share"]), r["currency"], r["qualification_date"]])
-    return states, [list(g) for g in gaps(feed, marks, current, since)]
+    from .official_check import agrees, exchange_state, listed_dividends
+    out, by, rates = [], {}, []
+    cur = lambda t: current.get(t.upper(), t.upper())
+    for r in feed: by.setdefault(cur(r["ticker"]), []).append(r)
+
+    def listed(r):
+        q = D(r["qualification_date"]); return [(ex, a) for ex, a in listed_dividends("X", {"X": marks.get(cur(r["ticker"]), [])}) if -2 <= (D(ex) - q).days <= 7]
+    for r in feed:
+        if r["qualification_date"] and (r.get("currency") or "NGN") != "NGN" and _amounts(r):
+            for _, a in listed(r): rates.append((r, a / _amounts(r)))
+    usual = median(x for _, x in rates) if len(rates) >= 3 else 0
+    for r, x in rates:
+        if usual and abs(x / usual - 1) > RATE_BAND and not any(abs(y / usual - 1) <= RATE_BAND for s, y in rates if s is r): out.append(("currency", r["ticker"], r["qualification_date"], f"{r['currency']} {_amounts(r):g} does not fit the naira amount NGX prints ({x * _amounts(r):g})"))
+    for who, rows in sorted(by.items()):
+        for i, r in enumerate(rows):
+            if not r["qualification_date"]: continue
+            state = exchange_state(r, marks, current); seen = listed(r)
+            if state == "differs":
+                same_day = [o for o in rows if o is not r and o["qualification_date"] == r["qualification_date"] and any(agrees(_amounts(o), a) for _, a in seen)]
+                big = max(a for _, a in seen)
+                if same_day and _amounts(r) != _amounts(same_day[0]): out.append(("amount", r["ticker"], r["qualification_date"], f"a second dividend of {_amounts(r):g} on this day; NGX's list has room for one and shows {big:g}"))
+                elif big > 200 * _amounts(r) and not agrees(big, 100 * _amounts(r)): out.append(("currency", r["ticker"], r["qualification_date"], f"shown as naira {_amounts(r):g}; NGX prints {big:g}. It may be a foreign-currency amount"))
+                else: out.append(("amount", r["ticker"], r["qualification_date"], f"feed {_amounts(r):g}, NGX {', '.join(f'{a:g}' for _, a in seen)}"))
+            elif state == "not_shown": out.append(("not_shown", r["ticker"], r["qualification_date"], f"{_amounts(r):g}: NGX lists this company's dividends and does not show this one"))
+            if len({a for ex, a in seen if ex == seen[0][0]}) > 1: out.append(("list", r["ticker"], r["qualification_date"], f"NGX printed different amounts for {seen[0][0]}: {', '.join(sorted({f'{a:g}' for ex, a in seen if ex == seen[0][0]}))}"))
+            for o in rows[i + 1:]:
+                if o["qualification_date"] and o.get("currency") == r.get("currency") and _amounts(o) == _amounts(r) and abs((D(o["qualification_date"]) - D(r["qualification_date"])).days) <= 14: out.append(("duplicate", r["ticker"], r["qualification_date"], f"{_amounts(r):g} appears twice, register days {r['qualification_date']} and {o['qualification_date']}"))
+    for who, ex, amounts in gaps(feed, marks, current, since):
+        near = [r for r in by.get(who, []) if r["qualification_date"] and abs((D(ex) - D(r["qualification_date"])).days) <= 45 and ((r.get("currency") or "NGN") != "NGN" and abs((D(ex) - D(r["qualification_date"])).days) <= 7 or any(agrees(_amounts(r), a) for a in amounts))]
+        if near: out.append(("date", who, ex, f"NGX marked it ex-dividend on {ex}; the feed's register day is {near[0]['qualification_date']}"))
+        else: out.append(("missing", who, ex, f"NGX shows {', '.join(f'{a:g}' for a in amounts) or 'a dividend'} with ex-dividend day {ex}"))
+    for t in sorted({r["ticker"] for r in feed} & set(old_symbols)): out.append(("symbol", t, "", "a dividend is stored under a symbol that has been replaced"))
+    return sorted(set(out))
 
 
-def report(state, why, day, feed, marks, current, since="2024-01-01"):
-    if state != "SOUND": return dict(state=state, why=why, listDay=day, verified=False, action="keep the feed as it is and look again at the next run", differs=[], missing=[])
-    states, missing = compare(feed, marks, current, since); bad = states.get("differs", [])
-    return dict(state=state, why=why, listDay=day, verified=not bad and not missing, counts={k: len(v) for k, v in sorted(states.items())}, differs=bad, missing=missing, notShown=states.get("not_shown", []),
-                action="" if not bad and not missing else "a person looks at the rows named; nothing is changed by this check")
+def report(state, why, day, feed, marks, current, since="2024-01-01", old_symbols=()):
+    if state != "SOUND": return dict(state=state, why=why, listDay=day, verified=False, action="keep the feed as it is and look again at the next run", findings=[])
+    f = findings(feed, marks, current, since, old_symbols); counts = {}
+    for k, *_ in f: counts[k] = counts.get(k, 0) + 1
+    return dict(state=state, why=why, listDay=day, verified=not f, rows=len(feed), counts=counts, findings=[list(x) for x in f], action="" if not f else "a person looks at the points named; nothing is changed by this check")
+
+
+def fingerprint(r):
+    import hashlib
+    return hashlib.sha1(json.dumps([r["state"], r["findings"]], sort_keys=True).encode()).hexdigest()[:12]
+
+
+def message(r):
+    """The note a person gets: a title and plain text."""
+    if r["state"] != "SOUND": title = "Dividend Check: NGX's List Could Not Be Used"; body = [f"NGX's daily list is **{r['state'].lower()}**: {r['why']}.", "", "The feed was not checked today. It was not changed."]
+    elif not r["findings"]: title = "Dividend Check: All Clear"; body = [f"All {r['rows']} dividends were checked against NGX's list of {r['listDay']}. Nothing to look at."]
+    else:
+        title = f"Dividend Check: {len(r['findings'])} To Look At"; body = [f"Checked against NGX's list of {r['listDay']}. Nothing was changed."]
+        for k, name in KINDS.items():
+            mine = [f for f in r["findings"] if f[0] == k]
+            if mine: body += ["", f"**{name}**", ""] + [f"- {t}{' (' + d + ')' if d else ''}: {w}" for _, t, d, w in mine]
+    return title, "\n".join(body + ["", f"<!-- check:{fingerprint(r)} -->"])
+
+
+def read_lists(marks, limit=60):
+    """The newest list, and the dividend columns brought up to it. (day, newest list or None, marks, usual number of companies)"""
+    from .official_lists import _day, files
+    have = max((d for v in marks.values() for d, _, k in v if k == "daily"), default="")
+    try: every = [j for j in files() if j[1] == "L"]
+    except Exception as exc: print("listing failed", repr(exc)[:120]); return "", None, marks, 0
+    lists = [j for j in every if j[0] > have][-limit:] or every[-1:]; lists = sorted({*lists, *every[-3:]}); day, got, sizes = "", None, []
+    for j in lists:
+        try: d, _, g, info = _day(j)
+        except Exception as exc: d, g, info = j[0], None, repr(exc)[:80]
+        print("LIST", d, len(g) if g else 0, info, flush=True); day, got = d, g
+        if g and len(g) >= 100 and (not sizes or len(g) >= FEWEST * max(sizes)): sizes.append(len(g)); marks = add_day(marks, d, g)
+    return day, got, marks, sorted(sizes)[len(sizes) // 2] if sizes else 0
+
+
+def load():
+    marks = json.loads((ROOT / "data/official/list_dates.json").read_text(encoding="utf-8")); p = ROOT / "docs/dividends.csv"
+    closed = json.loads((ROOT / "data/ngx_calendar.json").read_text(encoding="utf-8")); closed = {h["date"] if isinstance(h, dict) else h for v in closed.values() if isinstance(v, list) for h in v if isinstance(h, (dict, str))} | {k for v in closed.values() if isinstance(v, dict) for k in v}
+    return marks, list(csv.DictReader(p.open(encoding="utf-8-sig"))), closed
+
+
+def _due(feed, current): return [(current.get(r["ticker"], r["ticker"]), (D(r["qualification_date"]) + timedelta(1)).isoformat()) for r in feed if r["qualification_date"] and (r.get("currency") or "NGN") == "NGN"]
+
+
+def update():
+    """Run by the publishing job before the collector: keeps the saved dividend columns current. A list that is not sound changes nothing."""
+    from .share_actions import _current
+    marks, feed, closed = load(); day, got, new, usual = read_lists(marks); state, why = judge(day, got, date.today().isoformat(), usual, closed, _due(feed, _current()))
+    print("LISTS", state, why, day)
+    if state == "SOUND" and new != marks: (ROOT / "data/official/list_dates.json").write_text("{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in sorted(new.items())) + "\n}\n", encoding="utf-8")
 
 
 def main():
-    from .official_lists import _day, files
+    if "--update-lists" in sys.argv: return update()
     from .share_actions import _current
-    marks = json.loads((ROOT / "data/official/list_dates.json").read_text(encoding="utf-8")); today = date.today().isoformat(); feed = []
-    for f in ("docs/dividends.csv", "docs/dividends_payment_unconfirmed.csv"):
-        if (ROOT / f).exists(): feed += list(csv.DictReader((ROOT / f).open(encoding="utf-8-sig")))
-    closed = json.loads((ROOT / "data/ngx_calendar.json").read_text(encoding="utf-8")); closed = {h["date"] if isinstance(h, dict) else h for v in closed.values() if isinstance(v, list) for h in v if isinstance(h, (dict, str))} | {k for v in closed.values() if isinstance(v, dict) for k in v}
-    try: lists = [j for j in files() if j[1] == "L"][-12:]
-    except Exception as exc: lists = []; print("listing failed", repr(exc)[:120])
-    day, got, sizes = "", None, []
-    for j in lists:
-        d, _, g, info = _day(j); print("LIST", d, len(g) if g else 0, info, flush=True); day, got = d, g
-        if g and len(g) >= 100: sizes.append(len(g)); marks = add_day(marks, d, g)
-    current = _current(); from .official_check import day_before  # noqa: F401
-    upcoming = [(current.get(r["ticker"], r["ticker"]), (D(r["qualification_date"]) + timedelta(1)).isoformat()) for r in feed if r["qualification_date"] and (r.get("currency") or "NGN") == "NGN"]
-    before = sorted(sizes[:-1])[len(sizes[:-1]) // 2] if len(sizes) > 1 else 0
-    state, why = judge(day, got, today, before, closed, upcoming); r = report(state, why, day, feed, marks, current)
-    Path(sys.argv[1]).write_text(json.dumps(r, indent=1, ensure_ascii=False), encoding="utf-8"); print("REPORT", json.dumps(r, ensure_ascii=False))
-    # what the safeguards do when the source misbehaves, shown on today's real list
-    if "--drill" in sys.argv and got:
-        cut = dict(sorted(got.items())[:len(got) // 2]); old = (D(day) + timedelta(14)).isoformat()
-        for name, a in (("failed download", (day, None, today)), ("half a list", (day, cut, today)), ("two weeks without a new list", (day, got, old))): s, w = judge(*a, before or len(got), closed, ()); print("DRILL", name, "->", s, "|", w, "| verified:", report(s, w, a[0], feed, marks, current)["verified"])
-    sys.exit(0 if state == "SOUND" and not r["differs"] else 2)
+    from .symbol_changes import symbol_map
+    marks, feed, closed = load(); current = _current(); today = date.today().isoformat(); day, got, marks, usual = read_lists(marks)
+    state, why = judge(day, got, today, usual, closed, _due(feed, current)); r = report(state, why, day, feed, marks, current, old_symbols=symbol_map())
+    title, body = message(r); out = Path(sys.argv[1]); out.write_text(json.dumps(dict(r, title=title, body=body, fingerprint=fingerprint(r)), indent=1, ensure_ascii=False), encoding="utf-8")
+    print("REPORT", json.dumps(r, ensure_ascii=False)); print(title); print(body)
 
 
 if __name__ == "__main__": main()

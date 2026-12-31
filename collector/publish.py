@@ -28,6 +28,7 @@ def write_csv(path: Path, rows, with_provenance: bool = False):
         writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
         for row in rows:
+            if not row.get("payment_date_status"): row = dict(row, payment_date_status="confirmed" if row.get("payment_date") else "unconfirmed")
             writer.writerow({k: (_flat(row.get(k)) if k == "unverified" else row.get(k, "")) for k in fields})
 
 def write_html(path: Path, rows):
@@ -47,7 +48,7 @@ def write_html(path: Path, rows):
     for r in rows:
         cells = []
         for key, _ in headers:
-            val = str(r.get(key, ""))
+            val = str(r.get(key, "")) or ("Not confirmed" if key == "payment_date" else "")
             if key == "source_url" and val:
                 val = f'<a href="{val}" rel="noopener noreferrer">NGX PDF</a>'
             cells.append(f"<td>{val}</td>")

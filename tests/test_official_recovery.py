@@ -70,9 +70,44 @@ class Daily(unittest.TestCase):
         self.assertEqual(j("2025-06-10", dict(list(self.got.items())[:70]), "2025-06-11", 150), "INCOMPLETE"); self.assertEqual(j("2025-06-02", self.got, "2025-06-11", 150), "STALE")
         self.assertEqual(j("2025-06-10", self.got, "2025-06-11", 150, upcoming=[(f"C{i}", "2025-06-03") for i in range(5)]), "FROZEN")
     def test_holidays_do_not_make_it_stale(self): self.assertEqual(dc.judge("2025-06-04", self.got, "2025-06-11", 150, closed={"2025-06-06", "2025-06-09"})[0], "SOUND")
+    def test_kinds(self):
+        m = marks(("2025-05-22", 5.0)); c = {"ZENDA": "ZENDA"}; k = lambda *rows: [f[0] for f in dc.findings(list(rows), m, c)]; good = paper(1, 5.0, "2025-05-21", "2025-06-02", event_id="a")
+        self.assertEqual([k(good), k(dict(good, dividend_per_share=1.0)), k(dict(good, dividend_per_share=0.004)), k(), k(dict(good, qualification_date="2025-04-25")), k(good, dict(good, event_id="b", payment_date="2025-06-09"))],
+                         [[], ["amount"], ["currency"], ["missing"], ["date", "not_shown"], ["duplicate"]])
+    def test_undated_dividends_are_checked_too(self): self.assertEqual(dc.findings([paper(1, 5.0, "2025-05-21", "", event_id="a")], marks(("2025-05-22", 5.0)), {"ZENDA": "ZENDA"}), [])
     def test_unsound_is_never_verified(self): self.assertFalse(dc.report("STALE", "", "2025-06-10", [], {}, {})["verified"])
     def test_sound_but_different_is_not_verified(self):
-        r = dc.report("SOUND", "", "2025-12-31", [paper(1, 5.0, "2025-05-21")], marks(("2025-05-22", 0.5)), {"ZENDA": "ZENDA"}); self.assertFalse(r["verified"]); self.assertEqual(len(r["differs"]), 1)
+        r = dc.report("SOUND", "", "2025-12-31", [paper(1, 5.0, "2025-05-21")], marks(("2025-05-22", 0.5)), {"ZENDA": "ZENDA"}); self.assertFalse(r["verified"]); self.assertEqual(r["counts"], {"amount": 1})
+
+
+class Accounts(unittest.TestCase):
+    entry = dict(ticker="ZENDA", document="ZENDA AUDITED ACCOUNTS 2025.pdf", url="acc", filed="2026-03-30", yearEnd=[2025, 12], audited=True, paid=[[0.12, "w"]])
+    def test_paid_is_read_and_proposed_is_not(self):
+        from collector.accounts_evidence import read
+        self.assertEqual([a for a, _ in read("In respect of the previous year, a dividend of 12 kobo per share amounting to N719 million was paid during the year.")], [0.12])
+        self.assertEqual(read("The directors have proposed a dividend of 15 kobo per share for approval."), []); self.assertEqual(read("Unclaimed dividend of 12 kobo per share has not been paid."), [])
+    def test_accounts_prove_the_amount_and_nothing_else(self):
+        done, wait, _ = run([], marks(("2025-05-22", 0.12)), accounts=[self.entry]); self.assertEqual(done, []); self.assertEqual((wait[0]["payment_date"], wait[0]["evidence"]), ("", "audited_accounts_and_exchange_list"))
+        done, _, _ = run([paper(1, 0, "2025-05-21", "2025-06-02")], marks(("2025-05-22", 0.12)), accounts=[self.entry]); self.assertEqual(done[0]["payment_date"], "2025-06-02")
+    def test_wrong_year_amount_or_unaudited_does_not_count(self):
+        for change in (dict(yearEnd=[2024, 12]), dict(paid=[[0.2, "w"]]), dict(audited=False)): self.assertEqual(run([], marks(("2025-05-22", 0.12)), accounts=[{**self.entry, **change}])[:2], ([], []))
+    def test_without_the_list_accounts_add_nothing(self): self.assertEqual(run([], {"OTHER": [["2025-12-31", {}, "daily"]]}, accounts=[self.entry])[:2], ([], []))
+
+
+class FeedFile(unittest.TestCase):
+    def test_undated_row_is_kept_and_marked(self):
+        import csv, pathlib, tempfile
+        from collector.entitlements import rows_without_payment_day
+        from collector.publish import write_csv
+        w = dict(paper(1, 0.5, "2025-05-21"), event_id="a", payment_note="payment_date: no document states it"); d = dict(paper(2, 0.7, "2025-05-21", "2025-06-02"), event_id="b")
+        self.assertEqual(rows_without_payment_day([w], [dict(d, dividend_per_share=0.5)]), [])
+        with tempfile.TemporaryDirectory() as t:
+            p = pathlib.Path(t) / "f.csv"; write_csv(p, [d] + rows_without_payment_day([w], [d])); r = list(csv.DictReader(p.open(encoding="utf-8-sig")))
+        self.assertEqual([(x["payment_date"], x["payment_date_status"], x["payment_note"]) for x in r], [("2025-06-02", "confirmed", ""), ("", "unconfirmed", "no document states it")])
+    def test_symbols_follow_chains_and_leave_the_unproven(self):
+        from collector import symbol_changes as sc
+        reg = [dict(old="OLDA", new="MIDA", ratio=[1, 1]), dict(old="MIDA", new="NEWA", ratio=[1, 1])]
+        with unittest.mock.patch.object(sc, "register", lambda: reg), unittest.mock.patch.object(sc, "_load_renames", dict): self.assertEqual((sc.canonical_ticker("OLDA"), sc.symbol_map(), sc.canonical_ticker("ZENDA")), ("NEWA", {"OLDA": "NEWA", "MIDA": "NEWA"}, "ZENDA"))
 
 
 class Rounding(unittest.TestCase):

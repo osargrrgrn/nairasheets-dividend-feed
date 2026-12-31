@@ -936,7 +936,8 @@ def main():
     )
 
     existing_pending = read_csv(PENDING_FEED)
-    existing_published = read_csv(FEED)
+    # Entitlements without a payment day are worked out again from the documents on every run, so the old rows are not carried along.
+    existing_published = [r for r in read_csv(FEED) if r.get("payment_date")]
 
     prior_review_items = load_json(ROOT / "review_queue.json", [])
     prior_review_evidence = [
@@ -1277,14 +1278,17 @@ def main():
     # Build the dividends from the full set of document readings, independent of reading order. Records from before readings were kept stay as they are,
     # unless a reading now covers the same issuer, currency and qualification or payment date.
     save_readings(readings)
-    _published, _held = assemble(readings.values())
+    # One company, one symbol: papers filed under an old symbol and a new one are about the same dividend.
+    from .symbol_changes import canonical_ticker
+    _papers = [dict(r, ticker=canonical_ticker(r["ticker"]) or r["ticker"]) for r in readings.values()]
+    _published, _held = assemble(_papers)
     # The exchange's own list settles what the documents leave open. A dividend whose amount and register day are official but whose payment day is not goes to its own file:
     # the published feed keeps its contract that every row can be paid on a stated day.
     from .official_check import exchange_state, settle
-    _done, _waiting, _held = settle(list(readings.values()), _published, _held, open_days=None, since=ENTITLEMENTS_SINCE)
+    _done, _waiting, _held = settle(_papers, _published, _held, open_days=None, since=ENTITLEMENTS_SINCE)
     for e in _done + _waiting: e["event_id"] = make_event_id(e["ticker"], e["company"], e["qualification_date"], e["payment_date"], e["dividend_per_share"], e["dividend_type"])
     _published = _published + _done
-    _known = {(r["ticker"], r["currency"], d) for r in readings.values() for d in (r["qualification_date"], r["payment_date"]) if d}
+    _known = {(t, r["currency"], d) for r in readings.values() for t in (r["ticker"], canonical_ticker(r["ticker"])) for d in (r["qualification_date"], r["payment_date"]) if d}
 
     def _legacy(row):
         return (row.get("source_url") not in readings and not any(
@@ -1350,8 +1354,11 @@ def main():
         collisions_path=DOCS / "dividend_collisions.csv", superseded_path=DOCS / "dividend_superseded.csv")
     print(f"[Series] one active revision per series: superseded_rows_removed={len(series_dropped)} collisions_for_review={len(series_pairs)}", flush=True)
 
-    write_csv(FEED, merged)
-    write_html(DOCS / "index.html", merged)
+    from .entitlements import rows_without_payment_day, write as write_side_files
+    entitled = rows_without_payment_day(_waiting, merged)
+    print(f"[Entitlements] payment date not confirmed: {len(entitled)}", flush=True)
+    write_csv(FEED, merged + entitled)
+    write_html(DOCS / "index.html", merged + entitled)
 
     # Every dividend that waits is listed, whatever order the documents were read in. Only rows from before readings were kept go through the old clean-up.
     for row in rejected_rows:
@@ -1364,8 +1371,7 @@ def main():
     review = sorted(({"url": u, "title": readings[u].get("source_title", ""), "reason_codes": review_reason_codes(SimpleNamespace(**{"registrar": "", **readings[u]}), []), "errors": [], "parsed": readings[u], "classification": "review"}
                      if u in labels else i for u, i in {**noted, **{u: None for u, l in labels.items() if processed.get(u) == "review"}}.items() if u not in labels or processed.get(u) == "review"), key=lambda i: i.get("url") or "")
     write_csv(PENDING_FEED, merged_pending, with_provenance=True)
-    from .entitlements import write as write_entitlements
-    write_entitlements(DOCS, merged, _published, _waiting, exchange_state)
+    write_side_files(DOCS, merged + entitled, _published + _waiting, exchange_state)
 
     (ROOT / "review_queue.json").write_text(
         json.dumps(review, indent=2, ensure_ascii=False),

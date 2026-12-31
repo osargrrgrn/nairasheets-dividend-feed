@@ -256,7 +256,8 @@ def window_has_current_dividend_evidence(window: str) -> bool:
     action_language=any(p in low for p in ("approved","resolved","resolution","recommended","declared","proposed","qualification date","record date","payment date","closure of register","register of members","book closure","payable on","will be paid","payment will be made"))
     return payout_value_language and action_language
 
-DIVIDEND_WORD_RE=re.compile(r"\b(dividend|distribution|cash distribution)\b",re.I)
+# a poor scan runs the words together ("AfinalDividendof12koboPer50kobo")
+DIVIDEND_WORD_RE=re.compile(r"\b(dividend|distribution|cash distribution)\b|(?:final|interim|special)dividend|dividend\s*of\s*(?:n|₦)?\s*\d",re.I)
 PER_SHARE_RE=re.compile(r"(?:₦|N|NGN|US\$|USD|cents?|kobo).{0,100}(?:per\s+(?:\d+(?:\.\d+)?\s*kobo\s+)?(?:ordinary\s+)?share|/share)|(?:per\s+(?:\d+(?:\.\d+)?\s*kobo\s+)?(?:ordinary\s+)?share|/share).{0,100}(?:₦|N|NGN|US\$|USD|cents?|kobo)",re.I|re.S)
 DATE_CONTEXT_RE=re.compile(r"\b(qualification\s+date|record\s+date|payment\s+date|closure\s+of\s+register|register\s+of\s+members|close\s+of\s+business)\b",re.I)
 APPROVAL_CONTEXT_RE=re.compile(r"\b(recommended|declared|approved|proposed|payable|will\s+be\s+paid)\b",re.I)

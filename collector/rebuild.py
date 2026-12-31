@@ -27,7 +27,7 @@ def blank():
     (ROOT / "disclosure_archive.json").write_text("[]")
     (ROOT / "collector_state.json").write_text("{}")
     (ROOT / "review_queue.json").write_text("[]")
-    for f in ("forced_reprocess.json", "data/revision_notices.json", "data/document_readings.json", "docs/dividend_revisions.csv", "docs/dividend_series.csv", "docs/dividend_collisions.csv", "docs/dividend_superseded.csv", "docs/dividends_payment_unconfirmed.csv", "docs/dividend_evidence.csv"):
+    for f in ("forced_reprocess.json", "data/revision_notices.json", "data/document_readings.json", "docs/dividend_revisions.csv", "docs/dividend_series.csv", "docs/dividend_collisions.csv", "docs/dividend_superseded.csv", "docs/dividend_evidence.csv", "docs/symbol_changes.csv"):
         (ROOT / f).unlink(missing_ok=True)
 
 
@@ -319,13 +319,13 @@ def main():
     for r in pend:
         print("PENDROW", r.get("ticker"), r.get("dividend_per_share"), r.get("currency"), r.get("dividend_type"), r.get("qualification_date"), r.get("payment_date"), r.get("status"), r.get("confidence"), (r.get("source_url") or "").split("/")[-1][:60], "|", (r.get("unverified") or "")[:120])
     if sys.argv[-1] == "document":
-        for f, tag in (("dividends_payment_unconfirmed.csv", "WAITLINE"), ("dividend_evidence.csv", "EVIDLINE")):
+        for f, tag in (("dividend_evidence.csv", "EVIDLINE"), ("symbol_changes.csv", "SYMLINE")):
             for l in (ROOT / "docs" / f).read_text(encoding="utf-8-sig").splitlines(): print(tag, l)
         for l in (ROOT / "docs/dividends.csv").read_text(encoding="utf-8-sig").splitlines(): print("CSVLINE", l)   # the whole rebuilt feed, so it can be tested with the app before anything is published
     import hashlib
     hh = lambda xs: hashlib.sha1("\n".join(sorted(xs)).encode()).hexdigest()[:16]
     st = json.loads((ROOT / "collector_state.json").read_text()).get("processed", {}); rq = json.loads((ROOT / "review_queue.json").read_text())
-    print("WAITHASH", hashlib.sha1((ROOT / "docs/dividends_payment_unconfirmed.csv").read_bytes()).hexdigest()[:16], "EVIDHASH", hashlib.sha1((ROOT / "docs/dividend_evidence.csv").read_bytes()).hexdigest()[:16])
+    print("EVIDHASH", hashlib.sha1((ROOT / "docs/dividend_evidence.csv").read_bytes()).hexdigest()[:16])
     print("HELDHASH", hh(json.dumps({k: v for k, v in r.items() if k != "last_verified"}, sort_keys=True) for r in pend), "rows", len(pend), "LABELHASH", hh(f"{u}|{s}" for u, s in st.items()), dict(sorted(Counter(st.values()).items())), "REVIEWHASH", hh(json.dumps(i, sort_keys=True) for i in rq), "items", len(rq))
     lines = sorted(f"{r['ticker']}|{r['dividend_per_share']}|{r['currency']}|{r['dividend_type']}|{r['qualification_date']}|{r['payment_date']}|{r['status']}" for r in pub)
     print("ROWHASH", hashlib.sha1("\n".join(lines).encode()).hexdigest()[:16], "rows", len(lines), "(same value on two runs over the same cached text = repeatable)")

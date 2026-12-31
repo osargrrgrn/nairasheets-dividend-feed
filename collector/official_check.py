@@ -117,7 +117,7 @@ def _near(r, ex):
     return "filed" if f and SAME_DIVIDEND_DAYS[0] <= (f - e).days <= SAME_DIVIDEND_DAYS[1] else ""
 
 
-def settle(readings, published, held, marks=None, current=None, open_days=None, since="", list_only=False):
+def settle(readings, published, held, marks=None, current=None, open_days=None, since="", list_only=False, accounts=None):
     """Use the list to finish what the documents leave open. Returns (complete, payment_open, still_held).
 
     For each ex-dividend day and amount on the list that no published dividend covers, the company's own documents are looked up: those stating this amount, and those
@@ -126,7 +126,9 @@ def settle(readings, published, held, marks=None, current=None, open_days=None, 
       - the payment day comes from documents only, by the same rules as everywhere else. If they give none, or contradict each other, it stays open
       - no document states the amount: nothing is recovered, unless `list_only` is set, and then the record says that only the exchange's list supports it
     A document without a date that could belong to two dividends of the same amount is not used."""
+    from .accounts_evidence import load, supporting
     from .assemble import KEEP, settle_date, settle_status, build
+    accounts = load() if accounts is None else accounts
     marks = marks if marks is not None else _list()
     if current is None:
         from .share_actions import _current
@@ -151,14 +153,17 @@ def settle(readings, published, held, marks=None, current=None, open_days=None, 
                     elif fit == "register": dating.append(r)      # same register day, another amount: its days count, its amount was corrected by the others
                 elif fit == "register": dating.append(r)
             if any((r.get("status") or "") == "cancelled" or (r.get("revision") or {}).get("cancelled") for r in stating + dating): continue
-            if not stating and not list_only: continue
+            # the notice is damaged or missing, but the audited accounts for that year say this amount was paid: they prove the amount, the list proves the day
+            audited = [] if stating else [x for x in supporting(accounts, symbol, ex, amount) if x.get("audited")]
+            if not stating and not audited and not list_only: continue
             papers = stating + dating; said = sorted({r["qualification_date"] for r in papers if r["qualification_date"] and 0 < (_day(ex) - _day(r["qualification_date"])).days <= REGISTER_DAYS and not any(u.startswith("qualification_date: ") and "also the payment" in u for u in r["unverified"])})
             base = build(sorted(stating, key=lambda r: r["source_url"])) if stating else {k: "" for k in KEEP}
             exact = sorted({r["dividend_per_share"] for r in stating}); e = {k: base.get(k, "") for k in KEEP}; doubts = list(base.get("unverified") or [])
             e.update(ticker=(stating or dating or [{"ticker": symbol}])[0]["ticker"], company=(stating or dating or [{"company": ""}])[0].get("company", ""), currency="NGN", dividend_per_share=exact[0] if len(exact) == 1 else amount,
                      qualification_date=said[-1] if said else day_before(ex, open_days), ex_dividend_date=ex, qualification_basis="document" if said else "ex_dividend_day",
-                     evidence="documents_and_exchange_list" if stating else "exchange_list", exchange_check="agrees", settled=doubts, unverified=[], confidence="medium",
-                     documents=sorted({r["source_url"] for r in papers}))
+                     evidence="documents_and_exchange_list" if stating else "audited_accounts_and_exchange_list" if audited else "exchange_list", exchange_check="agrees", settled=doubts, unverified=[], confidence="medium",
+                     documents=sorted({r["source_url"] for r in papers} | {x["url"] for x in audited}))
+            if audited: e.update(source_url=audited[0]["url"], source_title=audited[0]["document"].rsplit(".", 1)[0].replace("_", " "))
             if not stating: e.update(dividend_type="dividend", status="declared")
             else: e["status"] = settle_status(papers)      # an ex-dividend day comes before the members vote, so it never turns "proposed" into "declared"
             mates = {u for h in held if who(h["ticker"]) == symbol and {r["source_url"] for r in stating} & {*h.get("documents", [])} for u in h["documents"]}      # papers already shown to be about the same dividend
