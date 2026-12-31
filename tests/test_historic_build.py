@@ -41,6 +41,10 @@ class Again(unittest.TestCase):
     def test_another_kind_of_paper(self): self.assertEqual(self.go(second="329_ZENDA_AGM_RESOLUTIONS.pdf"), "")
     def test_sent_after_the_first_day_had_passed(self): self.assertEqual(self.go(filed="2031-05-21"), "")
     def test_other_terms_changed_too(self): self.assertEqual(self.go(q="2031-05-03"), "")
+    def test_a_third_paper_that_agrees_with_the_second_changes_nothing(self):
+        x = lambda t, day, f: dict(source_title=t, payment_date=day, qualification_date="2031-05-02", dividend_per_share=0.3, filed=f)
+        d = {"a": x("311_ZENDA_DIVIDEND.pdf", "2031-05-20", "2031-04-01"), "b": x("329_ZENDA_DIVIDEND.pdf", "2031-05-27", "2031-04-08"), "c": x("340_ZENDA_AGM.pdf", "2031-05-27", "2031-04-20")}; d["c"]["dividend_per_share"] = 0.0; self.assertEqual(b.reissued({"documents": list(d)}, d), "2031-05-27")
+        d["c"]["payment_date"] = "2031-05-20"; self.assertEqual(b.reissued({"documents": list(d)}, d), "")
     def test_same_day_is_no_order(self): self.assertEqual(self.go(filed="2031-04-01"), "")
 
 

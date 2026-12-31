@@ -78,10 +78,10 @@ def reissued(e, docs):
     """The payment day of a notice the company sent out again under the very same title, with everything else unchanged and before the first day had come. The second one replaces the first.
     Notices with other titles that disagree are not touched."""
     ps = sorted((docs[u] for u in e.get("documents") or [] if u in docs and docs[u]["payment_date"]), key=lambda p: p["filed"])
-    if len(ps) < 2 or len({p["payment_date"] for p in ps}) != 2 or len({(p["dividend_per_share"], p["qualification_date"]) for p in ps}) != 1: return ""
-    last = ps[-1]; old = [p for p in ps if p["payment_date"] != last["payment_date"]]
-    same = all(KIND.sub("", p["source_title"].upper()) == KIND.sub("", last["source_title"].upper()) for p in old)
-    return last["payment_date"] if same and all(p["filed"] < last["filed"] < p["payment_date"] for p in old) else ""
+    if len(ps) < 2 or len({p["payment_date"] for p in ps}) != 2 or any(len({p[k] for p in ps if p[k]}) > 1 for k in ("dividend_per_share", "qualification_date")): return ""
+    day = ps[-1]["payment_date"]; old, new = [p for p in ps if p["payment_date"] != day], [p for p in ps if p["payment_date"] == day]; kind = lambda p: KIND.sub("", p["source_title"].upper())
+    if max(p["filed"] for p in old) >= min(p["filed"] for p in new): return ""
+    return day if any(all(kind(p) == kind(n) and n["filed"] < p["payment_date"] for p in old) for n in new) else ""
 
 
 def tax_of(row, papers):
