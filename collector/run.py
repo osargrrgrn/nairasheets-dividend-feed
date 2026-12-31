@@ -999,10 +999,8 @@ def main():
                 ticker="",
             )
 
-            provisional.ticker = (
-                resolve_ticker(provisional.company, title)
-                or (item.get("ticker") or "").upper().strip()
-            )
+            from .identify import recognise
+            provisional.ticker = recognise(provisional.company, title, text, item.get("ticker"))
 
             from .revisions import is_revision_notice, record_notice
             if is_revision_notice(title, provisional.dividend_per_share):

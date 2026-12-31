@@ -20,6 +20,7 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
+OFFERS = "/Listings-site/Offer Documents"
 ROOT = Path(__file__).resolve().parent.parent
 D = date.fromisoformat
 ACCOUNTS = re.compile(r"(?i)financial[_ -]*statement|annual[_ -]*report|unaudited|quarter|half[_ -]*year|insider|dealing|closed?[_ -]*period|vacanc|appoint|resign")
@@ -78,6 +79,22 @@ def _job(j):
                 ls = page.splitlines(); hit = [l for l in ls if re.search(r"\b(?:19|20)\d\d\b", l) and len(re.findall(r"\d{1,3}(?:,\d{3})+", l)) >= 1]
                 if len(hit) >= 3 and re.search(r"(?i)bonus|scrip", page) and re.search(r"(?i)authori[sz]ed|issued|share\s+capital", page): keep.append([re.sub(r"\s{2,}", "  ", l).strip()[:200] for l in ls if l.strip()][:90])
             return dict(kind=kind, who=who, name=name, url=url, filed=day, pages=keep[:3]) if keep else None
+        if kind == "OUTSIDE":
+            from .share_actions import document_issuer, issuer
+            t = _text(j[2]); dates = re.findall(r"(?i)\b\d{1,2}(?:st|nd|rd|th)?\s+(?:january|february|march|april|may|june|july|august|september|october|november|december),?\s+20\d\d|(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},?\s+20\d\d", t)
+            return dict(kind=kind, who=issuer(document_issuer(j[1], t))[0], about="", name=j[1], url=j[2], filed=j[3], chars=len(t), dates=dates[:12], said=around(t, FRACTION, 900, 420, 8))
+        if kind == "OFFER":       # prospectuses, rights circulars and scheme documents: rounding rules and share capital history
+            import requests
+            from . import sharepoint_index as sp
+            from .share_actions import document_issuer, issuer
+            _, name, url, day = j; g = requests.get(url, headers=sp.HEADERS, timeout=180); g.raise_for_status()
+            with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
+                f.write(g.content); f.flush(); t = subprocess.run(["pdftotext", "-layout", f.name, "-"], capture_output=True, timeout=240).stdout.decode("utf-8", "replace")
+            who = issuer(document_issuer(name, re.sub(r"\s+", " ", t[:20000])))[0]; keep = []
+            for page in t.split("\f"):
+                ls = page.splitlines(); hit = [l for l in ls if re.search(r"\b(?:19|20)\d\d\b", l) and re.search(r"\d{1,3}(?:,\d{3})+", l)]
+                if len(hit) >= 3 and re.search(r"(?i)bonus|scrip", page) and re.search(r"(?i)authori[sz]ed|issued|share\s+capital", page): keep.append([re.sub(r"\s{2,}", "  ", l).strip()[:200] for l in ls if l.strip()][:90])
+            return dict(kind=kind, who=who, about="", name=name, url=url, filed=day, chars=len(t), pages=keep[:3], said=around(re.sub(r"\s+", " ", t), re.compile(r"(?i)(?<![a-z])fraction\w*"), 900, 420, 8))
         _, name, url, day, who, about = j
         t = _text(url)
         if kind == "MISSING":
@@ -126,6 +143,12 @@ def jobs():
             if -540 <= (D(f[2]) - D(c["day"])).days <= 200 and not re.search(r"(?i)insider|dealing|closed?[_ -]*period|quarter|unaudited", f[0]): out.append(("IDENTITY", f[0], f[1], f[2], c["new"], c["old"]))
         for n, u, d in weekly:
             if -20 <= (D(d) - D(c["day"])).days <= 21: out.append(("IDENTITY", n, u, d, c["new"], c["old"]))
+    # official papers a company or its adviser published on its own site, because the exchange's library does not hold them: "address | day it was filed"
+    for l in (ROOT / "data/outside_documents.txt").read_text(encoding="utf-8").splitlines():
+        if l.strip() and not l.startswith("#"): u, d = [x.strip() for x in l.split("|")]; out.append(("OUTSIDE", u.rsplit("/", 1)[-1], u, d))
+    for r in listing("2000-01-01T00:00:00Z", OFFERS, "/Listings-site"):
+        n = r.get("Name") or ""
+        if n.lower().endswith(".pdf"): out.append(("OFFER", n, sp._to_url(r["ServerRelativeUrl"]), (r.get("TimeCreated") or "")[:10]))
     wanted = sorted({l["issuer"] for l in acts["leads"]})
     for n, u, d, w in files:
         k = "_" + re.sub(r"[^A-Z0-9]+", "_", n.upper()) + "_"
@@ -134,8 +157,8 @@ def jobs():
 
 
 def main():
-    shard, shards = int(sys.argv[1]), int(sys.argv[2]); every = [json.loads(j) for j in jobs()]; mine = [j for i, j in enumerate(every) if i % shards == shard]
-    print("JOBS", shard, len(mine), "of", len(every), {k: sum(j[0] == k for j in every) for k in ("MISSING", "RULE", "IDENTITY", "TABLE")}, flush=True)
+    shard, shards = int(sys.argv[1]), int(sys.argv[2]); only = set(filter(None, os.environ.get("ONLY", "").split(","))); every = [j for j in map(json.loads, jobs()) if not only or j[0] in only]; mine = [j for i, j in enumerate(every) if i % shards == shard]
+    print("JOBS", shard, len(mine), "of", len(every), {k: sum(j[0] == k for j in every) for k in ("MISSING", "RULE", "IDENTITY", "OUTSIDE", "OFFER", "TABLE")}, flush=True)
     with ProcessPoolExecutor(int(os.environ.get("READERS", "4"))) as ex:
         for r in ex.map(_job, mine, chunksize=2):
             if r: print("EV", json.dumps(r, ensure_ascii=False), flush=True)

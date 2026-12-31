@@ -1,0 +1,3 @@
+# Official papers that a company or its adviser published on its own site and the exchange's library does not hold. "address | day". The day is the one the paper itself gives for the
+# meeting it calls, so it can be placed near its event. The same reader reads them; nothing about their content is written here.
+https://www.greenwichbankgroup.com/wp-content/uploads/2023/05/Project-Alert-Scheme-Document-Approved-by-the-SEC.pdf | 2021-12-31

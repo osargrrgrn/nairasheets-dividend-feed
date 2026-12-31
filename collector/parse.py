@@ -147,6 +147,39 @@ def form_amounts(text):
         out.append((naira,m.span(),m.span("v"),m.group(0)))
     return out
 
+# The sentence of the NGX form and of most resolutions: "a Final Dividend of <amount> ...". The amount follows the word directly, so what comes after it may be worded in any
+# way ("per Nominal value of the Ordinary Shares", "gross for every ordinary share", "was approved"). Used only when no closer wording gave an amount. A scan may lose the spaces.
+_MONEY=r"(?:(?P<cur>₦|NGN|N)\s*)?(?P<v>\d{1,4}(?:\.\d{1,4})?)(?!\d|\.\w|,\d|[a-jl-zA-JL-Z])\s*(?P<u>kobo)?"
+STATED=re.compile(rf"(?i)(?:dividend|distribution)\s*(?:payment\s*)?(?:of|at\s*the\s*rate\s*of|in\s*the\s*sum\s*of)\s*{_MONEY}\s*(?P<w>\([^)]{{3,60}}\))?\s*(?=gross|per|for\s*(?:every|each)|on\s*(?:every|each)|subject|was\s*approved|recommended|declared|proposed|be\s*(?:and|paid)|payable|to\s*be\s*paid|[,.;]|$)")
+STATED_BEFORE=re.compile(rf"(?i)(?:payment\s+of|approved|declared?|declaration\s+of|recommended)\s+(?:a\s+|an\s+|the\s+)?{_MONEY}\s*(?:final\s+|interim\s+)?(?:dividend|distribution)\s+(?:per|for\s+(?:every|each)|on\s+(?:every|each))")
+
+def stated_amounts(text):
+    """[(naira per share, span, amount span, words, doubt)]. A part of a kobo ("0.05k") cannot be paid: the unit was probably meant to be naira. It is returned as naira with that
+    doubt attached, so it is never published on its own word."""
+    out=[]
+    for pat in (STATED,STATED_BEFORE):
+        for m in pat.finditer(text):
+            v=float(m.group("v")); doubt=""
+            if v<=0 or re.search(r"(?i)(?:full[\s-]*year|total|aggregate|cumulative|annual)\s*(?:gross\s*)?$",text[max(0,m.start()-24):m.start()]): continue      # the year's total, not this dividend
+            if m.group("cur"): naira=v
+            elif m.group("u") and v>=1: naira=v/100
+            elif m.group("u"): naira=v; doubt=f"'{m.group('v')} kobo' is a part of a kobo; the unit was probably meant to be naira"
+            elif "w" in m.groupdict() and m.group("w") and re.search(r"(?i)naira|kobo|N\d",m.group("w")) and "." in m.group("v"): naira=v
+            else: continue
+            out.append((naira,m.span(),m.span("v"),m.group(0),doubt))
+    return out
+
+# "a final dividend of 40k ... out of which 6k had been paid": what this notice pays is the rest.
+PART_PAID=re.compile(rf"(?i)out\s+of\s+which\s+(?:an?\s+interim\s+(?:dividend\s+)?(?:of\s+)?)?{_MONEY}[^.;]{{0,60}}?\s(?:had|has|have|was|were)\s+(?:already\s+|earlier\s+|since\s+)?(?:been\s+)?paid")
+def rest_to_pay(text,total):
+    """(rest, True when the notice also writes the rest itself) or None."""
+    m=PART_PAID.search(text)
+    if not m or not total: return None
+    v=float(m.group("v")); paid=v if m.group("cur") or v<1 else v/100 if m.group("u") else None
+    if not paid or paid>=total: return None
+    rest=round(total-paid,6); forms={f"{rest*100:g}\\s*kobo",f"(?:₦|N)\\s*{rest:g}",f"(?:₦|N)\\s*{rest:.2f}"}
+    return rest,any(re.search(r"(?i)(?<![\d.])"+f+r"(?!\d)",text) for f in forms)
+
 NAIRA_WITH_KOBO_SUFFIX=re.compile(r"(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})\s*kobo\b(?=\s+per\b)|(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+\.\d{1,2})kobo\b(?=\s*(?:\(|,|;|subject\b|will\b|per\b|for\b|\.))",re.I)
 
 # OCR reads the naira sign as the digit 8: "Final Dividend in the sum of 87.03 per Ordinary Share" is N7.03.
@@ -160,6 +193,9 @@ _SPLIT_WORDS=re.compile(r"(?i)\b(?:"+"|".join(r"\s?".join(w) for w in ("dividend
 def normalize_ngx_dividend_text(text: str) -> str:
     """Normalize common NGX/PDF extraction and OCR quirks."""
     text=OCR_NAIRA_AS_AMPERSAND.sub("N",text or "")
+    text=re.sub(r"=\s?N\s?=\s*(?=\d)","N",text)      # the typed naira sign
+    text=re.sub(r"(?i)(?<=\d)(\s*)k[e0]b[o0]\b",r"\1kobo",text)      # a scan's "40 kebo"
+    text=re.sub(r"(?i)((?:US\s?\$|USD)\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:US\s*)?cents?)\s?/\s?(share|unit)\b",r"\1 per \2",text)
     text=OCR_NAIRA_AS_EIGHT.sub(lambda m:m.group(1)+" N"+m.group(2),text or "")
     # "N1:10kobo" is N1.10 (the colon is a misread decimal point and kobo a stray suffix), not 10 kobo.
     # Labels on the NGX form: "PAYMENT DATE:- June 4, 2015", "QUALIFICATION DATE: - April 10, 2015", and "Dividend payment: 18 August, 2015" for the payment date.
@@ -289,6 +325,8 @@ NOMINAL_VALUE_BEFORE=re.compile(r"(?i)\bshares?\s+(?:of|at)\s+(?:₦|NGN|N)?\s*$
 def amount_not_this_dividend(window,start):
     before=window[max(0,start-110):start]
     if NOMINAL_VALUE_BEFORE.search(before): return True
+    # "a full year dividend of N5.50 per share comprising an interim of N1.50 paid in August and a final of N4.00": the year's total
+    if re.search(r"(?i)full[\s-]*year\s+(?:dividend|distribution)\s+of\s*(?:₦|NGN|N)?\s*$",before) and re.search(r"(?i)^[^.;]{0,20}(?:\.\d[^.;]{0,60})?\s(?:comprising|consisting\s+of|made\s+up\s+of|being)\b",window[start:start+130]): return True
     if any(m.start()<=start<m.end() for m in PAID_CLAUSE_AFTER.finditer(window)): return True
     cut=max(before.rfind("."),before.rfind(";"))
     return bool(NOT_THIS_DIVIDEND.search(before[cut+1:] if cut>=0 else before))
@@ -356,6 +394,11 @@ def infer_currency_and_dps(text: str, doc_type: str="unknown", trace=None, info=
         for score,pattern in usd_patterns:
             for m in re.finditer(pattern,window,re.I|re.S): add("USD",float(m.group(1))/100.0,score,window,m.group(0),m.span(),m.span(1))
         for v,sp,ap,said in form_amounts(window): add("NGN",round(v,6),121,window,said,sp,ap)
+    if not candidates:
+        for window in windows:
+            for v,sp,ap,said,doubt in stated_amounts(window):
+                add("NGN",round(v,6),90,window,said,sp,ap)
+                if doubt and info is not None: info['unit']=(round(v,6),doubt)
     if not candidates: return "",None
     candidates.sort(key=lambda item:item[0],reverse=True); top,currency,value=candidates[0]
     comp=dividend_components(windows)
@@ -498,6 +541,8 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     text=OCR_NAIRA_AS_AMPERSAND.sub("N",text)
     _ks=NAIRA_WITH_KOBO_SUFFIX.search(text or ""); _o8=OCR_NAIRA_AS_EIGHT.search(text or ""); _orig=text or ""
     text=normalize_ngx_dividend_text(text); doc_type=classify_document(source_title,text); info={}; currency,dps=infer_currency_and_dps(text,doc_type,None,info)
+    _rest=rest_to_pay(text,float(dps)) if dps and currency=="NGN" else None
+    if _rest: dps,info['rest']=_rest[0],_rest
     if _ks and _kobo_suffix_needs_review(_ks): info['kobo_suffix']=_ks.group(0)
     # "N45 Kobo": forty-five naira or forty-five kobo. The document does not say, so neither do we.
     _ik=re.search(r"(?i)(?<![A-Za-z0-9])(?:₦|NGN|N)\s*(\d+)\s*k(?:obo)?\b(?!\s*each)",_orig)
@@ -518,6 +563,8 @@ def parse_dividend_pdf(text: str,source_url: str,source_title: str="",ticker: st
     event_id=make_event_id(ticker,company,qualification,payment,dps or 0.0,dtype)
     event=DividendEvent(event_id=event_id,ticker=ticker.upper().strip(),company=company,dividend_per_share=round(float(dps or 0.0),8),currency=currency or "NGN",dividend_type=dtype,qualification_date=qualification,payment_date=payment,closure_date=closure,announcement_date=announcement,status=status,source_url=source_url,source_title=source_title,last_verified=datetime.now(timezone.utc).date().isoformat(),confidence=confidence)
     if info.get('conflict'): event.unverified=[f"dividend_per_share: competing amounts {info['conflict']}"]
+    if info.get('unit') and dps and abs(info['unit'][0]-float(dps))<1e-9: event.unverified=list(event.unverified)+["dividend_per_share: "+info['unit'][1]]
+    if info.get('rest'): event.unverified=[u for u in event.unverified if not u.startswith("dividend_per_share: competing")]+([] if info['rest'][1] else [f"dividend_per_share: worked out as the total less the part the notice says was already paid"])
     _said=words_against_figure(_orig,dps)
     if _said: event.unverified=list(event.unverified)+[f"dividend_per_share: '{_said}': the amount in words disagrees with the figure"]
     if info.get('ocr_eight'): event.unverified=list(event.unverified)+[f"dividend_per_share: OCR read '{info['ocr_eight']}'; the leading 8 is taken as the naira sign"]

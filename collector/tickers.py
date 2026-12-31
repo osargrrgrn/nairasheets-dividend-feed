@@ -101,13 +101,13 @@ def normalize(value: str) -> str:
         .split()
     )
 
-_FUND_TITLE = re.compile(r"\b(ETF|FUND|REIT|UNIT TRUST|ASSET MANAGEMENT)\b")
+_FUND_TITLE = re.compile(r"\b(ETF|FUND|REIT|UNIT TRUST|INVESTMENT TRUST|ASSET MANAGEMENT)\b")
 
 def guard_ticker(ticker: str, title: str, company_name: str = "") -> str:
     """A ticker hint (for example from a keyword search for 'stanbic') must never claim a fund or ETF notice that is about another instrument.
     Pass 3.8.3: NGX document 43220 (Stanbic IBTC ETF 30 unit distribution) was stored against STANBIC, the ordinary shares."""
     if not ticker or not title: return ticker
-    t = normalize(title)
+    t = normalize(title.replace("_", " "))      # file names join their words with underscores
     if not _FUND_TITLE.search(t): return ticker
     if company_name and normalize(company_name) in t: return ticker
     resolved = resolve_ticker("", title)

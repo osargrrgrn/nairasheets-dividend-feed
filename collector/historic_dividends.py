@@ -15,6 +15,8 @@ import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
 
+# Papers that never announce a dividend. Everything else is read: what a title fails to say has cost whole dividends ("CORPORATE_DISCLOSURE", "..._PLC_CORPORATE_ACTIONS_JULY_2018").
+NEVER = re.compile(r"FINANCIAL_STATEMENT|ANNUAL_REPORT|UNAUDITED|_UFS|EARNINGS?_FORECAST|FORECAST|INSIDER|SHARE_DEALING|CLOSED?_PERIOD|NOTICES?_OF_BOARD_MEETING|SHAREHOLDING_PATTERN|FREE_FLOAT|DIRECTORS?_DEALING|APPOINTMENT|RESIGNATION|RETIREMENT|COMMERCIAL_PAPER|VOTING_RIGHTS")
 HISTORY = re.compile(r"(?i)unclaimed\s+dividend|dividend\s+(?:payment\s+)?(?:history|record|track)|(?:ten|five|10|5)[- ]year\s+dividend|history\s+of\s+dividend")
 
 
@@ -51,6 +53,17 @@ def _report(r):
     except Exception as exc: return "FAILED", dict(name=name, why=repr(exc)[:100])
 
 
+def other_notices(known):
+    """Every filing whose title does not rule it out and which the share-action reader does not already cover."""
+    from . import sharepoint_index as sp
+    from .doc_text import listing
+    out = {}
+    for r in listing("2003-01-01T00:00:00Z"):
+        n = r.get("Name") or ""; u = sp._to_url(r["ServerRelativeUrl"])
+        if n.lower().endswith(".pdf") and u not in known and not NEVER.search(re.sub(r"[^A-Z0-9]+", "_", n.upper())): out[u] = (n, u, (r.get("TimeCreated") or "")[:10], False)
+    return [out[u] for u in sorted(out)]
+
+
 def main():
     from . import sharepoint_index as sp
     from .capital_history import ANNUAL, NOT_ANNUAL
@@ -58,6 +71,7 @@ def main():
     from .share_action_docs import candidates
     shard, shards = int(sys.argv[1]), int(sys.argv[2]); every = candidates()
     mine = [c for i, c in enumerate(every) if i % shards == shard and not c[3]]
+    more = other_notices({c[1] for c in every}); mine += [c for i, c in enumerate(more) if i % shards == shard]; print("NOTICES", len(every), "and", len(more), "others", flush=True)
     books = []
     for folder, web in ((sp.FOLDER, ""), (sp.ALT_FOLDER, sp.ALT_WEB)):
         for r in listing("2003-01-01T00:00:00Z", folder, web):

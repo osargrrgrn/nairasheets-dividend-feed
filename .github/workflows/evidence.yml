@@ -25,6 +25,7 @@ jobs:
     env:
       PYTHONUNBUFFERED: "1"
       OMP_THREAD_LIMIT: "1"
+      ONLY: "OUTSIDE,OFFER"
       PDF_TEXT_CACHE_DIR: ${{ github.workspace }}/.share_text_cache
     steps:
       - uses: actions/checkout@v4
