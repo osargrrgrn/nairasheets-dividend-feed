@@ -6,10 +6,12 @@ For every company the exchange printed the day the shares last went ex-dividend,
     ex day      the first day a buyer no longer gets the dividend. The last day that counted is the working day before it: worked out here, so it is marked "derived"
     paid        the day in the paid column. Right in the month-end sheets (to November 2013). In the daily lists since June 2014 it is only the day after the ex day (468 of 478 differ from the company's
                 own payment day), so there it is used to pair the columns and then left out
+    31 December in the paid column stands for "this year, day not given": 110 entries carry it, on weekends and holidays too. The year is kept, the day is not
     amount      gross, in naira, as printed that month. Never adjusted for later bonuses or splits
 A change seen in a list proves that the exchange recorded it. It is not a company paper, so it is kept as its own kind of proof and never overrules one.
     complete      ex day, payment day and amount fit together
     no_ex_day     the exchange printed payment day and amount, and no new ex day: it stopped updating that column for some companies after 2011
+    year_only     the amount, and 31 December for the day: paid in that year
     no_amount     a new ex day, and no amount or payment day before the next change"""
 import csv
 import json
@@ -22,13 +24,16 @@ from .historic_forms import before      # weekends and the public holidays whose
 
 ROOT = Path(__file__).resolve().parent.parent
 LONGEST = 200      # days from ex day to payment; longer than that, the two belong to different dividends
-FIELDS = ["ticker", "dividend_per_share", "dividend_type", "ex_date", "qualification_date", "payment_date", "kind", "first_seen", "list"]
+FIELDS = ["ticker", "dividend_per_share", "dividend_type", "ex_date", "qualification_date", "payment_date", "year", "kind", "first_seen", "list"]
 
 
 def d(s): return date.fromisoformat(s)
 
 
-def newest(v): return max([v[k] for k in ("exDiv", "paid", "finalDate", "interimDate") if v.get(k)] or [""])
+def stand_in(p): return p.endswith("-12-31")
+
+
+def newest(v): return max([v[k] for k in ("exDiv", "paid", "finalDate", "interimDate") if v.get(k) and not stand_in(v[k])] or [""])
 
 
 def sane(states):
@@ -63,9 +68,10 @@ def dividends(ticker, states):
             old = set()
         for p, a, t in now:
             if (p, a) in had or (p, a) in old: continue
-            again = next((e for e in reversed(out) if e["dividend_per_share"] == a and e["payment_date"] and abs((d(e["payment_date"]) - d(p)).days) <= 45), None)
+            again = next((e for e in reversed(out) if e["dividend_per_share"] == a and e["payment_date"] and (abs((d(e["payment_date"]) - d(p)).days) <= 45 or (e["payment_date"][:4] == p[:4] and (stand_in(p) or stand_in(e["payment_date"]))))), None)
             if again:      # the same dividend with a corrected payment day
-                again["payment_date"] = p; had.add((p, a)); continue
+                if not stand_in(p): again["payment_date"] = p
+                had.add((p, a)); continue
             fit = [x for x in exs if 0 <= (d(p) - d(x)).days <= LONGEST]; x = max(fit) if fit else ""
             if x and exs[x]["used"] not in (None, p): x = ""
             if x: exs[x]["used"] = p
@@ -78,8 +84,10 @@ def dividends(ticker, states):
 def everything(marks):
     out = [e for t in sorted(marks) for e in dividends(t, [tuple(s) for s in marks[t]])]
     for e in out:
-        if e["list"] == "daily": e["payment_date"] = ""
-    return [e for e in out if e["ex_date"] or e["payment_date"]]
+        e["year"] = (e["ex_date"] or e["payment_date"])[:4]
+        if e["list"] == "daily" or stand_in(e["payment_date"]): e["payment_date"] = ""
+        if e["kind"] == "no_ex_day" and not e["payment_date"]: e["kind"] = "year_only"
+    return out
 
 
 def with_news(rows, leads):
@@ -92,6 +100,7 @@ def with_news(rows, leads):
         r = fit[0]; a = float(l["dividend_kobo"]) / 100
         if r["kind"] == "no_amount": r.update(dividend_per_share=a, payment_date=l["payment_date"], kind="complete", list=r["list"] + "+news"); used.append((l["ticker"], "amount added"))
         else: used.append((l["ticker"], "agrees" if abs(r["dividend_per_share"] - a) < 1e-9 else "differs"))
+    for r in [r for r in rows if r["kind"] == "year_only" and any(o is not r and o["ticker"] == r["ticker"] and o["year"] == r["year"] and o["dividend_per_share"] == r["dividend_per_share"] for o in rows)]: rows.remove(r)
     return used
 
 
@@ -113,7 +122,7 @@ def main():
     out = Path(sys.argv[1]); marks = json.loads((ROOT / "data/official/list_dates.json").read_text(encoding="utf-8"))
     rows = everything(marks); used = with_news(rows, list(csv.DictReader(open(ROOT / "data/historic_leads.csv")))); print("news reports", dict(Counter(k for _, k in used)), [t for t, k in used if k == "differs"])
     with open(out / "list_dividends.csv", "w", newline="") as f: w = csv.DictWriter(f, FIELDS); w.writeheader(); w.writerows(rows)
-    by = defaultdict(Counter); [by[(r["qualification_date"] or r["payment_date"])[:4]].update([r["kind"]]) for r in rows]
+    by = defaultdict(Counter); [by[r["year"]].update([r["kind"]]) for r in rows]
     for y in sorted(by): print(y, dict(by[y]))
     if (out / "historical_all.csv").exists():
         c, off = compare(rows, [r for r in csv.DictReader(open(out / "historical_all.csv")) if r["use"] == "entitlement" and r["currency"] == "NGN"]); print(sorted(c.items(), key=lambda x: -x[1])); [print("  DIFFERS", *x) for x in off[:40]]

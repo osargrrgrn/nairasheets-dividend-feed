@@ -20,6 +20,10 @@ class Lists(unittest.TestCase):
     def test_misfiled_page_is_left_out(self):
         st = [s("2013-05-31", "2013-04-02", "2013-04-20", "1"), s("2013-11-29", "1999-09-30", "1999-10-26", "0.58"), s("2014-06-30", "2014-04-02", "2014-04-03", "1.5", "daily")]
         self.assertEqual(len(sane(st)), 2); self.assertNotIn(0.58, [e["dividend_per_share"] for e in dividends("ORIBA", st)])
+    def test_new_years_eve_is_the_year_and_not_the_day(self):
+        self.assertEqual(short(everything({"ORIBA": [s("2011-05-31", "", "2011-12-31", "0.5")]})), [(0.5, "", "", "year_only")])
+        self.assertEqual(short(everything({"ORIBA": [s("2011-05-31", "2011-07-07", "2011-12-31", "0.5")]})), [(0.5, "2011-07-07", "", "complete")])
+    def test_the_real_day_replaces_it_and_is_not_a_second_dividend(self): self.assertEqual(short(everything({"ORIBA": [s("2011-05-31", "", "2011-12-31", "0.5"), s("2011-09-30", "", "2011-08-05", "0.5")]})), [(0.5, "", "2011-08-05", "no_ex_day")])
     def test_day_from_the_future_is_a_misprint(self): self.assertEqual(dividends("ORIBA", [s("2010-05-31", "2019-04-20", "2019-05-05", "0.5")]), [])
     def test_paid_column_of_the_daily_list_is_not_a_payment_day(self): self.assertEqual(short(everything({"ORIBA": [s("2015-05-05", "2015-05-04", "2015-05-05", "0.5", "daily")]})), [(0.5, "2015-05-04", "", "complete")])
 
@@ -34,12 +38,17 @@ class News(unittest.TestCase):
 
 class Merge(unittest.TestCase):
     def paper(self, **k): return dict(ticker="ORIBA", dividend_per_share="0.5", currency="NGN", dividend_type="final", qualification_date="2013-05-03", payment_date="2013-05-20", filed="2013-03-01", qualification_from="stated", status="declared", proof="one_document", documents="1", tax="taxed", note="", source_url="u", use="entitlement") | k
-    def listed(self, **k): return dict(ticker="ORIBA", dividend_per_share="0.5", dividend_type="final", qualification_date="2013-05-02", payment_date="2013-05-21", first_seen="2013-05-31") | k
+    def listed(self, **k): return dict(ticker="ORIBA", dividend_per_share="0.5", dividend_type="final", qualification_date="2013-05-02", payment_date="2013-05-21", first_seen="2013-05-31", year=(k.get("qualification_date") or k.get("payment_date") or "2013")[:4]) | k
     def go(self, p, l): return add_lists([p], [l], "2024-01-01")
     def test_paper_stands(self): r, _ = self.go(self.paper(), self.listed()); self.assertEqual((len(r), r[0]["qualification_date"], r[0]["payment_date"], r[0]["use"]), (1, "2013-05-03", "2013-05-20", "entitlement"))
     def test_other_amount_on_the_same_day_adds_nothing(self): r, n = self.go(self.paper(), self.listed(dividend_per_share="0.7")); self.assertEqual((len(r), n["a paper says otherwise"]), (1, 1))
     def test_day_added_as_an_estimate(self): r, _ = self.go(self.paper(qualification_date="", payment_date="", qualification_from="", proof="amount_only"), self.listed()); self.assertEqual((r[0]["qualification_date"], r[0]["use"]), ("2013-05-02", "estimate"))
     def test_new_one_is_an_estimate(self): r, _ = self.go(self.paper(), self.listed(qualification_date="2011-05-02", payment_date="2011-05-21")); self.assertEqual([(x["proof"], x["use"]) for x in r], [("exchange_list", "estimate"), ("one_document", "entitlement")])
+    def test_register_day_and_payment_day_of_one_dividend(self):
+        r, n = self.go(self.paper(proof="proposed_form", qualification_date="2012-06-01", payment_date="2012-06-22"), self.listed(qualification_date="", payment_date="2012-06-22")); self.assertEqual((len(r), r[0]["proof"], r[0]["use"], r[0]["qualification_date"]), (1, "form_and_list", "entitlement", "2012-06-01"))
+    def test_payment_before_the_register_closes_is_another_dividend(self): r, _ = self.go(self.paper(qualification_date="2012-06-01", payment_date=""), self.listed(qualification_date="", payment_date="2012-05-10")); self.assertEqual(len(r), 2)
+    def test_same_amount_half_a_year_apart_is_two_dividends(self): r, _ = self.go(self.paper(qualification_date="2012-04-01", payment_date="2012-04-20"), self.listed(qualification_date="", payment_date="2012-10-20")); self.assertEqual(len(r), 2)
+    def test_year_only_joins_the_one_of_that_year(self): r, _ = self.go(self.paper(qualification_date="2012-09-03", payment_date=""), self.listed(qualification_date="", payment_date="", year="2012")); self.assertEqual(len(r), 1)
     def test_live_years_are_left_to_the_feed(self): r, _ = self.go(self.paper(), self.listed(qualification_date="2025-05-02")); self.assertEqual(len(r), 1)
 
 

@@ -14,7 +14,7 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from .assemble import says_update
@@ -31,11 +31,10 @@ def lines(folder, kind):
                 except ValueError: print("unreadable line in", f)
 
 
-PERIOD_ENDS = ("03-31", "06-30", "09-30", "12-31")
 REGISTER = r"(?:close\s+of\s+business|register\s+of\s+members|qualification|qualif\w+|record\s+date|shares?\s+held\s+as\s+at)"
 def period_end_not_register_day(q, words):
-    """A quarter's last day read as the qualification day is nearly always the end of the accounts ("for the year ended 31 December 2021"). It counts only where the paper's own words tie that day to the register."""
-    if q[5:] not in PERIOD_ENDS: return False
+    """A month's last day read as the qualification day is nearly always the end of the accounts ("for the year ended 31 December 2021"). It counts only where the paper's own words tie that day to the register."""
+    if not q or (date.fromisoformat(q) + timedelta(days=1)).day != 1: return False
     d = date.fromisoformat(q); t = re.sub(r"\s+", " ", " ".join(words)); month = d.strftime("%B"); day = rf"(?:{d.day}\s*(?:st|nd|rd|th|[\"'\W])*\s*(?:day\s+of\s+)?{month}|{month}\s+{d.day})"
     return not re.search(rf"(?i){REGISTER}(?:(?!\b(?:year|period|months?|quarter)\s+end)[^.;]){{0,70}}{day}(?!\W{{0,4}}(?!{d.year})(?:19|20)\d\d)", t)
 

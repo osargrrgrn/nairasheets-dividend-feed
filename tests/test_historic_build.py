@@ -61,7 +61,7 @@ class Folder(unittest.TestCase):
 class PeriodEnds(unittest.TestCase):
     """The last day of the accounts is not the day the register is read. Invented companies."""
     def test_end_of_the_accounts(self):
-        for q, w in (("2021-12-31", "total dividend for the financial year ended December 31, 2021 to N3"), ("2021-06-30", "from the retained earnings account as at 30 June 2021. Payment"), ("2022-06-30", "300 kobo per share for the period ended 30 June 2022. Withholding"), ("2020-12-31", ""),
+        for q, w in (("2021-12-31", "total dividend for the financial year ended December 31, 2021 to N3"), ("2021-06-30", "from the retained earnings account as at 30 June 2021. Payment"), ("2022-06-30", "300 kobo per share for the period ended 30 June 2022. Withholding"), ("2020-12-31", ""), ("2020-05-31", "audited results for the year ended 31 May 2020"),
                      ("2019-12-31", "Register and Qualification Date Period Ended 31 December 2019 Proposed")): self.assertTrue(wrong_day(q, [w]), w)
     def test_real_register_day(self):
         for q, w in (("2021-03-31", "Register of Members as at the close of business on the 31st day of March 2021. Proposed"), ("2023-03-31", "Members as at the close of business on March 31, 2023. Prop"), ("2014-09-30", "Bonus NIL Qualification Date 30th September, 2014 Payment"), ("2020-09-30", "5 kobo per 50k share held as at 30 September 2020. This"), ("2017-06-30", "Register of Members on the close of business on June 30,"), ("2021-05-07", "anything")): self.assertFalse(wrong_day(q, [w]), w)

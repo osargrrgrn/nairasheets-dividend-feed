@@ -59,15 +59,28 @@ def merge(rows, forms):
     return sorted(rows, key=lambda r: (r["ticker"], when(r))), notes
 
 
+def same_dividend(r, l):
+    """Is a list's entry the dividend of this paper? Like is compared with like: qualification day with qualification day (15 days), payment day with payment day (15 days). Only when the two have no day of the same
+    kind is one held against the other: a payment comes up to 200 days after the register closes, never before. A paper with no day at all is placed by the day it was filed."""
+    rq, rp, lq, lp = r["qualification_date"], r["payment_date"], l["qualification_date"], l["payment_date"]
+    if rq and lq: return gap(rq, lq) <= 15
+    if rp and lp: return gap(rp, lp) <= 15
+    if not lq and not lp: return when(r)[:4] == l["year"]
+    after = lambda q, p: 0 <= (date.fromisoformat(p) - date.fromisoformat(q)).days <= 200
+    if rq and lp: return after(rq, lp)
+    if lq and rp: return after(lq, rp)
+    return bool(r["filed"]) and -60 <= (date.fromisoformat(lq or lp) - date.fromisoformat(r["filed"])).days <= 200      # some papers are filed after the day itself
+
+
 def add_lists(rows, listed, until):
     """The exchange's own lists, for what no company paper gives. They never change a day or an amount that a paper states.
     A paper without days gets the list's day (as an estimate); a dividend no paper has is added as "exchange_list". Only before the day the live feed starts."""
     notes = Counter(); fresh = []
     for l in listed:
-        w = l["qualification_date"] or l["payment_date"]
+        w = l["qualification_date"] or l["payment_date"] or l["year"] + "-12-31"
         if not l["dividend_per_share"] or w >= until: continue
-        a = float(l["dividend_per_share"]); same = [r for r in rows if r["ticker"] == l["ticker"] and r["currency"] == "NGN" and abs(float(r["dividend_per_share"]) - a) < 0.006 and when(r) and gap(when(r), w) <= (15 if r["qualification_date"] else 200)]
-        near = [r for r in rows if r["ticker"] == l["ticker"] and when(r) and r["qualification_date"] and gap(r["qualification_date"], w) <= 15]
+        a = float(l["dividend_per_share"]); same = [r for r in rows if r["ticker"] == l["ticker"] and r["currency"] == "NGN" and abs(float(r["dividend_per_share"]) - a) < 0.006 and same_dividend(r, l)]
+        near = [r for r in rows if r["ticker"] == l["ticker"] and (r["qualification_date"] or r["payment_date"]) and same_dividend(r, l)]
         if len(same) == 1:
             r = same[0]; notes["agrees with a paper"] += 1
             if r["proof"] == "proposed_form": r["proof"] = "form_and_list"; notes["proposal the exchange then recorded"] += 1
@@ -75,7 +88,7 @@ def add_lists(rows, listed, until):
             if not r["payment_date"] and l["payment_date"] and "disagree" not in r["note"]: r["payment_date"] = l["payment_date"]
         elif same or near: notes["a paper says otherwise"] += 1
         else: notes["new"] += 1; fresh.append({k: "" for k in rows[0]} | dict(ticker=l["ticker"], dividend_per_share=a, currency="NGN", dividend_type=l["dividend_type"], qualification_date=l["qualification_date"], qualification_from="derived" if l["qualification_date"] else "", payment_date=l["payment_date"],
-            status="recorded", proof="exchange_list", documents=1, tax="unsaid", source_url="NGX daily official list, " + l["first_seen"]))
+            filed="" if l["qualification_date"] or l["payment_date"] else w, status="recorded", proof="exchange_list", documents=1, tax="unsaid", source_url="NGX daily official list, " + l["first_seen"]))
     rows += fresh
     for r in rows: r["use"] = use(r)
     return sorted(rows, key=lambda r: (r["ticker"], when(r))), notes
