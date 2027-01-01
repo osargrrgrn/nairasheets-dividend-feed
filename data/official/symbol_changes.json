@@ -1,0 +1,210 @@
+[
+ {
+  "old": "ABBEYBDS",
+  "new": "ABBEYBANK",
+  "day": "2026-06-29",
+  "lastDay": "2026-06-26",
+  "sameShares": true,
+  "name": "ABBEY BANK PLC"
+ },
+ {
+  "old": "ACCESS",
+  "new": "ACCESSCORP",
+  "day": "2022-03-28",
+  "lastDay": "2022-03-25",
+  "sameShares": true,
+  "name": "ACCESS HOLDINGS PLC"
+ },
+ {
+  "old": "BOCGAS",
+  "new": "IMG",
+  "day": "2021-12-10",
+  "lastDay": "2021-12-09",
+  "sameShares": true,
+  "name": "INDUSTRIAL & MEDICAL GASES NIGERIA"
+ },
+ {
+  "old": "CHIPLC",
+  "new": "CONHALLPLC",
+  "day": "2023-11-27",
+  "lastDay": "2023-11-17",
+  "sameShares": false,
+  "name": "CONSOLIDATED HALLMARK HOLDINGS PLC"
+ },
+ {
+  "old": "CUSTODYINS",
+  "new": "CUSTODIAN",
+  "day": "2017-12-11",
+  "lastDay": "2017-12-08",
+  "sameShares": true,
+  "name": "CUSTODIAN AND ALLIED PLC"
+ },
+ {
+  "old": "DEAPCAP",
+  "new": "CMFC",
+  "day": "2026-06-30",
+  "lastDay": "2026-06-29",
+  "sameShares": true,
+  "name": "CRITICAL MINERALS FINANCING CORP PLC"
+ },
+ {
+  "old": "DNMEYER",
+  "new": "MEYER",
+  "day": "2016-10-31",
+  "lastDay": "2016-10-28",
+  "sameShares": true,
+  "name": "MEYER PLC."
+ },
+ {
+  "old": "EQUITYASUR",
+  "new": "SUNUASSUR",
+  "day": "2018-08-20",
+  "lastDay": "2018-08-17",
+  "sameShares": true,
+  "name": "SUNU ASSURANCES NIGERIA PLC."
+ },
+ {
+  "old": "FBNH",
+  "new": "FIRSTHOLDCO",
+  "day": "2025-03-10",
+  "lastDay": "2025-03-04",
+  "sameShares": true,
+  "name": "FIRST HOLDCO PLC"
+ },
+ {
+  "old": "FO",
+  "new": "ARDOVA",
+  "day": "2020-02-24",
+  "lastDay": "2020-02-21",
+  "sameShares": true,
+  "name": "ARDOVA PLC"
+ },
+ {
+  "old": "GUARANTY",
+  "new": "GTCO",
+  "day": "2021-06-24",
+  "lastDay": "2021-06-23",
+  "sameShares": true,
+  "name": "GUARANTY TRUST HOLDING COMPANY PLC"
+ },
+ {
+  "old": "HMARKINS",
+  "new": "CHIPLC",
+  "day": "2018-10-29",
+  "lastDay": "2018-10-26",
+  "sameShares": true,
+  "name": "CONSOLIDATED HALLMARK INSURANCE"
+ },
+ {
+  "old": "INITSPLC",
+  "new": "TIP",
+  "day": "2021-06-25",
+  "lastDay": "2021-06-24",
+  "sameShares": true,
+  "name": "THE INITIATES PLC"
+ },
+ {
+  "old": "INTERLINK",
+  "new": "EUNISELL",
+  "day": "2021-06-21",
+  "lastDay": "2021-06-17",
+  "sameShares": true,
+  "name": "EUNISELL INTERLINKED PLC"
+ },
+ {
+  "old": "JAPAULOIL",
+  "new": "JAPAULGOLD",
+  "day": "2020-12-14",
+  "lastDay": "2020-12-11",
+  "sameShares": true,
+  "name": "JAPAUL GOLD & VENTURES PLC"
+ },
+ {
+  "old": "LTBNG",
+  "new": "LIVINGTRUST",
+  "day": "2020-11-16",
+  "lastDay": "2020-11-13",
+  "sameShares": true,
+  "name": "LIVINGTRUST MORTGAGE BANK PLC"
+ },
+ {
+  "old": "OMOMORBNK",
+  "new": "LTBNG",
+  "day": "2020-11-09",
+  "lastDay": "2020-11-06",
+  "sameShares": true,
+  "name": "LIVINGTRUST MORTGAGE BANK PLC"
+ },
+ {
+  "old": "OMOSAVBNK",
+  "new": "OMOMORBNK",
+  "day": "2017-01-23",
+  "lastDay": "2017-01-20",
+  "sameShares": true,
+  "name": "OMOLUABI MORTGAGE BANK PLC"
+ },
+ {
+  "old": "SIMCAPVAL",
+  "new": "VALUEFUND",
+  "day": "2018-07-09",
+  "lastDay": "2018-07-06",
+  "sameShares": true,
+  "name": "VALUALLIANCE VALUE FUND"
+ },
+ {
+  "old": "STDINSURE",
+  "new": "FTGINSURE",
+  "day": "2025-05-29",
+  "lastDay": "2025-05-28",
+  "sameShares": true,
+  "name": "FORTIS GLOBAL INSURANCE PLC"
+ },
+ {
+  "old": "STERLNBANK",
+  "new": "STERLINGNG",
+  "day": "2023-04-06",
+  "lastDay": "2023-04-05",
+  "sameShares": true,
+  "name": "STERLING FINANCIAL HOLDINGS COMPANY"
+ },
+ {
+  "old": "UAC-PROP",
+  "new": "UPDC",
+  "day": "2021-07-09",
+  "lastDay": "2021-07-08",
+  "sameShares": true,
+  "name": "UPDC PLC"
+ },
+ {
+  "old": "UBCAP",
+  "new": "UCAP",
+  "day": "2015-11-23",
+  "lastDay": "2015-11-20",
+  "sameShares": true,
+  "name": "UNITED CAPITAL PLC"
+ },
+ {
+  "old": "UHOMREIT",
+  "new": "UHREIT",
+  "day": "2026-10-14",
+  "lastDay": "2026-10-13",
+  "sameShares": true,
+  "name": "UH REAL ESTATE INVESTMENT TRUST"
+ },
+ {
+  "old": "UNITYKAP",
+  "new": "VERITASKAP",
+  "day": "2018-04-16",
+  "lastDay": "2018-04-13",
+  "sameShares": true,
+  "name": "VERITAS KAPITAL ASSURANCE PLC"
+ },
+ {
+  "old": "WAPCO",
+  "new": "HBMNG",
+  "day": "2026-07-09",
+  "lastDay": "2026-07-08",
+  "sameShares": true,
+  "name": "HBM NIGERIA PLC"
+ }
+]

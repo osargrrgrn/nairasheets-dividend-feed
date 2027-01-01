@@ -1,7 +1,8 @@
 from pathlib import Path
-from datetime import date
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 import json
+import os
 import re
 
 from .discover import discover_official_pdfs, title_is_strongly_irrelevant
@@ -21,6 +22,8 @@ from .reconcile import (
     suspicious_tiny_ngn,
     has_strong_corroboration,
     fill_missing_dates_from_archive,
+    period_compatible,
+    mark_unverified,
 )
 
 from .pending_resolver import resolve_pending_events
@@ -32,6 +35,7 @@ STATE = ROOT / "collector_state.json"
 ARCHIVE = ROOT / "disclosure_archive.json"
 FEED = DOCS / "dividends.csv"
 PENDING_FEED = DOCS / "pending_dividends.csv"
+ENTITLEMENTS_SINCE = "2024-01-01"      # the feed's first year; earlier years are built separately (collector.history)
 
 # Patch 21: never re-download the entire archive on every run.
 # New PDFs are always processed immediately. Older unresolved documents are
@@ -52,6 +56,7 @@ STABLE_SKIP_STATES = {
     "not_dividend",
     "statement_noise",
     "non_actionable_noise",
+    "revision",
 }
 
 # ---------------------------------------------------------------------------
@@ -280,7 +285,14 @@ def pending_match_score(candidate, pending):
     if not candidate.ticker or candidate.ticker.upper() != (pending.get("ticker") or "").upper():
         return -1
 
+    if not period_compatible(candidate, pending):
+        return -1   # a different financial year must never lend its dates or amount
+
     if not same_dividend_type(candidate.dividend_type, pending.get("dividend_type")):
+        return -1
+
+    from .reconcile import currencies_conflict
+    if currencies_conflict(candidate, pending):
         return -1
 
     candidate_dps = float(candidate.dividend_per_share or 0)
@@ -327,12 +339,30 @@ def find_pending_match(candidate, pending_rows):
 def enrich_from_pending(candidate, pending):
     if not pending:
         return candidate
+    from .revisions import is_revision_notice
+    if is_revision_notice(getattr(candidate, "source_title", ""), candidate.dividend_per_share):
+        # A change/postponement/cancellation notice has no amount of its own. It must not borrow an older record's amount or dates;
+        # collector.revisions reads it separately and applies it to the one event it is about.
+        candidate.confidence = "review"
+        return candidate
+
+    from .reconcile import inherit_flags, missing_fields
+    _missing = missing_fields(candidate)
 
     if float(candidate.dividend_per_share or 0) <= 0:
-        candidate.dividend_per_share = float(pending.get("dividend_per_share") or 0)
+        from .reconcile import same_event_evidence
+        if same_event_evidence(candidate, pending):
+            candidate.dividend_per_share = float(pending.get("dividend_per_share") or 0)
+        else:
+            mark_unverified(candidate, "dividend_per_share", "no amount read; the pending record is not clearly the same event (%s)" % str(pending.get("event_id", "")))
+            candidate.confidence = "review"
+        if candidate.dividend_per_share > 0: mark_unverified(candidate, "dividend_per_share", "borrowed from " + str(pending.get("event_id", "")))
 
     if not candidate.currency:
         candidate.currency = pending.get("currency") or "NGN"
+
+    if float(candidate.dividend_per_share or 0) <= 0:
+        return candidate     # still no amount: do not dress it up with another record's dates
 
     if normalise_type(candidate.dividend_type) == "":
         candidate.dividend_type = pending.get("dividend_type") or candidate.dividend_type
@@ -348,9 +378,11 @@ def enrich_from_pending(candidate, pending):
             setattr(candidate, field, pending.get(field))
 
     if (candidate.status or "").lower() == "proposed":
-        old_status = (pending.get("status") or "").lower()
-        if old_status in {"declared", "approved"}:
-            candidate.status = old_status
+        from .reconcile import is_shareholder_approval
+        if is_shareholder_approval(pending):
+            candidate.status = (pending.get("status") or "").lower()
+
+    inherit_flags(candidate, pending, _missing)
 
     candidate.event_id = make_event_id(
         candidate.ticker,
@@ -465,8 +497,8 @@ def refresh_confidence(candidate):
         and bool(candidate.payment_date)
     )
 
-    if not complete:
-        candidate.confidence = "review"
+    if not complete or getattr(candidate, "unverified", None):
+        candidate.confidence = "review"   # an unverified field is never promoted by completeness alone
         return candidate
 
     if original == "source_review":
@@ -569,6 +601,12 @@ def merge_published_rows(primary, secondary):
         merged.get("dividend_type", ""),
     )
 
+    # Lifecycle: only a document reporting shareholder approval lifts a proposal; a cancellation is never undone. When approval wins, cite its document.
+    from .reconcile import merged_status, is_shareholder_approval
+    merged["status"] = merged_status([primary, secondary]) or merged.get("status", "")
+    if (primary.get("status") or "").lower() == "proposed" and is_shareholder_approval(secondary):
+        merged["source_url"], merged["source_title"] = secondary.get("source_url", ""), secondary.get("source_title", "")
+
     merged["confidence"] = "high"
     return merged
 
@@ -630,6 +668,20 @@ def review_reason_codes(provisional, errors):
     return reasons
 
 
+_MONTHS = {m: i for i, m in enumerate("JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER".split(), 1)}
+
+
+def document_order(item):
+    """Oldest filing first, and the same order on every run: NGX's running document number, else the month in the title, then the address.
+    Reading order matters (a proposal, then its amendment, then its approval), so it must never depend on the order a website answers in."""
+    url = item.get("url", "")
+    name = url.rsplit("/", 1)[-1]
+    num = re.match(r"(\d{3,6})_", name)
+    m = re.search(r"(" + "|".join(_MONTHS) + r")[_ ]+(20\d\d)", (name + " " + (item.get("title") or "")).upper())
+    month = int(m.group(2)) * 12 + _MONTHS[m.group(1)] if m else 10 ** 6
+    return (month, int(num.group(1)) if num else 10 ** 9, url)
+
+
 def select_documents_for_run(archive, current_discovered, processed, state):
     """
     Process all newly discovered documents plus a bounded rotating sample of
@@ -655,11 +707,9 @@ def select_documents_for_run(archive, current_discovered, processed, state):
     selected_urls = set()
 
     # 1) New/current discovery always gets first priority.
-    for url in current_urls:
-        item = by_url.get(url)
-        if item and url not in selected_urls:
-            selected.append(item)
-            selected_urls.add(url)
+    for item in sorted((by_url[u] for u in current_urls if u in by_url), key=document_order):
+        selected.append(item)
+        selected_urls.add(item.get("url", ""))
 
     # 2) Patch 33: Priority recheck — high-value unprocessed documents jump
     #    the rotating queue so they are never starved by less useful items.
@@ -718,51 +768,64 @@ def select_documents_for_run(archive, current_discovered, processed, state):
 
 
 
-def _apply_known_dates(pending_rows):
-    """
-    Patch 47: Fill in missing qualification/payment dates for pending events
-    using a curated known_dates.json file sourced from official NGX disclosures.
-    Only fills gaps — never overwrites existing extracted dates.
-    """
-    if not KNOWN_DATES_FILE.exists():
-        return pending_rows
+def _apply_known_dates(pending_rows, known=None, report=None):
+    """Fill a MISSING qualification or payment date from known_dates.json.
 
-    try:
-        known = json.loads(KNOWN_DATES_FILE.read_text(encoding="utf-8"))
-    except Exception:
-        return pending_rows
+    That file is a third-party table (TRW Stockbrokers), not an official filing, so a date taken from it:
+    - is used only when exactly one entry has the same ticker, currency and amount AND belongs to the same financial period as the row
+      (the row's own dates, or else its source document's date, must be close to the entry's dates, the same rule as every other donor);
+    - is recorded as an unverified field, so the event cannot publish automatically until an official notice confirms it;
+    - never overwrites a date the document itself gave. When the table disagrees with such a date it is counted as a conflict.
+    `report` (a dict) receives the counts so a run can state how many events relied on the table."""
+    from .reconcile import period_compatible, mark_unverified
+    from types import SimpleNamespace
+    report = report if report is not None else {}
+    report.update(filled_fields=0, events_filled=0, conflicts=0, ambiguous=0, rejected_other_period=0)
+    if known is None:
+        if not KNOWN_DATES_FILE.exists():
+            return pending_rows
+        try:
+            known = json.loads(KNOWN_DATES_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            return pending_rows
 
-    filled = 0
     for row in pending_rows:
         ticker = (row.get("ticker") or "").upper().strip()
-        if ticker not in known:
+        if ticker not in known or ticker.startswith("_"):
             continue
-
         dps = float(row.get("dividend_per_share") or 0)
         currency = (row.get("currency") or "NGN").upper()
-
-        for entry in known[ticker]:
-            # Match on amount and currency
-            if abs(float(entry.get("dividend_per_share", 0)) - dps) > 0.001:
+        same = [e for e in known[ticker] if abs(float(e.get("dividend_per_share", 0)) - dps) <= 0.001 and e.get("currency", "NGN").upper() == currency]
+        ok = [e for e in same if period_compatible(row, e)]
+        if same and not ok:
+            report["rejected_other_period"] += 1
+        if len(ok) > 1:
+            report["ambiguous"] += 1
+            continue
+        if not ok:
+            continue
+        entry = ok[0]
+        filled = []
+        for field in ("qualification_date", "payment_date"):
+            theirs = entry.get(field)
+            if not theirs:
                 continue
-            if entry.get("currency", "NGN").upper() != currency:
-                continue
-
-            # Fill missing dates only
-            changed = False
-            if not row.get("qualification_date") and entry.get("qualification_date"):
-                row["qualification_date"] = entry["qualification_date"]
-                changed = True
-            if not row.get("payment_date") and entry.get("payment_date"):
-                row["payment_date"] = entry["payment_date"]
-                changed = True
-            if changed:
-                filled += 1
-            break
-
-    if filled:
-        print(f"[KnownDates] Filled missing dates for {filled} pending events", flush=True)
-
+            if not row.get(field):
+                row[field] = theirs
+                filled.append(field)
+            elif row[field] != theirs:
+                report["conflicts"] += 1
+        if filled:
+            carrier = SimpleNamespace(unverified=row.get("unverified") or [], confidence=row.get("confidence", ""))
+            for field in filled:
+                mark_unverified(carrier, field, "filled from the third-party TRW table (known_dates.json); needs an official notice")
+            row["unverified"] = carrier.unverified
+            row["confidence"] = "review"
+            report["filled_fields"] += len(filled)
+            report["events_filled"] += 1
+    if report["events_filled"] or report["conflicts"] or report["rejected_other_period"]:
+        print(f"[KnownDates] events relying on the table: {report['events_filled']} ({report['filled_fields']} fields); conflicts with a document date: "
+              f"{report['conflicts']}; entries rejected for another period: {report['rejected_other_period']}; ambiguous: {report['ambiguous']}", flush=True)
     return pending_rows
 
 
@@ -873,7 +936,8 @@ def main():
     )
 
     existing_pending = read_csv(PENDING_FEED)
-    existing_published = read_csv(FEED)
+    # Entitlements without a payment day are worked out again from the documents on every run, so the old rows are not carried along.
+    existing_published = [r for r in read_csv(FEED) if r.get("payment_date")]
 
     prior_review_items = load_json(ROOT / "review_queue.json", [])
     prior_review_evidence = [
@@ -900,6 +964,13 @@ def main():
     tiny_amount_rows_held = 0
     gap_suspect_rows_held = 0
 
+    from .assemble import assemble, document_labels, held_list, load as load_readings, make_reading, save as save_readings, says_update
+    readings = load_readings()
+
+    if os.environ.get("REBUILD_FROZEN") != "1" and os.environ.get("DISCOVER_GAPS") == "1":
+        from .gap_discovery import discover_for_gaps
+        discovered = list(discovered) + discover_for_gaps(set(readings) | {i["url"] for i in discovered} | {u for u, st in processed.items() if st == "not_dividend"})
+
     for item in discovered:
         url = item["url"]
         title = item.get("title", "")
@@ -907,7 +978,7 @@ def main():
         if is_high_value_unprocessed(item, processed):
             priority_recheck_count += 1
 
-        if title_is_strongly_irrelevant(title, url):
+        if item.get("source") != "exchange_list_gap" and title_is_strongly_irrelevant(title, url):
             rejected_non_dividend += 1
             continue
 
@@ -934,20 +1005,37 @@ def main():
                 ticker="",
             )
 
-            provisional.ticker = (
-                resolve_ticker(provisional.company, title)
-                or (item.get("ticker") or "").upper().strip()
-            )
+            from .identify import recognise
+            provisional.ticker = recognise(provisional.company, title, text, item.get("ticker"))
+
+            from .revisions import about_dividend, is_revision_notice, record_notice
+            if is_revision_notice(title, provisional.dividend_per_share) and about_dividend(title, text):
+                # A change, postponement or cancellation notice: read it, store what it says, and apply it to the event it is about.
+                readings[url] = make_reading(provisional, record_notice(url, title, provisional.ticker, text))
+                if item.get("filed"): readings[url]["filed"] = item["filed"][:10]
+                processed[url] = "revision"
+                continue
+
+            # What this document says by itself, before anything is borrowed. The dividends are built from these records only (collector.assemble).
+            readings[url] = make_reading(provisional)
+            if says_update(text): readings[url]["says_update"] = True
+            if item.get("filed"): readings[url]["filed"] = item["filed"][:10]
 
             if is_obvious_statement_noise(title, provisional, text):
                 rejected_statement_noise += 1
                 processed[url] = "statement_noise"
                 continue
 
+            _trace = [k for k in (os.environ.get("TRACE_DOCS") or "").split(",") if k and k in url]
+            if _trace:
+                print(f"TRACE {url.split('/')[-1][:60]} parsed amount={provisional.dividend_per_share} type={provisional.dividend_type} qual={provisional.qualification_date} pay={provisional.payment_date} conf={provisional.confidence}", flush=True)
+
             matched_pending = find_pending_match(provisional, existing_pending + pending)
 
             if matched_pending:
                 provisional = enrich_from_pending(provisional, matched_pending)
+                if _trace:
+                    print(f"TRACE   enriched from pending {matched_pending.get('event_id')} {matched_pending.get('dividend_per_share')} {matched_pending.get('qualification_date')} -> amount={provisional.dividend_per_share}", flush=True)
 
             evidence_rows = (
                 existing_pending
@@ -966,11 +1054,13 @@ def main():
 
             if cross_match:
                 cross_document_reconciliations += 1
+                if _trace:
+                    print(f"TRACE   reconciled with {cross_match.get('event_id')} {cross_match.get('dividend_per_share')} {cross_match.get('qualification_date')} {(cross_match.get('source_url') or '').split('/')[-1][:40]} -> amount={provisional.dividend_per_share}", flush=True)
 
             # A lower-quality AGM/financial-statement source can become
             # publishable only when independently corroborated by stronger
             # official evidence.
-            if corroborated and provisional.confidence in {
+            if corroborated and not getattr(provisional, "unverified", None) and provisional.confidence in {
                 "source_review",
                 "medium",
                 "review",
@@ -1019,7 +1109,7 @@ def main():
                 provisional.confidence = "review"
                 gap_suspect_rows_held += 1
 
-            if provisional.confidence == "high" and not errors:
+            if provisional.confidence == "high" and not errors and not getattr(provisional, "unverified", None):
                 accepted.append(provisional.to_dict())
                 processed[url] = "accepted"
 
@@ -1186,9 +1276,29 @@ def main():
     # Patch 17: different official PDFs can describe the same corporate action.
     # Collapse them into one published dividend event.
     before_dedupe = len(merged)
+    # Build the dividends from the full set of document readings, independent of reading order. Records from before readings were kept stay as they are,
+    # unless a reading now covers the same issuer, currency and qualification or payment date.
+    save_readings(readings)
+    # One company, one symbol: papers filed under an old symbol and a new one are about the same dividend.
+    from .symbol_changes import canonical_ticker
+    _papers = [dict(r, ticker=canonical_ticker(r["ticker"]) or r["ticker"]) for r in readings.values()]
+    _published, _held = assemble(_papers)
+    # The exchange's own list settles what the documents leave open. A dividend whose amount and register day are official but whose payment day is not goes to its own file:
+    # the published feed keeps its contract that every row can be paid on a stated day.
+    from .official_check import exchange_state, settle
+    _done, _waiting, _held = settle(_papers, _published, _held, open_days=None, since=ENTITLEMENTS_SINCE)
+    for e in _done + _waiting: e["event_id"] = make_event_id(e["ticker"], e["company"], e["qualification_date"], e["payment_date"], e["dividend_per_share"], e["dividend_type"])
+    _published = _published + _done
+    _known = {(t, r["currency"], d) for r in readings.values() for t in (r["ticker"], canonical_ticker(r["ticker"])) for d in (r["qualification_date"], r["payment_date"]) if d}
+
+    def _legacy(row):
+        return (row.get("source_url") not in readings and not any(
+            ((row.get("ticker") or "").upper(), (row.get("currency") or "").upper(), row.get(f)) in _known for f in ("qualification_date", "payment_date")))
+    merged = [r for r in merged if _legacy(r)] + _published
+    unresolved_pending = [r for r in unresolved_pending if _legacy(r)]
+    print(f"[Assemble] readings={len(readings)} published={len(_published)} held={len(_held)}", flush=True)
     merged = dedupe_published_events(merged)
     merged, rejected_rows = finalize_published_rows(merged)
-    unresolved_pending.extend(rejected_rows)
     published_duplicates_removed = before_dedupe - len(merged)
     
     # Patch 34: final integrity gate before publishing the buyer-facing feed.
@@ -1238,15 +1348,33 @@ def main():
     for warning in feed_warnings:
         print(f"[Patch 34] WARNING: {warning}", flush=True)
     
-    write_csv(FEED, merged)
-    write_html(DOCS / "index.html", merged)
+    # Identity gate: one active revision per dividend series, ambiguous pairs listed for review
+    from .series_gate import enforce
+    merged, series_dropped, series_pairs = enforce(
+        merged, DOCS / "dividend_series.csv", today=datetime.now(timezone.utc).date().isoformat(),
+        collisions_path=DOCS / "dividend_collisions.csv", superseded_path=DOCS / "dividend_superseded.csv")
+    print(f"[Series] one active revision per series: superseded_rows_removed={len(series_dropped)} collisions_for_review={len(series_pairs)}", flush=True)
 
-    merged_pending = merge_pending(
-        [],
-        unresolved_pending,
-        promoted_keys=promoted_pending_keys,
-    )
-    write_csv(PENDING_FEED, merged_pending)
+    from .entitlements import link_papers, rows_without_payment_day, write as write_side_files
+    entitled = rows_without_payment_day(_waiting, merged)
+    print(f"[Entitlements] payment date not confirmed: {len(entitled)}", flush=True)
+    # The link beside each dividend opens the paper that bears out what is shown. Done last, so that no decision depends on it.
+    merged, entitled = link_papers(merged, _papers), link_papers(entitled, _papers)
+    write_csv(FEED, merged + entitled)
+    write_html(DOCS / "index.html", merged + entitled)
+
+    # Every dividend that waits is listed, whatever order the documents were read in. Only rows from before readings were kept go through the old clean-up.
+    for row in rejected_rows:
+        if not row.get("unverified"): row["unverified"] = [f"feed: {row.get('resolution') or 'left out of the feed'}"]
+    merged_pending = held_list(merge_pending([], unresolved_pending, promoted_keys=promoted_pending_keys), rejected_rows, _held)
+    labels = document_labels(readings, _published, _held + rejected_rows, lambda r: is_non_actionable_review_noise(r.get("source_title") or "", SimpleNamespace(**r)))
+    for url, label in labels.items():
+        if processed.get(url) in {"accepted", "pending", "review", "non_actionable_noise"}: processed[url] = label
+    noted = {i.get("url"): i for i in review if isinstance(i, dict)}
+    review = sorted(({"url": u, "title": readings[u].get("source_title", ""), "reason_codes": review_reason_codes(SimpleNamespace(**{"registrar": "", **readings[u]}), []), "errors": [], "parsed": readings[u], "classification": "review"}
+                     if u in labels else i for u, i in {**noted, **{u: None for u, l in labels.items() if processed.get(u) == "review"}}.items() if u not in labels or processed.get(u) == "review"), key=lambda i: i.get("url") or "")
+    write_csv(PENDING_FEED, merged_pending, with_provenance=True)
+    write_side_files(DOCS, merged + entitled, _published + _waiting, exchange_state)
 
     (ROOT / "review_queue.json").write_text(
         json.dumps(review, indent=2, ensure_ascii=False),

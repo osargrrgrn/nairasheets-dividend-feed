@@ -33,6 +33,7 @@ from __future__ import annotations
 import re
 import time
 from datetime import date
+from difflib import SequenceMatcher
 
 import requests
 
@@ -62,20 +63,25 @@ CATEGORY_SUFFIX_RE = re.compile(r"_?CORPORATE[_ ]ACTIONS?[_ ][A-Z]+[_ ]20\d\d(?:
 
 # Titles that are dividend events or contain the dividend decision.
 TIER1_RE = re.compile(
-    r"DIVIDEND|DISTRIBUTION|NGX[_ ]NOTIFICATION|QUALIFICATION|"
+    r"DIVIDEND|DISTRIBUTION|UNIT[_ ]?HOLDER|NIDF|NGX[_ ]NOTIFICATION|QUALIFICATION|"
     r"CORPORATE[_ ]ACTIONS?[_ ]ANNOUNCEMENT|CORPORATE[_ ]ACTION[_ ](?:FY|20\d\d|\d{4})|"
-    r"CORPORATE[_ ]ACTION$",
+    r"CORPORATE[_ ]ACTIONS?$|CORPORATE[_ ]ACTIONS?[_ ]FOR[_ ]|REAL[_ ]ESTATE[_ ]INVESTMENT[_ ]TRUST",
     re.I,
 )
 TIER2_RE = re.compile(
-    r"AGM[_ ]RESOLUTION|RESOLUTIONS?[_ ]PASSED|RESOLUTIONS?[_ ](?:OF|AT)|OUTCOME[_ ]OF|"
+    r"NOTICES?[_ ]OF[_ ]ANNUAL[_ ]GENERAL|AGM[_ ]RESOLUTION|RESOLUTIONS?[_ ]PASSED|RESOLUTIONS?[_ ](?:OF|AT)|OUTCOME[_ ]OF|"
     r"NOTICE[_ ]OF[_ ]DECISION|POST[_ ]BOARD|BOARD[_ ]APPROVAL|"
+    # A changed, postponed or cancelled meeting usually moves the dividend payment date, and its title rarely says "dividend".
+    r"(?:CHANGE|RE-?SCHEDUL\w*?|POSTPONE\w*?|ADJOURN\w*?|REVISED|AMENDED|CANCEL\w*?)[A-Z_ ]*?[_ ](?:AGM|ANNUAL[_ ]GENERAL)|"
+    r"(?:AGM|GENERAL[_ ]MEETING)[A-Z_ ]*?[_ ](?:CHANGE|RE-?SCHEDUL|POSTPONE|ADJOURN|REVISED|AMENDED|CANCEL)|"
     # Generic "ANNOUNCEMENT" titles (Zenith, GTCO use these for dividends and
     # for everything else). Fetched after explicit dividend titles so they
     # never crowd out the budget; the parser discards the non-dividend ones.
     r"(?:^|[_ ])ANNOUNCEMENT(?:$|[_ ])",
     re.I,
 )
+# Titles that only say "a company notice": corporate action(s) in any wording or spelling, a plain corporate disclosure, the closing of the register, a meeting. They are read after the explicit ones, and the paper itself decides.
+TIER3_RE = re.compile(r"COR?P\w{3,7}[_ ]+A[A-Z]{1,2}TIONS?(?:$|[^A-Z])|CORPORATE[_ ](?:DISCLOSURE|INFORMATION|ANN?OUN?CEMENT)|CLOSURE[_ ]OF[_ ](?:THE[_ ])?REGISTER|(?:^|[^A-Z])AGM(?:$|[^A-Z])|GENERAL[_ ]MEETING", re.I)
 # Never dividend events, whatever the category says.
 NEGATIVE_RE = re.compile(
     r"BOARD[_ ]CHANGE|TRADING[_ ]SYMBOL|CLOSED?[_ ]PERIOD|RECONSTRUCTION|APPOINTMENT|"
@@ -85,6 +91,23 @@ NEGATIVE_RE = re.compile(
     r"CAPITAL[_ ]MARKETS[_ ]DAY|PRESS[_ ]RELEASE|EARNINGS|FINANCIAL[_ ]STATEMENT|QUARTER",
     re.I,
 )
+
+
+# The only kinds of paper that are not opened as notices. Everything else is, last in the queue: a filter that has to recognise a dividend by its title misses every title nobody thought of.
+# Accounts are left to the step that reads accounts (accounts_evidence); the others never announce a dividend.
+RULED_OUT_RE = re.compile(
+    r"FINANCIAL[_ ]+STATEMENT|FINANCIALSTATEMENT|ANNUAL[_ ]+REPORT|(?:^|[^A-Z])U?AFS(?:$|[^A-Z])|(?:^|[^A-Z])UFS(?:$|[^A-Z])|UNAUDITED|AUDITED[_ ]+(?:ACCOUNT|RESULT|IFRS|CONSOLIDATED|FINANCIAL|ANNUAL)|QUARTER[_ ]+\d[_ ]*-?[_ ]*FINANCIAL|FORECAST|"
+    r"INSIDER|SHARE[_ ]+DEALING|DEALING[S]?[_ ]+IN|DIRECTOR'?S?[_ ]+DEALING|CLOSED?[_ ]+PERIOD|NOTICES?[_ ]+OF[_ ]+(?:BOARD|COMPLETION)|SHAREHOLDING|FREE[_ ]+FLOAT|APPOINTMENT|RESIGNATION|RETIREMENT|BOARD[_ ]+CHANGE|CHANGE[_ ]+OF[_ ]+NAME|"
+    r"TRADING[_ ]+SYMBOL|COMMERCIAL[_ ]+PAPER|VOTING|GOVERNANCE|SUSTAINABILITY|WHISTLE|COMPLAINT|LITIGATION|RIGHTS?[_ ]+ISSUE|TENDER[_ ]+OFFER|SHARE[_ ]+BUY|CREDIT[_ ]+RATING|CAPITAL[_ ]MARKETS[_ ]DAY|NCCG|^CIRCULAR",
+    re.I,
+)
+# A release about the accounts is not the accounts: it is where the board says what it pays.
+RELEASE_RE = re.compile(r"(?:PRESS|EARNINGS?|RESULTS?)[_ ]+(?:RELEASE|STATEMENT|ANNOUN?C)", re.I)
+
+
+def _ruled_out(name: str) -> bool:
+    bare = CATEGORY_SUFFIX_RE.sub("", re.sub(r"\.pdf$", "", name or "", flags=re.I))
+    return bool(RULED_OUT_RE.search(bare)) and not RELEASE_RE.search(bare)
 
 
 def _title_of(name: str) -> str:
@@ -97,17 +120,27 @@ def _title_of(name: str) -> str:
     return base.strip("_ -")
 
 
+def says_nothing(name: str, title: str) -> bool:
+    """A notice in the corporate-actions category whose title is empty or only repeats the company's own name ("X PLC-X PLC"). Nothing in it rules a dividend out, so the paper has to be opened."""
+    if not CATEGORY_SUFFIX_RE.search(re.sub(r"\.pdf$", "", name or "", flags=re.I)):
+        return False
+    company = re.sub(r"^\d{3,6}_", "", name).split("-", 1)[0]
+    words = lambda s: set(re.findall(r"[A-Z0-9]+", s.upper())) - {"PLC", "LIMITED", "LTD", "NIGERIA"}
+    flat = lambda s: "".join(sorted(words(s)))
+    return not words(title) - words(company) or SequenceMatcher(None, flat(title), flat(company)).ratio() >= 0.85      # also when the name is misspelt
+
+
 def _tier(name: str):
-    """0 = dividend title, 1 = resolution/outcome, None = not a candidate."""
+    """0 = dividend title, 1 = may hold the decision, 2 = the title says nothing either way: opened last, None = a kind of paper that never announces one."""
     title = _title_of(name)
     hay = title if title else name
     if NEGATIVE_RE.search(hay) and not re.search(r"DIVIDEND|DISTRIBUTION", hay, re.I):
-        return None
+        return None if _ruled_out(name) else 2
     if TIER1_RE.search(hay):
         return 0
-    if TIER2_RE.search(hay):
+    if TIER2_RE.search(hay) or TIER3_RE.search(hay) or says_nothing(name, title):
         return 1
-    return None
+    return None if _ruled_out(name) else 2
 
 
 def _since_iso() -> str:
@@ -132,9 +165,17 @@ def _doc_number(name: str) -> int:
     return int(m.group(1)) if m else -1  # unnumbered files sort last (descending order)
 
 
-def _fetch_page(session: requests.Session, since: str, skip: int):
+# NGX keeps some fund distribution announcements (for example NIDF) in a second library on a sub-site. It is readable the same way,
+# but only through the sub-site's own API root. Titles there follow no pattern, so the same rule applies: everything is opened except the kinds that never announce one.
+ALT_WEB = "/Listings-site/corporate-disclosure-site"
+ALT_FOLDER = ALT_WEB + "/Documents"
+SOURCES = ((FOLDER, "", False), (ALT_FOLDER, ALT_WEB, True))
+
+
+def _fetch_page(session: requests.Session, since: str, skip: int, folder: str = FOLDER, web: str = ""):
+    api = f"{BASE}{web}/_api/web/GetFolderByServerRelativeUrl('{folder}')/Files"
     url = (
-        f"{API}?$select=Name,ServerRelativeUrl,TimeCreated"
+        f"{api}?$select=Name,ServerRelativeUrl,TimeCreated"
         f"&$filter=TimeCreated ge datetime'{since}'"
         f"&$top={PAGE}&$skip={skip}"
     )
@@ -169,15 +210,16 @@ def discover_from_sharepoint(known: set, debug: dict, started: float) -> list:
 
     candidates = []
     try:
-        with requests.Session() as s:
+        for folder, web, only_dedicated in SOURCES:
+          with requests.Session() as s:
             skip = 0
             for _ in range(MAX_PAGES):
                 if time.monotonic() - started > 150:
                     dbg["errors"].append("time budget reached during paging")
                     break
-                rows, status = _fetch_page(s, dbg["since"], skip)
+                rows, status = _fetch_page(s, "2024-01-01T00:00:00Z" if only_dedicated else dbg["since"], skip, folder, web)
                 if rows is None:
-                    dbg["errors"].append(f"HTTP {status} at skip={skip}")
+                    dbg["errors"].append(f"HTTP {status} at skip={skip} in {folder}")
                     break
                 dbg["pages"] += 1
                 dbg["files_seen"] += len(rows)

@@ -1,0 +1,6 @@
+series_id,ticker,removed_event,removed_amount,removed_payment,kept_event,why
+Se858aa886543,AIRTELAFRI,1f8f73504522fde1,0.035699999999999996,2024-07-26,7aaba5aaf850cf0c,"same dividend, newer filing kept (revised date or duplicate)"
+S044838936a80,GTCO,762ca95640aa16d9,8.1176,2026-04-28,a5b9c657c8db5d40,"same dividend, newer filing kept (revised date or duplicate)"
+S91ab7c93a2a7,TRANSCORP,b19d82e2a5be495c,0.4,2026-05-08,592118dc786c555a,"same dividend, newer filing kept (revised date or duplicate)"
+Sc8cf373c0c84,PZ,e88117ac917c79bd,2.5,2026-11-06,e950d7ce60e10903,"same dividend, newer filing kept (revised date or duplicate)"
+S439637dce622,AIRTELAFRI,3528f6ab7d9e7a9b,0.031,2026-12-11,6f8a97a2cb0a270b,"same dividend, newer filing kept (revised date or duplicate)"

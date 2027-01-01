@@ -1,3 +1,4 @@
+import re
 ALIASES = {
     "NIGERIAN EXCHANGE GROUP PLC": "NGXGROUP",
     "GUARANTY TRUST HOLDING COMPANY PLC": "GTCO",
@@ -70,6 +71,7 @@ ALIASES = {
     "MUTUAL BENEFITS ASSURANCE PLC": "MBENEFIT",
     "ECOBANK TRANSNATIONAL INCORPORATED": "ETI",
     "STANBIC IBTC ETF 30": "STANBICETF30",
+    "STANBIC IBTC ASSET MANAGEMENT LIMITED ETF 30": "STANBICETF30",
     "SIAML PENSION ETF 40": "SIAML40ETF",
     "CHAPEL HILL DENHAM": "NIDF",
     "TOTALENERGIES MARKETING NIGERIA PLC": "TOTAL",
@@ -99,10 +101,31 @@ def normalize(value: str) -> str:
         .split()
     )
 
+_FUND_TITLE = re.compile(r"\b(ETF|FUND|REIT|UNIT TRUST|INVESTMENT TRUST|ASSET MANAGEMENT)\b")
+
+def guard_ticker(ticker: str, title: str, company_name: str = "") -> str:
+    """A ticker hint (for example from a keyword search for 'stanbic') must never claim a fund or ETF notice that is about another instrument.
+    Pass 3.8.3: NGX document 43220 (Stanbic IBTC ETF 30 unit distribution) was stored against STANBIC, the ordinary shares."""
+    if not ticker or not title: return ticker
+    t = normalize(title.replace("_", " "))      # file names join their words with underscores
+    if not _FUND_TITLE.search(t): return ticker
+    if company_name and normalize(company_name) in t: return ticker
+    resolved = resolve_ticker("", title)
+    if resolved: return resolved
+    return ""   # a fund notice whose instrument we cannot identify is not attached to an operating company
+
+# Words any fund or company may have in its name. A name made only of these says nobody's name: "REAL ESTATE INVESTMENT TRUST", cut from one trust's full name, claimed the notices of every
+# other trust. Such a name counts only where it is the whole name, straight after nothing but a document number.
+_ANYONES = set("PLC LIMITED LTD NIGERIA NIGERIAN NIG THE OF AND REAL ESTATE INVESTMENT INVESTMENTS TRUST FUND FUNDS REIT ETF UNIT BANK COMPANY HOLDINGS HOLDING GROUP INSURANCE ASSURANCE INFRASTRUCTURE DEBT EXCHANGE TRADED CAPITAL MORTGAGE FINANCE EQUITY BOND INDEX".split())
+
+def _names_somebody(name: str, hay: str) -> bool:
+    if set(name.split()) - _ANYONES: return True
+    return re.match(r"(?:\d+ )?" + re.escape(name) + r"\b", hay) is not None
+
 def resolve_ticker(company: str, title: str = "") -> str:
     hay = normalize(f"{company} {title}")
     for name, ticker in sorted(ALIASES.items(), key=lambda kv: len(kv[0]), reverse=True):
-        if normalize(name) in hay:
+        if normalize(name) in hay and _names_somebody(normalize(name), hay):
             return ticker
     return ""
 

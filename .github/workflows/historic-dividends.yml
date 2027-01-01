@@ -1,0 +1,46 @@
+name: Historic dividends (read-only)
+
+# Reads public NGX notices and annual reports of every year for dividends. No secrets, no commits, no schedule, nothing published.
+on:
+  pull_request:
+    paths: ["data/historic_dividends_trigger.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: historic-dividends
+  cancel-in-progress: false
+
+jobs:
+  read:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    env:
+      PYTHONUNBUFFERED: "1"
+      OMP_THREAD_LIMIT: "1"
+      PDF_TEXT_CACHE_DIR: ${{ github.workspace }}/.share_text_cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils ghostscript qpdf
+      - run: pip install -r requirements.txt pypdfium2
+      - uses: actions/cache/restore@v4
+        with:
+          path: .share_text_cache
+          key: share-text-v1-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: share-text-v1-${{ matrix.shard }}-
+      - run: python -u -m collector.historic_dividends ${{ matrix.shard }} 10
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .share_text_cache
+          key: share-text-v1-${{ matrix.shard }}-${{ github.run_id }}

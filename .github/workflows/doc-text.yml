@@ -1,0 +1,27 @@
+name: Document text (read-only)
+
+# Prints the text of the NGX documents listed in data/doc_ids.txt. Read-only: no secrets, no commits, no schedule.
+on:
+  pull_request:
+    paths: ["data/doc_ids.txt", "collector/doc_text.py", ".github/workflows/doc-text.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  text:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
+      - run: pip install -r requirements.txt
+      - run: python -u -m collector.doc_text
+        env:
+          DOC_TEXT_FULL: "1"
+          DOC_SINCE: "2003-01-01T00:00:00Z"
+          OMP_THREAD_LIMIT: "1"

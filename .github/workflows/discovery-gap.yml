@@ -1,0 +1,23 @@
+name: Discovery gap check (read-only)
+
+# Lists the NGX document library (names only) and reports which reference files our discovery filters would miss. Log output only.
+# Read-only: no secrets, no commits, no schedule. Runs only when the tool, the since-date file or this file change in a pull request, or by hand.
+on:
+  pull_request:
+    paths: ["data/discovery_since.txt", ".github/workflows/discovery-gap.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -u -m collector.discovery_gap $(cat data/discovery_since.txt)

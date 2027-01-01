@@ -1,0 +1,68 @@
+name: Isolated rebuild (read-only, publication disabled)
+
+# Rebuilds the feed from nothing inside this throwaway checkout and grades it. No secrets, no commit, no push, no schedule.
+# Runs only when data/rebuild_trigger.txt changes in a pull request, or by hand on a branch other than main.
+on:
+  pull_request:
+    paths: ["data/rebuild_trigger.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebuild-isolated
+  cancel-in-progress: true
+
+jobs:
+  rebuild:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      REBUILD_ISOLATED: "1"
+      PYTHONUNBUFFERED: "1"
+      PYTHONHASHSEED: "0"
+      TRACE_DOCS: "46798_BUA,43798_LAFARGE,41248_PRESCO,41495_CUSTODIAN,44115_UPDC,46235_VITAFOAM,45602_VITAFOAM,43910_BERGER,46740_BERGER,40893_ZENITH,41219_ZENITH,39542_PRESCO,43329_UNITED,46182_UNITED,44504_AXA,47177_HALDANE,46163_HALDANE,48257_PZ,47865_P_Z,43453_AFRICA"
+      TRACE_TICKERS: "ZENITHBANK,PZ,GTCO,NASCON"
+      OMP_THREAD_LIMIT: "1"
+      PDF_TEXT_CACHE_DIR: ${{ github.workspace }}/.pdf_text_cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
+      - run: pip install -r requirements.txt
+      - name: Restore cached document text (speeds up repeat checks; holds only text read from public NGX documents)
+        id: textcache
+        uses: actions/cache/restore@v4
+        with:
+          path: .pdf_text_cache
+          key: pdf-text-v1-${{ github.run_id }}
+          restore-keys: pdf-text-v1-
+      - name: Live rebuild (also refreshes the frozen document list)
+        # data/rebuild_mode.txt: "live" searches the sources again; "frozen" reuses the saved document list only.
+        run: if [ "$(cat data/rebuild_mode.txt)" != frozen ]; then python -u -m collector.rebuild; fi
+      - name: Frozen rebuilds (same documents, different reading orders)
+        run: |
+          for o in document shuffle:11 shuffle:29; do python -u -m collector.rebuild --frozen $o; done
+      - name: Corporate action scan (read-only)
+        run: python -u -m collector.action_scan
+      - name: Save cached document text
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .pdf_text_cache
+          key: pdf-text-v1-${{ github.run_id }}
+      - name: Keep the rebuilt feed as a review artifact (not published)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rebuilt-feed-review-only
+          path: |
+            docs/dividends.csv
+            docs/pending_dividends.csv
+            docs/dividend_revisions.csv
+            collector_state.json
+          retention-days: 7

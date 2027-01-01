@@ -1,0 +1,30 @@
+name: Retry timed-out documents (read-only)
+
+# Re-reads the documents listed in data/retry_docs.txt with page-by-page selective OCR and a 450 second limit each.
+# Read-only: no secrets, no commits, no schedule. Runs only when the list, the tool or this file changes in a pull request, or by hand.
+on:
+  pull_request:
+    paths: ["data/retry_docs.txt", ".github/workflows/retry-timeouts.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
+      - run: pip install -r requirements.txt
+      - run: python -u -m collector.completeness_audit --docs data/retry_docs.txt 450 retry.csv
+      - run: cat retry.csv | cut -c1-300
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retry_timeouts
+          path: retry.csv

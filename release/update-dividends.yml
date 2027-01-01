@@ -1,0 +1,121 @@
+name: Update NGX dividend feed
+
+on:
+  workflow_dispatch:
+  schedule:
+    # An attempt every two hours, at a quiet minute. GitHub drops many planned starts; an attempt stops at once when a real collection finished in the last four hours.
+    - cron: "43 */2 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dividend-feed
+  cancel-in-progress: false
+
+jobs:
+  # Decides only. A skipped attempt shows "update" as skipped and never counts as a collection (collector/schedule_gate.py).
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: pip install requests
+      - id: gate
+        run: python -u -m collector.schedule_gate gate ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  update:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+
+    env:
+      PYTHONUNBUFFERED: "1"
+      DISCOVER_GAPS: "1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main          # a run that waited for another one must start from what that one published
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install OCR system dependencies
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Bring NGX's saved dividend list up to date
+        run: python -u -m collector.daily_check --update-lists
+        continue-on-error: true
+
+      - name: Note the time
+        run: echo "COLLECTION_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Update feed
+        run: python -u -m collector.run
+
+      - name: Read audited accounts for dividends whose notice is missing
+        run: python -u -m collector.accounts_evidence
+        continue-on-error: true
+
+      # The readings are the collector's memory. They must be committed with the feed, or the next run starts from nothing.
+      - name: Commit changed feed
+        run: |
+          git config user.name "nairasheets-bot"
+          git config user.email "actions@users.noreply.github.com"
+          for f in $(cat release/published_files.txt); do if [ -e "$f" ]; then git add "$f"; fi; done
+          if git diff --cached --quiet; then
+            echo "No feed changes to commit."
+            exit 0
+          fi
+          git commit -m "Update NGX dividend feed"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      # Without this the job would be green even when NGX could not be reached. It changes nothing; it only decides whether this run counts.
+      - name: Was this a real collection?
+        run: python -u -m collector.schedule_gate proof
+
+  # Compares the published feed with NGX's own daily list and tells the owner. It can read the repository and write issues, nothing else: it cannot change a record.
+  check:
+    needs: [gate, update]
+    if: always() && needs.gate.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
+      - run: pip install -r requirements.txt
+      - name: Compare with NGX's daily list
+        run: python -u -m collector.daily_check report.json
+      - name: Tell the owner
+        run: python -u -m collector.notify_check report.json
+        env:
+          GH_TOKEN: ${{ github.token }}

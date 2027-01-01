@@ -1,0 +1,49 @@
+name: Release rehearsal (isolated, publishes nothing)
+# Rebuilds the corrected feed, then practises the whole release on a local copy of production: backup, release, two collection cycles, price collection, the daily check and the
+# rollback. Read-only token, no secrets, no schedule. "Production" is a folder on the runner.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["data/rehearsal_trigger.txt"]
+permissions:
+  contents: read
+concurrency:
+  group: release-rehearsal
+  cancel-in-progress: true
+jobs:
+  rehearse:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      REBUILD_ISOLATED: "1"
+      PYTHONUNBUFFERED: "1"
+      PYTHONHASHSEED: "0"
+      OMP_THREAD_LIMIT: "1"
+      PDF_TEXT_CACHE_DIR: ${{ github.workspace }}/.pdf_text_cache
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils
+      - run: pip install -r requirements.txt pyyaml beautifulsoup4 requests
+      - uses: actions/cache/restore@v4
+        with:
+          path: .pdf_text_cache
+          key: pdf-text-v1-${{ github.run_id }}
+          restore-keys: pdf-text-v1-
+      - name: Audited accounts for dividends whose notice is missing
+        run: python -u -m collector.accounts_evidence audit/dividends-3.8.11/all_entitlements.csv; cat data/official/accounts_dividends.json || true
+      - name: Rebuild, first order
+        run: python -u -m collector.rebuild --frozen document
+      - run: cp docs/dividends.csv /tmp/order1.csv
+      - name: Rebuild, second order (must give the same feed)
+        run: python -u -m collector.rebuild --frozen shuffle:29 && cmp docs/dividends.csv /tmp/order1.csv && echo "SAME FEED IN BOTH ORDERS"
+      - name: Rehearse the release
+        run: python -u release/rehearse.py /tmp/rehearsal
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .pdf_text_cache
+          key: pdf-text-v1-${{ github.run_id }}

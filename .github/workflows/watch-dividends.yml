@@ -1,0 +1,26 @@
+name: Watch dividend collection
+
+# Tells the owner, by one GitHub issue, when no real dividend collection finished for 26 hours. It reads GitHub's own record of the runs; skipped attempts never count. It cannot change the feed.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "13 1-23/2 * * *"
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: dividend-watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - run: python -u -m collector.schedule_gate watch
+        env:
+          GH_TOKEN: ${{ github.token }}

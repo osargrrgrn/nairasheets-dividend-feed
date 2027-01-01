@@ -1,0 +1,39 @@
+check,event_id,ticker,payment_date,per_share,status,related,why
+currency_label_conflict,7aaba5aaf850cf0c,AIRTELAFRI,2024-07-26,0.035699999999999996,declared,,dollar-sized amount labelled NGN
+source_period_mismatch,7aaba5aaf850cf0c,AIRTELAFRI,2024-07-26,0.035699999999999996,declared,,source titled TIONS OCTOBER 2026 (about Oct 2026) but payment is 2024-07-26: the notice may belong to another financial year
+currency_label_conflict,546aae06aad16040,AIRTELAFRI,2024-12-13,0.035699999999999996,declared,,dollar-sized amount labelled NGN
+long_qualification_to_payment_gap,546aae06aad16040,AIRTELAFRI,2024-12-13,0.035699999999999996,declared,,175 days between qualification and payment
+source_period_mismatch,6235a2352d69db8a,NASCON,2025-05-09,2.0,declared,,source titled TIONS OCTOBER 2026 (about Oct 2026) but payment is 2025-05-09: the notice may belong to another financial year
+long_qualification_to_payment_gap,d4dcbfe7c654bed2,UHOMREIT,2025-06-13,0.050499999999999996,declared,,164 days between qualification and payment
+source_period_mismatch,ad559ce4407d3ab6,JBERGER,2025-06-20,0.0325,declared,,source titled  ACTIONS JULY 2026 (about Jul 2026) but payment is 2025-06-20: the notice may belong to another financial year
+source_period_mismatch,bded3c15817b08a8,IMG,2025-06-25,0.5,declared,,source titled  ACTIONS JUNE 2026 (about Jun 2026) but payment is 2025-06-25: the notice may belong to another financial year
+currency_label_conflict,60db6541c7f8a430,AIRTELAFRI,2025-07-25,0.023799999999999998,declared,,dollar-sized amount labelled NGN
+source_period_mismatch,23a37513694f8d7c,UPDCREIT,2025-09-04,0.22,proposed,,source titled E ACTIONS MAY 2024 (about May 2024) but payment is 2025-09-04: the notice may belong to another financial year
+source_period_mismatch,5327bfcb0821c81c,MTNN,2025-11-28,5.0,declared,,source titled TIONS OCTOBER 2026 (about Oct 2026) but payment is 2025-11-28: the notice may belong to another financial year
+currency_label_conflict,72e4b6777e966353,AIRTELAFRI,2025-12-12,0.023799999999999998,declared,,dollar-sized amount labelled NGN
+fund_notice_on_operating_company,4df7919b7c60c79d,MREIF,2026-02-27,3.7468,proposed,,source title names a fund or ETF but the ticker is MREIF: MOFI REAL ESTATE INVESTMENT FUND-DIVIDEND ANNOUNCEMENT - MREIF H2 2025 CORPORATE ACTIONS M
+long_qualification_to_payment_gap,4de70d0efb16924b,AFRIPRUD,2026-04-02,0.5,declared,,748 days between qualification and payment
+source_period_mismatch,4de70d0efb16924b,AFRIPRUD,2026-04-02,0.5,declared,,source titled G (AGM) MARCH 2024 (about Mar 2024) but payment is 2026-04-02: the notice may belong to another financial year
+source_period_mismatch,ef23c6fe0078a2a7,AFRIPRUD,2026-04-02,0.4,declared,,source titled IONS FEBRUARY 2024 (about Feb 2024) but payment is 2026-04-02: the notice may belong to another financial year
+source_period_mismatch,e3c91b726df8bbc5,NASCON,2026-04-28,6.0,declared,,source titled MENTS OCTOBER 2026 (about Oct 2026) but payment is 2026-04-28: the notice may belong to another financial year
+source_period_mismatch,4c84db5cb618f889,TIP,2026-05-04,0.3,declared,,source titled MENTS OCTOBER 2026 (about Oct 2026) but payment is 2026-05-04: the notice may belong to another financial year
+source_period_mismatch,ac4e0b73af02af33,NIDF,2026-05-06,4.53,declared,,source titled TIONS OCTOBER 2026 (about Oct 2026) but payment is 2026-05-06: the notice may belong to another financial year
+source_period_mismatch,0d6500815a459147,OKOMUOIL,2026-05-26,15.0,declared,,source titled ACTIONS MARCH 2024 (about Mar 2024) but payment is 2026-05-26: the notice may belong to another financial year
+implausible_amount,085a97fe3955c3da,ETI,2026-06-24,0.0016,declared,,amount 0.0016
+fund_notice_on_operating_company,05436c6d9a657b01,MREIF,2026-07-15,2.8022,proposed,,source title names a fund or ETF but the ticker is MREIF: MOFI REAL ESTATE INVESTMENT FUND-DIVIDEND ANNOUNCEMENT - MREIF H1 2026 CORPORATE ACTIONS J
+long_qualification_to_payment_gap,0aa0091b907afa02,AFRIPRUD,2026-07-20,0.1,proposed,,346 days between qualification and payment
+fund_notice_on_operating_company,6cb8818a4f94294f,CNIF,2026-07-28,8.985,declared,,source title names a fund or ETF but the ticker is CNIF: CORONATION INFRASTRUCTURE FUND - H1 2026 Distribution Announcement
+source_period_mismatch,f5172668fa47e635,ACADEMY,2026-09-25,0.1,declared,,source titled ONS SEPTEMBER 2024 (about Sep 2024) but payment is 2026-09-25: the notice may belong to another financial year
+long_qualification_to_payment_gap,7534eaba07aed04c,ABCTRANS,2026-11-13,0.06,declared,,175 days between qualification and payment
+source_period_mismatch,7534eaba07aed04c,ABCTRANS,2026-11-13,0.06,declared,,source titled IONS NOVEMBER 2026 (about Nov 2026) but payment is 2026-11-13: the notice may belong to another financial year
+currency_label_conflict,6f8a97a2cb0a270b,AIRTELAFRI,2026-12-11,0.031,declared,,dollar-sized amount labelled NGN
+different_amounts_nearby_dates,da5e31cb116a242e,GTCO,2024-05-09,0.5,declared,b066187c16665465,"0.5 against 2.7 within 0 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,e8ad60aaa09f47c6,FIDELITYBK,2024-05-16,0.6,declared,9a0f8d3de0a9f442,"0.6 against 0.25 within 0 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,64bf4e12c4eff097,PRESCO,2026-09-15,14.66,declared,4268ce12e9be89c3,"14.66 against 10.0 within 19 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,1955bb6836d11fab,IKEJAHOTEL,2025-09-05,0.03,proposed,4c48b1ee326810ec,"0.03 against 0.15 within 35 days (revision, a second distribution or an error)"
+half_or_double_of_neighbour,4fe3c386a227a29d,IKEJAHOTEL,2026-08-14,0.15,declared,0b6bb24028cbaf60,0.15 against 0.3 within 21 days (possible nominal-value halving or doubling)
+different_amounts_nearby_dates,4ab8d7771648b26a,IKEJAHOTEL,2026-09-04,0.03,proposed,0b6bb24028cbaf60,"0.03 against 0.3 within 42 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,4ab8d7771648b26a,IKEJAHOTEL,2026-09-04,0.03,proposed,4fe3c386a227a29d,"0.03 against 0.15 within 21 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,ef23c6fe0078a2a7,AFRIPRUD,2026-04-02,0.4,declared,4de70d0efb16924b,"0.4 against 0.5 within 0 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,c032e17d0ba8d42f,TRANSCORP,2026-05-19,1.6,declared,592118dc786c555a,"1.6 against 0.4 within 0 days (revision, a second distribution or an error)"
+different_amounts_nearby_dates,a5c131d0ac208c06,UHOMREIT,2025-06-27,5.05,declared,d4dcbfe7c654bed2,"5.05 against 0.050499999999999996 within 14 days (revision, a second distribution or an error)"
