@@ -18,11 +18,12 @@ SAME = 4      # days: the two sources can differ by a holiday about the ex-divid
 DAY = r"\d{1,2}\s?/\s?\d{1,2}\s?/?\s?(?:20)?\d\d\b"
 MONEY = r"(?:=?[Nn]=?|₦)?\s?\d+(?:,\d{3})*(?:\.\d+)?"
 NONE = r"(?:[Nn][Ii][Ll]|N/A|-)"
+OPEN = r"(?:N\s?/?\s?A|NIL|Nil|TB[AD]|[Nn]ot\s+[Aa]pplicable|[Tt]o\s+be\s+\w+|-)"
 BONUS = rf"(?:{NONE}|\d+\s*(?:FOR|for|For|:)\s*\d+)"
 NAME = r"[A-Z0-9][A-Za-z0-9&.,'’():/ -]{1,70}?"
-OLD = re.compile(rf"(?P<name>{NAME})\s+(?P<day>{DAY})\s+(?P<div>(?:{MONEY})(?:\s*(?:kobo|k)\b)?|{NONE})\s*(?P<word>\([^)]{{0,40}}\))?\s+(?P<bonus>{BONUS})\s+(?P<a>{DAY}|N/A|NIL|TBA|-)\s+(?P<b>{DAY}|N/A|NIL|TBA|-)")
+OLD = re.compile(rf"(?P<name>{NAME})\s+(?P<day>{DAY})\s+(?P<div>(?:{MONEY})(?:\s*(?:kobo|k)\b)?|{NONE})\s*(?P<word>\([^)]{{0,40}}\))?\s+(?P<bonus>{BONUS})\s+(?P<a>{DAY}|{OPEN})\s+(?P<b>{DAY}|{OPEN})")
 OLD_HEAD = re.compile(r"(?i)company\s+closure\s+date\s+dividend\s+bonus\s+(payment|agm)\s+date\s+(?:payment|agm)\s+date\s+ex-?\s?(?:div|scrip)[^N\d]{0,12}price")
-NEW_HEAD = re.compile(r"(?i)(?:closure|ex-?\s?div(?:idend)?)\s+date\s+last\s+close\s+price\s+dividend\s+(?:bonus\s+)?ex-?\s?div[a-z/ -]*price")
+NEW_HEAD = re.compile(r"(?i)(?:closure|ex-?\s?div(?:idend)?)\s+date\s+(?:last\s+close\s+price\s+dividend|dividend\s+last\s+close\s+price)\s+(?:bonus\s+)?ex-?\s?div[a-z/ -]*price")
 NO_DAY_HEAD = re.compile(r"(?i)s\s?/\s?n\s+security\s+(last\s+close\s+price\s+dividend|dividend\s+last\s+close\s+price)\s+ex-?\s?div[a-z/ -]*price")
 SAID = re.compile(rf"price of (?P<name>{NAME}) was adjusted on the (?P<d>\d\s?\d?)\s?(?:st|nd|rd|th) of (?P<m>[A-Z][a-z]+),? (?P<y>20\d\d),? for (?:a|an) (?P<word>[a-z ]{{0,20}})dividend of (?P<div>{MONEY}) as .{{0,60}}?last close price was (?P<close>{MONEY})\s?,? hence the ex-div price (?P<ex>{MONEY})")
 MONTHS = "january february march april may june july august september october november december".split()
@@ -111,26 +112,86 @@ def entries(text, week):
         at = m.end()
         while True:
             r = OLD.match(text, at + (len(text[at:]) - len(text[at:].lstrip())))
-            if not r: break
+            if not r:      # one row that cannot be read: the next one that can, before the table ends
+                rest = text[at:at + 900]; end = ENDS.search(rest); r = OLD.search(text, at, at + (end.start() if end else len(rest)))
+                if not r: break
             ex = iso(r["day"], week); pay, agm = (r["a"], r["b"]) if m[1].lower() == "payment" else (r["b"], r["a"]); pay, agm = iso(pay), iso(agm); k = bool(re.search(r"(?i)\d\s*(?:kobo|k)\b", r["div"]))
-            if re.search(r"\d", r["div"]) and ex: out.append(dict(name=r["name"].strip(" :"), ex=ex, amount=round(num(r["div"]) / (100 if k else 1), 6), payment=pay if pay and pay >= ex and not (agm and pay < agm) else "", word=word(r["word"])))
+            if re.search(r"\d", r["div"]) and ex: out.append(dict(name=r["name"].strip(" :"), ex=ex, amount=round(num(r["div"]) / (100 if k else 1), 6), payment=max(pay, agm) if pay and agm and min(pay, agm) >= ex else pay if pay and pay >= ex else "", word=word(r["word"])))
             at = r.end(); tail = re.match(rf"\s*(?:{MONEY})", text[at:]); at += tail.end() if tail else 0
     for head, dated in ((NEW_HEAD, True), (NO_DAY_HEAD, False)):
         for m in head.finditer(text):
             day = ""
             rows = numbered(text[m.end():m.end() + 2500])
             rows = [x for row in rows for cut in [UNNUMBERED.search(row)] for x in ((row[:cut.start(1)], row[cut.start(1):]) if cut else (row,))]
+            sure = [(marked_down(r["rest"]), num(x[1])) for row in rows for r in [ROW.match(row)] if r for x in [re.search(r"(\d+(?:,\d{3})*(?:\.\d+)?)", r["rest"])] if x and marked_down(r["rest"])]
+            first = all(a == b for a, b in sure) if sure else bool(re.search(r"(?i)date\s+dividend", m[0]))      # the dividend stands before the price: the rows that add up show it, or else the heading says it
             for row in rows:
                 r = ROW.match(row)
                 if not r: day = ""; continue      # a row that cannot be read costs only itself; the next one must then print its own day
                 if r["day"]: day = iso(r["day"], week)
                 got = marked_down(r["rest"])
+                if not got and day:      # the amounts do not add up: the one under "Dividend" is kept as doubtful. It proves nothing, and can only bear out a company paper
+                    nums = [num(x) for x in re.findall(r"(?:[N₦]|^)\s?(\d+(?:,\d{3})*(?:\.\d+)?)", r["rest"])][:2]
+                    if len(nums) == 2 and min(nums) == nums[0 if first else 1]: out.append(dict(name=r["name"].strip(" :"), ex=day, amount=min(nums), payment="", word="", doubtful=True))
                 if got and (day or not dated): out.append(dict(name=r["name"].strip(" :"), ex=day, amount=got, payment="", word=word((re.search(r"\(([^)]{0,40})\)", r["rest"]) or [""])[0])))
     for r in SAID.finditer(text):
         if r["m"].lower() not in MONTHS or not adds_up(num(r["close"]), num(r["div"]), num(r["ex"])): continue
         ex = iso(f"{re.sub(' ', '', r['d'])}/{MONTHS.index(r['m'].lower()) + 1}/{r['y']}", week)
         if ex: out.append(dict(name=r["name"].strip(), ex=ex, amount=num(r["div"]), payment="", word=word(r["word"])))
     return [e for e in out if e["amount"] > 0]
+
+
+_MON3 = {m[:3]: i + 1 for i, m in enumerate(MONTHS)}
+_LONG = rf"(\d{{1,2}})\s*(?:st|nd|rd|th)?\s*(?:[-–]\s*\d{{1,2}}\s*(?:st|nd|rd|th)?\s*)?(?:of\s+)?({'|'.join(m[:3] for m in MONTHS)})[a-z]*(?:\s*[-–]\s*\d{{1,2}}\s*(?:st|nd|rd|th)?\s*[a-z]*)?\s*,?\s*(20\d\d)"
+WHO = re.compile(r"(?P<name>[A-Z][A-Za-z&.,'’() -]{3,70}?\s(?:PLC|Plc|INC\.?|Inc\.?|FUND|TRUST))\.?\s*[:–-]?\s*(?=(?i:closure\s+of\s+register|proposed\s+(?:final\s+|interim\s+)?dividend|interim\s+dividend|corporate\s+actions?\b))")
+SAYS = re.compile(r"(?i)(?:proposed|interim|final)\s+(?:final\s+|interim\s+|special\s+)?dividend\s*[:–-]?\s*(?:of\s+)?(=?N=?|₦)?\s*(\d+(?:\.\d+)?)\s*(k(?:obo)?\b)?")
+
+
+def _first_day(chunk, label, after="", latest=330):
+    """The first day named behind a label, as far as it is possible beside the day before it. 4/7/2021 is 7 April when the 4th of July does not fit."""
+    m = re.search(rf"(?i)(?:{label})\s*[:–-]?\s*(.{{0,60}})", chunk)
+    if not m: return ""
+    t = re.split(r"(?i)\b(?:AGM|Payment|Qualification|Closure|Proposed)\b", m[1])[0]; got = []
+    l = re.search("(?i)" + _LONG, t); d = re.search(DAY, t)
+    if l: got = [(int(l[3]), _MON3[l[2].lower()[:3]], int(l[1]))]
+    elif d:
+        g = re.fullmatch(r"(\d{1,2})/(\d{1,2})/?(20\d\d|\d\d)", re.sub(r"\s", "", d[0])); got = [(int(g[3]) % 100 + 2000, int(g[2]), int(g[1])), (int(g[3]) % 100 + 2000, int(g[1]), int(g[2]))] if g else []
+    out = []
+    for x in got:
+        try: day = date(*x).isoformat()
+        except ValueError: continue
+        if not after or 0 <= (date.fromisoformat(day) - date.fromisoformat(after)).days <= latest: out.append(day)
+    out = sorted(set(out)); return out[0] if len(out) == 1 else ""
+
+
+def announcements(text, week):
+    """The notices companies sent the exchange, as the report passes them on: amount, qualification day or closing of the register, payment day. A day is taken only when it can be read one way."""
+    text = re.sub(r"\s+", " ", text); at = list(WHO.finditer(text)); out = []; start = (date.fromisoformat(week) - timedelta(40)).isoformat() if week else ""
+    for i, m in enumerate(at):
+        chunk = text[m.end():min(at[i + 1].start() if i + 1 < len(at) else len(text), m.end() + 700)]; a = SAYS.search(chunk)
+        if not a or not (a[1] or a[3]): continue
+        amount = float(a[2]) if a[1] and not (a[3] and float(a[2]) >= 5) else float(a[2]) / 100
+        q = _first_day(chunk, r"qualification\s+date", start); close = _first_day(chunk, r"closure\s+(?:of\s+register\s+)?date|closure\s+of\s+register\s*:", q or start); pay = _first_day(chunk, r"payment\s+date", q or close or start); agm = _first_day(chunk, r"AGM\s+date", q or close or start)
+        if not q and not close or close and q and not 0 < (date.fromisoformat(close) - date.fromisoformat(q)).days <= 7: continue
+        out.append(dict(name=m["name"].strip(" :"), amount=round(amount, 6), qualification=q, closure=close, payment=max(pay, agm) if pay and agm else pay, interim=bool(re.search(r"(?i)interim", chunk[:a.end()]))))
+    return out
+
+
+_KNOWN = {}
+def company(name, issuer):
+    """The company a name in the exchange's own table means. The tables are typed by hand ("Guiness", "Grief"): a name that is no company is the one company whose name it nearly is, when no other comes close."""
+    t = issuer(name)[0]
+    if t: return t
+    from difflib import SequenceMatcher
+    if not _KNOWN:
+        for s, n in json.loads((FILE.parent / "official_names.json").read_text(encoding="utf-8")).items():
+            for x in n["names"]: _KNOWN.setdefault(_plain(x), set()).add(s)
+    me = _plain(name); near = sorted(((1.0 if sorted(me) == sorted(k) else SequenceMatcher(None, me, k).ratio(), k) for k in _KNOWN if k and me and abs(len(k) - len(me)) <= 6), reverse=True)[:2] if len(me) >= 5 else []
+    if not near or near[0][0] < 0.87 or len(_KNOWN[near[0][1]]) != 1 or len(near) > 1 and near[1][0] > near[0][0] - 0.05 and _KNOWN[near[1][1]] != _KNOWN[near[0][1]]: return ""
+    return next(iter(_KNOWN[near[0][1]]))
+
+
+def _plain(s): return re.sub(r"[^A-Z0-9]", "", re.sub(r"\b(?:PLC|NIGERIA|NIG|NIGERIAN|LIMITED|LTD|COMPANY|COMP|CO|THE|OF|AND)\b", " ", s.upper().replace("&", " ")))
 
 
 def load():
@@ -154,7 +215,7 @@ def add(store, name, text, who):
     n = 0; week = week_of(name, text)
     for e in entries(text, week):
         t = who(e["name"])
-        if not t or not e["ex"]: continue
+        if not t or not e["ex"] or e.get("doubtful"): continue
         line = [week, {"exDiv": e["ex"], "final": f"{e['amount']:g}"}, "weekly"]; mine = store["marks"].setdefault(t, [])
         if not any(x[1] == line[1] for x in mine): mine.append(line); mine.sort(key=lambda x: x[1]["exDiv"]); n += 1
     store["read"] = sorted({*store["read"], name}); return n
@@ -166,7 +227,7 @@ def update(since=None):
     from .pdf_extract import download_pdf_text
     from .share_actions import _current, issuer
     store = load(); since = since or (date.today() - timedelta(70)).isoformat(); current = _current(); n = 0
-    def who(name): t = issuer(name)[0]; return current.get(t, t)
+    def who(name): t = company(name, issuer); return current.get(t, t)
     for r in listing(since + "T00:00:00Z", FOLDER, FOLDER.rsplit("/", 1)[0]):
         name = r.get("Name") or ""
         if not name.lower().endswith(".pdf") or name in store["read"]: continue

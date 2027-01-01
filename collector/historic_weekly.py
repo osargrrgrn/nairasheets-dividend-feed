@@ -19,12 +19,12 @@ from pathlib import Path
 
 from .historic_forms import before
 
-from .weekly_list import entries, week_of      # noqa: E402
+from .weekly_list import announcements, company, entries, week_of      # noqa: E402
 
 
 def main():
     from .share_actions import issuer
-    out = Path(sys.argv[2]); rows, lost, reports, read = {}, Counter(), 0, set()
+    out = Path(sys.argv[2]); rows, lost, reports, read, notes = {}, Counter(), 0, set(), {}
     for f in sorted(glob.glob(str(Path(sys.argv[1]) / "*.log"))):
         for l in open(f, encoding="utf-8", errors="ignore"):
             i = l.find("DOC [")
@@ -37,15 +37,21 @@ def main():
             d = json.loads(l[i + 8:])
             if not d["weekly"]: continue
             reports += 1; week = week_of(d["name"], " ".join(d["text"]))
+            for a in (a for part in d["text"] for a in announcements(part, week)):
+                t = company(a["name"], issuer)
+                if t: notes[t, a["amount"], a["qualification"] or a["closure"], a["payment"]] = dict(ticker=t, dividend_per_share=a["amount"], dividend_type="interim" if a["interim"] else "final", qualification_date=a["qualification"] or before(a["closure"]), stated="yes" if a["qualification"] else "", payment_date=a["payment"], first_seen=week, source_url=d["url"])
             for part in d["text"]:
                 for e in entries(part, week):
-                    t = issuer(e["name"])[0]
+                    t = company(e["name"], issuer)
                     if not t: lost[e["name"]] += 1; continue
                     if not e["ex"] and any(k[0] == t and k[2] == e["amount"] and k[1][:4] == week[:4] for k in rows): continue
-                    rows.setdefault((t, e["ex"], e["amount"]), dict(ticker=t, dividend_per_share=e["amount"], dividend_type="special" if "special" in e["word"] else "interim" if "interim" in e["word"] else "final" if "final" in e["word"] else "dividend", ex_date=e["ex"], qualification_date=before(e["ex"]) if e["ex"] else "", payment_date=e["payment"], first_seen=week, source_url=d["url"]))
+                    rows.setdefault((t, e["ex"], e["amount"]), dict(ticker=t, dividend_per_share=e["amount"], dividend_type="special" if "special" in e["word"] else "interim" if "interim" in e["word"] else "final" if "final" in e["word"] else "dividend", ex_date=e["ex"], qualification_date=before(e["ex"]) if e["ex"] else "", payment_date=e["payment"], first_seen=week, doubtful="yes" if e.get("doubtful") else "", source_url=d["url"]))
+    notes = [notes[k] for k in sorted(notes)]
+    with open(out / "weekly_notices.csv", "w", newline="") as f: w = csv.DictWriter(f, ["ticker", "dividend_per_share", "dividend_type", "qualification_date", "stated", "payment_date", "first_seen", "source_url"]); w.writeheader(); w.writerows(notes)
     (out / "weekly_reports.json").write_text(json.dumps(sorted(read)))
     rows = [rows[k] for k in sorted(rows)]
     with open(out / "weekly_dividends.csv", "w", newline="") as f: w = csv.DictWriter(f, list(rows[0])); w.writeheader(); w.writerows(rows)
+    print("notices in the reports", len(notes), "with payment day", sum(bool(n["payment_date"]) for n in notes))
     print("weekly reports", reports, "dividends", len(rows), "with payment day", sum(bool(r["payment_date"]) for r in rows), sorted(Counter((r["ex_date"] or r["first_seen"])[:4] for r in rows).items())); print("company not known", lost.most_common(40))
 
 

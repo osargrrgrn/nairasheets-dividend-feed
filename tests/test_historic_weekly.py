@@ -2,7 +2,7 @@
 import unittest
 from collector.historic_build import funds_paper, paid_before, paid_on
 from collector.historic_merge import add_weekly, against_exchange, another_company, complete, confirm_amounts
-from collector.weekly_list import add, entries, joined, marked_down, week_of
+from collector.weekly_list import add, announcements, company, entries, joined, marked_down, week_of
 from collector.sharepoint_index import _tier
 
 OLD = "CORPORATE ACTION COMPANY CLOSURE DATE DIVIDEND BONUS PAYMENT DATE AGM DATE EX-DIV PRICE ORIBA PLC 04/11/2014 N1.50 NIL 19/11/2014 N/A N40.4 ZENDA FOODS PLC 05/11/2014 7.5 kobo NIL 24/11/2014 20/11/2014 N5.29 KOLA PLC 07/11/2014 NIL 1 FOR 2 N/A 20/11/2014 N0.50 NEW LISTING A total of 5,000"
@@ -14,17 +14,27 @@ def week(t, a, q="2023-05-31", pay=""): return dict(ticker=t, dividend_per_share
 
 class Reports(unittest.TestCase):
     def test_old_table(self): self.assertEqual(say(entries(OLD, "2014-11-07")), [("ORIBA PLC", "2014-11-04", 1.5, "2014-11-19"), ("ZENDA FOODS PLC", "2014-11-05", 0.075, "2014-11-24")])
-    def test_payment_before_the_meeting_is_a_swapped_column(self): self.assertEqual(entries(OLD.replace("24/11/2014 20/11/2014", "20/11/2014 24/11/2014"), "2014-11-07")[1]["payment"], "")
-    def test_new_table_shared_day_and_a_row_that_does_not_add_up(self): self.assertEqual(say(entries(NEW, "2024-04-12")), [("Oriba Plc", "2024-04-10", 1.8, ""), ("Zenda Foods Plc", "2024-04-10", 0.03, "")])
+    def test_payment_before_the_meeting_is_a_swapped_column(self): self.assertEqual(entries(OLD.replace("24/11/2014 20/11/2014", "20/11/2014 24/11/2014"), "2014-11-07")[1]["payment"], "2014-11-24")
+    def test_no_meeting_written_NA(self): self.assertEqual(say(entries(OLD.replace("N1.50 NIL 19/11/2014 N/A", "N1.50 (Interim) NIL 19/11/2014 NA"), "2014-11-07"))[0], ("ORIBA PLC", "2014-11-04", 1.5, "2014-11-19"))
+    def test_new_table_shared_day_and_a_row_that_does_not_add_up(self): self.assertEqual(say(entries(NEW, "2024-04-12")), [("Oriba Plc", "2024-04-10", 1.8, ""), ("Zenda Foods Plc", "2024-04-10", 0.03, ""), ("Kola Plc", "2024-04-12", 0.5, "")]); self.assertEqual([e["name"] for e in entries(NEW, "2024-04-12") if e.get("doubtful")], ["Kola Plc"])
+    def kept(self): store = dict(read={}, marks={}); add(store, "Week Ended 12-04-2024.pdf", NEW + " " * 10 + "x " * 300, lambda n: n.split()[0].upper()); self.assertTrue(store["marks"]); return store
+    def test_a_doubtful_row_is_never_kept_as_evidence(self): self.assertNotIn("Kola", str(self.kept()))
     def test_month_first_is_settled_by_the_week(self): self.assertEqual(entries(NEW.replace("10/04/2024", "04/10/2024"), "2024-04-12")[0]["ex"], "2024-04-10")
-    def test_a_day_outside_the_week_is_no_day(self): self.assertEqual(entries(NEW.replace("10/04/2024", "10/07/2024"), "2024-04-12"), [])
+    def test_a_day_outside_the_week_is_no_day(self): self.assertEqual(entries(NEW.replace("10/04/2024", "10/07/2024"), "2024-04-12")[:-1], [])
     def test_a_bad_row_costs_only_itself(self):
         t = "S/N Security Ex-Div Date Last Close Price Dividend Bonus Ex-Div Price 1 ORIBA PLC 03/06/2026 ₦5.00 ₦1.00 NIL ₦1.55.75 4 ZENDA PLC 04/06/2026 ₦570.00 ₦7.20 NIL ₦562.80 5 KOLA PLC 04/06/2026 N17.90 N1.10 NIL N16:80 6 11 Plc 05/06/2026 N195.10 N8.25 - N186.85 Company Open Close 1 TAMBI PLC 47.85 76.90 29.05"
-        self.assertEqual([(e["name"], e["amount"]) for e in entries(t, "2026-06-05")], [("ZENDA PLC", 7.2), ("KOLA PLC", 1.1), ("11 Plc", 8.25)])
+        self.assertEqual([(e["name"], e["amount"]) for e in entries(t, "2026-06-05") if not e.get("doubtful")], [("ZENDA PLC", 7.2), ("KOLA PLC", 1.1), ("11 Plc", 8.25)])
     def test_last_year_left_in_the_form(self): self.assertEqual(entries("S/N Security Closure Date Last Close Price Dividend Bonus Ex-div Price 1 Oriba Plc 25/04/2024 N18.85 N1.00 NIL N17.85", "2025-04-25")[0]["ex"], "2025-04-25")
     def test_dividend_printed_before_the_close(self): self.assertEqual((marked_down("N0.50 N9.20 N8.70"), marked_down("N9.20 N0.50 N8.70"), marked_down("N9.20 N0.50 N8.90"), marked_down("N3.95 N0.07 1 for 3 N2.91")), (0.5, 0.5, 0, 0.07))
     def test_a_file_named_after_the_wrong_year(self):
         t = "1 Oriba Plc 08/06/2022 2 Zenda Plc 10/06/2022"; self.assertEqual((week_of("Week Ended 10-06-2021.pdf", t), week_of("Week Ended 10-06-2022.pdf", t), week_of("Week Ended 10-06-2021.pdf", "")), ("2022-06-10", "2022-06-10", "2021-06-10"))
+    def test_misspelt_names(self):
+        from collector.share_actions import issuer
+        self.assertEqual([company(n, issuer) for n in ("Guiness Nigeria Plc", "GRIEF NIGERIA PLC", "Nestles Nigeria Plc", "Zzyzx Foods Plc")], ["GUINNESS", "VANLEER", "NESTLE", ""])
+    def test_notice_passed_on(self):
+        t = "ORIBA PLC: Closure of Register – Year Ended 31st March, 2014 - Proposed Dividend 60 kobo, Proposed Bonus 1 for 4, Closure Date 19th - 22nd September, 2014, AGM Date 25th September, 2014, Payment Date 6th October, 2014, AGM Venue: 12; ZENDA PLC Closure of Register Year Ended 31 December 2020 Proposed Dividend: ₦3.60 Proposed Bonus: NIL Qualification Date: 9/17/2014 AGM Date: 10/27/2014 Payment Date: 10/28/2014 Closure of Register Date: 9/18/2014"
+        self.assertEqual([(a["name"], a["amount"], a["qualification"], a["closure"], a["payment"]) for a in announcements(t, "2014-08-29")], [("ORIBA PLC", 0.6, "", "2014-09-19", "2014-10-06"), ("ZENDA PLC", 3.6, "2014-09-17", "2014-09-18", "2014-10-28")])
+    def test_notice_without_a_unit_is_not_read(self): self.assertEqual(announcements("ORIBA PLC: Closure of Register - Proposed Dividend 60, Closure Date 19th September, 2014", "2014-08-29"), [])
     def test_sentence(self): self.assertEqual(say(entries("The price of Oriba Plc was adjusted on the 10th of April, 2018 for a dividend of N0.65 as declared by the board of directors. The last close price was N11.85, hence the ex-div price N11.20.", "2018-04-13")), [("Oriba Plc", "2018-04-10", 0.65, "")])
     def test_no_table(self): self.assertEqual(entries("ORIBA PLC: Proposed Dividend N0.20, Closure Date 10/04/2024", "2024-04-12"), [])
 
@@ -125,6 +135,80 @@ class TwoPapers(unittest.TestCase):
         r, _ = complete([self.half()], [self.paper(a=0.1, q="2023-05-30")]); self.assertEqual((r[0]["qualification_date"], r[0]["payment_date"], r[0]["use"]), ("2023-05-30", "2023-06-20", "entitlement"))
     def test_a_stated_day_is_never_moved(self): r, _ = complete([self.half(qualification_from="stated", proof="one_document")], [self.paper(a=0.1, q="2023-05-30")]); self.assertEqual(r[0]["qualification_date"], "2023-05-31")
     def test_a_doubtful_day_completes_nothing(self): self.assertEqual(self.one(self.half(), self.paper(warn=["qualification_date: misprint"])), ("", "estimate"))
+
+
+
+class Words(unittest.TestCase):
+    Q = "2024-06-03"
+    def test_raised_letters_of_a_scan(self):
+        from collector.historic_build import unsmudged
+        for t, want in (('Monday July 29" 2019', "Monday July 29 2019"), ("On 10* of June", "On 10 of June"), ("the 19° day of June", "the 19 day of June"), ("3'4 June 2019", "3 June 2019"), ("N0.50 * 2019", "N0.50 * 2019"), ("46% August", "46% August")): self.assertEqual(unsmudged(t), want)
+    def test_the_year_left_out(self): self.assertEqual(paid_on(["Qualification Date 3 June 2024 Payment Date On 10* of June dividends will be paid electronically"], self.Q), "2024-06-10")
+    def test_the_year_left_out_elsewhere_is_no_day(self): self.assertEqual(paid_on(["dividend warrants were discussed on 10 June and will be posted later"], self.Q), "")
+    def test_letter_for_zero(self):
+        from collector.historic_build import amount_in
+        self.assertEqual(amount_in(["A Final Dividend of NO.65 for every ordinary share of 50 kobo (bringing the dividend to NO.85 per share)"]), (0.65, "NGN"))
+        self.assertEqual(amount_in(["A Final Dividend of NO.25K per NO.50K ordinary share"]), (0.25, "NGN"))
+        for t in ("the dividend of No. 65 Marina", "RC NO.65 per share", "Dividend of NO.20 per share. Dividend of NO.30 per share"): self.assertEqual(amount_in([t]), (0.0, ""))
+    def test_cents(self):
+        from collector.historic_build import amount_in
+        self.assertEqual(amount_in(["Proposed Dividend US 0.2 cents Proposed Bonus Nil"]), (0.002, "USD")); self.assertEqual(amount_in(["earnings of US 0.2 cents"]), (0.0, ""))
+    def test_the_papers_own_label(self):
+        from collector.historic_build import labelled
+        self.assertEqual(labelled(["closed to Friday, the 17 day of May 2024. Qualification Date [Friday, 10° day of May 2024 On"], "2024-04-15"), "2024-05-10")
+        self.assertEqual(labelled(["Qualification Date 10 May 2024. Qualification Date 13 May 2024"], "2024-04-15"), ""); self.assertEqual(labelled(["Qualification Date 10 May 2022"], "2024-04-15"), "")
+
+
+class Replaced(unittest.TestCase):
+    def go(self, second="312_ZENDA_PLC.pdf", day="2031-05-02", filed="2031-04-01", amount=0.3, n="311"):
+        from collector.historic_build import replaced
+        x = lambda t, q, f, a: dict(ticker="ZENDA", source_title=t, filed=f, qualification_date=q, payment_date="2031-05-20", dividend_per_share=a, currency="NGN"); return replaced({"a": x(n + "_ZENDA_PLC.pdf", "2031-04-21", "2031-04-01", 0.3), "b": x(second, day, filed, amount)})
+    def test_corrected_within_the_day(self): self.assertEqual(self.go(), {"a"}); self.assertEqual(self.go(n="315"), {"b"})
+    def test_nothing_else_replaces(self):
+        for k in (dict(second="312_ZENDA_AGM.pdf"), dict(filed="2031-04-02"), dict(amount=0.2), dict(day="2031-04-21"), dict(second="ZENDA_PLC.pdf")): self.assertEqual(self.go(**k), set())
+
+
+class LastWord(unittest.TestCase):
+    def go(self, *days, filed=("2031-04-01", "2031-04-20", "2031-04-28")):
+        from collector.historic_build import last_word
+        return last_word({"documents": ["0", "1", "2"]}, {str(i): dict(source_title=f"{i}_Z.pdf", filed=f, payment_date=d, qualification_date="2031-05-02", dividend_per_share=0.3) for i, (d, f) in enumerate(zip(days, filed))})
+    def test_two_later_papers_agree(self): self.assertEqual(self.go("2031-05-20", "2031-05-27", "2031-05-27"), "2031-05-27")
+    def test_one_later_paper_is_not_enough(self): self.assertEqual(self.go("2031-05-20", "2031-05-20", "2031-05-27"), ""); self.assertEqual(self.go("2031-05-27", "2031-05-20", "2031-05-27"), "")
+    def test_written_after_the_payment(self): self.assertEqual(self.go("2031-05-20", "2031-05-27", "2031-05-27", filed=("2031-04-01", "2031-05-28", "2031-05-29")), "")
+
+
+class Joining(unittest.TestCase):
+    R = dict(ticker="ZENDA", dividend_per_share="0.3", currency="NGN", dividend_type="final", qualification_date="2018-05-04", qualification_from="stated", payment_date="", filed="2018-04-01", proof="one_document", documents=1, note="", source_url="http://x/1_Z.pdf", use="", status="", tax="")
+    W = dict(ticker="ZENDA", dividend_per_share="0.3", dividend_type="final", qualification_date="2018-05-04", payment_date="", first_seen="2018-05-11", doubtful="", source_url="u")
+    N = dict(ticker="ZENDA", dividend_per_share="0.3", dividend_type="final", qualification_date="2018-05-04", stated="yes", payment_date="2018-05-30", first_seen="2018-04-06", source_url="u")
+    def weekly(self, r={}, w={}, held=()):
+        from collector.historic_merge import add_weekly
+        return add_weekly([{**self.R, **r}], [{**self.W, **w}], held)[0]
+    def test_a_day_after_the_share_went_ex_cannot_qualify(self): r = self.weekly(dict(qualification_date="2018-05-10"))[0]; self.assertEqual((r["qualification_date"], r["use"]), ("2018-05-04", "estimate"))
+    def test_two_papers_keep_their_day(self): self.assertEqual(self.weekly(dict(qualification_date="2018-05-10", proof="two_documents"))[0]["qualification_date"], "2018-05-10")
+    def test_a_day_before_it_stays(self): self.assertEqual(self.weekly(dict(qualification_date="2018-04-27"))[0]["qualification_date"], "2018-04-27")
+    def test_payment_day_comes_with_the_day(self): self.assertEqual(self.weekly(dict(qualification_date=""), dict(payment_date="2018-05-30"))[0]["payment_date"], "2018-05-30")
+    def test_a_dollar_dividend_gets_the_day_only(self): r = self.weekly(dict(currency="USD", dividend_per_share="0.04", qualification_date=""), dict(dividend_per_share="14.4")); self.assertEqual([(x["dividend_per_share"], x["qualification_date"], x["use"]) for x in r], [("0.04", "2018-05-04", "estimate")])
+    def test_listed_again_in_naira_is_not_a_second_dividend(self):
+        from collector.historic_merge import add_weekly
+        usd = {**self.R, "currency": "USD", "dividend_per_share": "0.04", "qualification_date": "", "payment_date": "2018-05-30"}; ngn = {**self.R, "proof": "exchange_list", "dividend_per_share": "14.4"}
+        self.assertEqual([(r["currency"], r["qualification_date"]) for r in add_weekly([usd, ngn], [])[0]], [("USD", "2018-05-04")]); r = add_weekly([usd, {**ngn, "qualification_date": "2016-05-04"}], [])[0]; self.assertEqual(len(r), 2); self.assertIn("another currency", r[0]["note"])
+    def test_doubtful_row_needs_a_paper(self):
+        w = dict(doubtful="yes", ticker="ORIBA", dividend_per_share="0.075"); h = dict(ticker="ORIBA", dividend_per_share=0.075, currency="NGN", qualification_date="2018-05-04", payment_date="2018-05-30", unverified=["dividend_per_share: a fraction of a kobo (7.5 kobo)"], source_url="http://x/2_O.pdf")
+        self.assertEqual(len(self.weekly(w=w)), 1); self.assertEqual(len(self.weekly(w=w, held=[{**h, "dividend_per_share": 0.08}])), 1); self.assertEqual([r["payment_date"] for r in self.weekly(w=w, held=[h]) if r["ticker"] == "ORIBA"], ["2018-05-30"])
+    def notices(self, r={}, x={}):
+        from collector.historic_merge import add_notices
+        return add_notices([{**self.R, **r}], [{**self.N, **x}])[0]
+    def test_an_early_notice_fills_a_gap_and_says_so(self): r = self.notices()[0]; self.assertEqual((r["payment_date"], r["note"]), ("2018-05-30", "payment day as first announced"))
+    def test_it_never_overrules(self): self.assertEqual(self.notices(dict(payment_date="2018-06-08"))[0]["payment_date"], "2018-06-08"); self.assertEqual(self.notices(dict(note="official documents disagree"))[0]["payment_date"], "")
+    def test_another_amount_adds_nothing(self): self.assertEqual(len(self.notices(x=dict(dividend_per_share="0.4"))), 1)
+    def test_alone_it_is_a_proposal(self): self.assertEqual([r["use"] for r in self.notices(x=dict(ticker="ORIBA")) if r["ticker"] == "ORIBA"], ["proposal"])
+
+
+class Holidays(unittest.TestCase):
+    def test_a_holiday_at_the_weekend_is_given_on_monday(self):
+        from collector.historic_forms import before
+        self.assertEqual(before("2017-01-03"), "2016-12-30"); self.assertEqual(before("2016-05-31"), "2016-05-27"); self.assertEqual(before("2018-07-03"), "2018-07-02")
 
 
 if __name__ == "__main__": unittest.main()

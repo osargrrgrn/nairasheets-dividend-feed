@@ -62,6 +62,9 @@ def easter(y):
     return date(y, (d + e - 7 * m + 114) // 31, (d + e - 7 * m + 114) % 31 + 1)
 def holiday(d):
     """Nigerian public holidays whose day is known in advance. Muslim holidays and days off declared at short notice are not here: an inferred day stays an estimate."""
+    fixed = lambda x: (x.month, x.day) in {(1, 1), (5, 1), (10, 1), (12, 25), (12, 26), (5, 29) if x.year < 2019 else (6, 12)}
+    # A holiday that falls on a weekend is given on the next working day: Monday, or Tuesday after the two days of Christmas.
+    if d.weekday() == 0 and any(fixed(d - timedelta(n)) for n in (1, 2)) or d.weekday() == 1 and (d.month, d.day) in {(12, 27), (12, 28)} and fixed(d - timedelta(2)) and fixed(d - timedelta(1 if d.day == 27 else 3)): return True
     e = easter(d.year); return (d.month, d.day) in {(1, 1), (5, 1), (10, 1), (12, 25), (12, 26), (5, 29) if d.year < 2019 else (6, 12)} or d in (e - timedelta(2), e + timedelta(1))
 def before(day):
     """The trading day before the register closed, as far as fixed holidays and weekends tell."""
