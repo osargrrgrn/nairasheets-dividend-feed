@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 STATES = ("verified", "exchange", "proposed", "unresolved", "no_dividend", "list_silent", "missing")
 PAPER = {"one_document", "two_documents", "notice_and_form", "payment_open", "form_and_list", "paper_and_list", "amount_only"}
 EXCHANGE = {"exchange_list", "weekly_report"}
-BLACKOUT = 75      # days without a single change in any company's line: there was no list
+BLACKOUT = 75      # days without a single change in any company's line: no list, or lists whose dividend columns nobody kept up (all of 2019)
 
 
 def misfiled(marks):
@@ -55,7 +55,7 @@ def listed(names, marks, year, wrong=frozenset()):
 
 
 def blackouts(marks):
-    """[(last day before, first day after)]: the stretches without any list."""
+    """[(last day before, first day after)]: the stretches in which no list, or no list with a dividend column kept up, was printed."""
     days = sorted({s[0] for v in marks.values() for s in v}); return [(a, b) for a, b in zip(days, days[1:]) if (date.fromisoformat(b) - date.fromisoformat(a)).days > BLACKOUT]
 
 
@@ -118,7 +118,7 @@ def main():
         with open(out / name, "w", newline="") as f: w = csv.DictWriter(f, list(data[0])); w.writeheader(); w.writerows(data)
     print("#", *table[0], sep="\t")
     for t in table: print(*t.values(), sep="\t")
-    print("misfiled sheets", sorted(wrong)); print("no lists between", dark); print("false silence", sorted(tested.items()))
+    print("misfiled sheets", sorted(wrong)); print("dividend columns not kept up between", dark); print("false silence", sorted(tested.items()))
 
 
 if __name__ == "__main__": main()
