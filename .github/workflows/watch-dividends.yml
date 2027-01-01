@@ -1,6 +1,6 @@
 name: Watch dividend collection
 
-# Tells the owner, by one GitHub issue, when no real dividend collection finished for 12 hours. It reads GitHub's own record of the runs; skipped attempts never count. It cannot change the feed.
+# Tells the owner, by one GitHub issue, when no real dividend collection finished for 26 hours. It reads GitHub's own record of the runs; skipped attempts never count. It cannot change the feed.
 on:
   workflow_dispatch:
   schedule:

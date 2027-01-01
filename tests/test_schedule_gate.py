@@ -2,7 +2,9 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from collector.schedule_gate import decide, go, last_real, late, proof, real_end
+import pytest
+
+from collector.schedule_gate import FRESH, LATE, decide, go, last_real, late, proof, real_end
 
 NOW = datetime(2031, 5, 1, 12, tzinfo=timezone.utc)
 ago = lambda h: (NOW - timedelta(hours=h)).isoformat().replace("+00:00", "Z")
@@ -19,7 +21,19 @@ def test_the_end_counts_and_not_the_start(): assert real_end(job("success", 2)) 
 def test_four_hours(): assert [go(NOW - timedelta(hours=h), NOW) for h in (1, 3.99, 4, 9)] == [False, False, True, True]
 def test_nothing_known_means_collect(): assert go(None, NOW)
 def test_by_hand_always_collects(): assert go(NOW, NOW, force=True)
-def test_twelve_hours(): assert [late(x, NOW) for x in (NOW - timedelta(hours=11.9), NOW - timedelta(hours=12.1), None)] == [False, True, True]
+@pytest.mark.parametrize("age, is_late", [
+    (timedelta(hours=12, minutes=1), False), (timedelta(hours=24), False),                  # the old limit, and a whole day: no warning
+    (timedelta(hours=26) - timedelta(seconds=1), False), (timedelta(hours=26), False), (timedelta(hours=26) + timedelta(seconds=1), True), (timedelta(hours=40), True)])
+def test_the_warning_starts_after_26_hours(age, is_late):
+    assert LATE == timedelta(hours=26) and late(NOW - age, NOW) is is_late
+    assert decide(late(NOW - age, NOW), None) == ("open" if is_late else "none")            # one issue is opened, only past the limit
+    assert decide(late(NOW - age, NOW), {"number": 1}) == ("none" if is_late else "close")  # and an open one closes by itself
+def test_no_collection_at_all_is_late(): assert late(None, NOW)
+def test_the_warning_did_not_change_when_to_collect():
+    assert FRESH == timedelta(hours=4) and 'cron: "43 */2 * * *"' in Path(".github/workflows/update-dividends.yml").read_text()
+@pytest.mark.parametrize("where", ["collector/schedule_gate.py", ".github/workflows/watch-dividends.yml"])
+def test_the_words_give_the_same_limit(where):
+    t = Path(where).read_text(); assert "26 hours" in t and "12 hours" not in t and "twelve hours" not in t
 def test_one_issue_only(): assert [decide(True, None), decide(True, {"number": 1}), decide(False, {"number": 1}), decide(False, None)] == ["open", "none", "close", "none"]
 def test_a_day_of_dropped_starts():      # every second planned start is lost: still a collection at least every eight hours
     t, last_, ends = NOW, NOW - timedelta(hours=4), []
