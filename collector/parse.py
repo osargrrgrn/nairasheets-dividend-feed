@@ -429,7 +429,20 @@ def infer_dividend_type(text: str)->str:
 def extract_labeled_date(label: str,text: str)->str:
     return first_date([rf"{label}\s*[:\-]?\s*(?:is|of|on)?\s*(?:or\s+before\s+)?{DATE_TOKEN}",rf"{label}[^.]{{0,80}}?(?:will\s+be|shall\s+be|is)\s+{DATE_TOKEN}"],text)
 
+_SHUT_ON=rf"(?:register|books?)\b[^.;]{{0,90}}?\bclosed\s+(?:from|on)\s+(?:the\s+)?{DATE_TOKEN}"
+_HELD_ON=(rf"(?:register\s+of|registered\s+(?:in|on|as)|names?\s+(?:are\s+|were\s+)?(?:registered|appear))[^.]{{0,160}}?close\s+of\s+business\s*(?:on|as\s+at|as\s+of)?\s+(?:the\s+)?{DATE_TOKEN}",
+          rf"qualification\s+date\W{{0,6}}close\s+of\s+business\s+(?:on|of)\s+(?:the\s+)?{DATE_TOKEN}")
 def extract_qualification_date(text: str)->str:
+    """The last day on which a holder must be registered. Nobody can be registered on a day the books are shut: where the day read is the day the closing begins, and the paper names one single day at whose close of business holders must be registered, a few days before, that one is meant.
+    (A table of dates printed with the day in front of its label, "20 November Qualification date 21 November Register close date", reads one line too low.)"""
+    day=_read_qualification_date(text)
+    if not day or day not in _all_dates(_SHUT_ON,text):return day
+    held={d for p in _HELD_ON for d in _all_dates(p,text)}
+    if len(held)!=1:return day
+    other=held.pop(); gap=(datetime.fromisoformat(day)-datetime.fromisoformat(other)).days
+    return other if 1<=gap<=7 else day
+
+def _read_qualification_date(text: str)->str:
     explicit=extract_labeled_date(r"(?:qualification\s+date|record\s+date)",text)
     if explicit:return explicit
     text=re.sub(r"(?i)\b((?:mon|tues|wednes|thurs|fri|satur|sun)day)\s*\.\s*(?=\d|[a-z]+\s+\d)",r"\1, ",text)
