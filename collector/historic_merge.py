@@ -147,6 +147,36 @@ def add_weekly(rows, weekly):
     return sorted(rows, key=lambda r: (r["ticker"], when(r))), notes
 
 
+def complete(rows, papers):
+    """One dividend, its facts in two papers: the resolution has the amount, the notice of the meeting has the days. The qualification day says which dividend a paper is about, so a paper of the same company that states
+    that very day completes the record. It may be silent on the amount; a paper with another amount is about something else.
+        payment day          missing so far, and every such paper that gives one gives the same, or the last one filed (before that day) is the notice of the meeting, which is the later word
+        qualification day    worked out from the exchange's list so far, and stated by the company in such a paper, when a company paper also states the amount"""
+    from .historic_build import MEETING
+    notes = Counter(); by = {}
+    for p in papers:
+        if not any(u.startswith("qualification_date") for u in p["unverified"] or []): by.setdefault((p["ticker"], p["qualification_date"]), []).append(p)
+    def about(p, r):
+        """Does the paper speak of this amount, or of none? A notice of an ordinary and a special dividend names both, and the exchange lists their sum."""
+        a, x = float(p["dividend_per_share"] or 0), float(r["dividend_per_share"]); several = next((u for u in p["unverified"] or [] if u.startswith("dividend_per_share: competing amounts")), "")
+        parts = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", several)]
+        return p["currency"] == r["currency"] and (not a or abs(a - x) < 1e-6 or len(parts) == 2 and abs(sum(parts) - x) < 1e-6)
+    for r in rows:
+        if not r["qualification_date"] or r["proof"] in ("proposed_form", "disputed"): continue
+        ps = [p for p in by.get((r["ticker"], r["qualification_date"]), []) if about(p, r)]
+        if not ps and r["qualification_from"] == "derived":      # the day worked out from the exchange's list can miss by a holiday; the day the company states for this amount is the day
+            near = [p for (t, q), g in by.items() if t == r["ticker"] and gap(q, r["qualification_date"]) <= 4 for p in g if about(p, r)]
+            if len({p["qualification_date"] for p in near}) == 1 and any(float(p["dividend_per_share"] or 0) for p in near): ps = near; r["qualification_date"] = near[0]["qualification_date"]; notes["day corrected to the company's"] += 1
+        if not ps: continue
+        pay = sorted((p for p in ps if p["payment_date"] and not any(u.startswith("payment_date") for u in p["unverified"] or []) and 0 <= (date.fromisoformat(p["payment_date"]) - date.fromisoformat(r["qualification_date"])).days <= 300), key=lambda p: p["filed"])
+        days = {p["payment_date"] for p in pay}
+        if not r["payment_date"] and pay and (len(days) == 1 or MEETING.search(pay[-1]["source_title"]) and pay[-1]["filed"] <= pay[-1]["payment_date"] and len(days) == 2):
+            r["payment_date"] = pay[-1]["payment_date"]; notes["payment day"] += 1; r["note"] = "; ".join(x for x in (r["note"], "payment day from " + pay[-1]["source_url"]) if x)
+        if r["qualification_from"] == "derived" and r["proof"] in ("amount_only", "paper_and_list", "form_and_list"): r["qualification_from"] = "stated"; r["proof"] = "two_documents"; r["documents"] = int(r["documents"] or 1) + 1; notes["qualification day"] += 1
+    for r in rows: r["use"] = use(r)
+    return rows, notes
+
+
 def another_company(rows, issuer):
     """The very same amount, qualification day and payment day under two companies is one dividend: a registrar or a manager files papers for others. It belongs to the company the paper's title names.
     Where the titles settle nothing, both stay. Small round amounts can coincide, so only amounts with more than two decimals, or with a title naming the other company, count."""
@@ -197,7 +227,7 @@ def main():
     out = Path(sys.argv[1]); read = lambda n: list(csv.DictReader(open(out / n)))
     rows, notes = merge(read("historical_dividends.csv"), read("dividend_forms.csv"))
     if (out / "list_dividends.csv").exists(): rows, more = add_lists(rows, read("list_dividends.csv"), "2024-01-01", json.load(open(out / "historical_held.json")) if (out / "historical_held.json").exists() else ()); print("lists", dict(more))
-    if (out / "weekly_dividends.csv").exists(): rows, more = add_weekly(rows, read("weekly_dividends.csv")); print("weekly lists", dict(more)); rows, more = against_exchange(rows, read("list_dividends.csv"), read("weekly_dividends.csv")); print("exchange lists check", dict(more))
+    if (out / "weekly_dividends.csv").exists(): rows, more = add_weekly(rows, read("weekly_dividends.csv")); print("weekly lists", dict(more)); rows, more = complete(rows, json.load(open(out / "papers.json"))); print("sister papers", dict(more)); rows, more = against_exchange(rows, read("list_dividends.csv"), read("weekly_dividends.csv")); print("exchange lists check", dict(more))
     from .share_actions import issuer
     rows, n = another_company(rows, issuer); print("under another company's name, left out", n)
     with open(out / "historical_all.csv", "w", newline="") as f: w = csv.DictWriter(f, list(rows[0])); w.writeheader(); w.writerows(rows)

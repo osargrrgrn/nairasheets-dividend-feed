@@ -52,6 +52,26 @@ def funds_paper(title, ticker):
     return bool(FUND.search(title.replace("_", " ")) and not FUND.search(NAMES.get(ticker, "")) and not re.search(r"(?i)REIT|TRUST|INFRASTRUCTURE", NAMES.get(ticker, "")))
 
 
+_MON = {m: i + 1 for i, m in enumerate("january february march april may june july august september october november december".split())}
+_DATE = r"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+(?:the\s+)?)?(?:(?P<d%s>\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:day\s+of\s+|of\s+)?(?P<m%s>" + "|".join(_MON) + r")(?:\s+\d{1,2})?|(?P<n%s>" + "|".join(_MON) + r")\s+(?P<e%s>\d{1,2})(?:st|nd|rd|th)?)\s*,?\s*(?P<y%s>20\d\d)"
+_PAY = re.compile(r"(?i)(?:\b(?:paid|payable|posted|dispatched|despatched|credited|mailed)\b(?:(?!\bregister|\bclos|\bqualif|\bheld\b|\bmeeting\b|[.;]).){0,60}?\bon\s+(?:or\s+(?:before|after|about)\s+)?(?:the\s+)?" + _DATE.replace("%s", "1") + r")|(?:\bon\s+(?:the\s+)?" + _DATE.replace("%s", "2") + r"\s*,?\s*(?:the\s+|a\s+|final\s+|interim\s+)*dividends?\s+(?:will|shall)\s+be\s+(?:paid|posted|credited))")
+_OTHERS = re.compile(r"(?i)\bG[DO]Rs?\b|deposit[ao]ry\s+(?:receipt|interest)|preference\s+share|\bnotes?\s*holders|bond\s*holders")      # a paper can give these holders another day
+_UNREAD = re.compile(r"(?i)\b(?:paid|payable|posted|dispatched|despatched|credited|mailed)\b[^.;]{0,40}?\bon\s+(?:the\s+)?\S{1,6}\s+(?:day\s+)?(?:of\s+)?(?:" + "|".join(_MON) + r")\b")
+def paid_on(words, after):
+    """The payment day in a paper's own sentence about paying the dividend ("warrants will be posted on the 12th September, 2024", "be paid on July 1 2021"). Only when the sentences name one single day, and it comes after the qualification day."""
+    days = set()
+    for w in words:
+        t = re.sub(r"\s+", " ", w)
+        got = [m.span() for m in _PAY.finditer(t)]
+        if any(not any(a < u.end() and u.start() < b for a, b in got) and re.search(r"(?i)dividend|warrant", t[max(0, u.start() - 120):u.end()]) for u in _UNREAD.finditer(t)): return ""      # a payment sentence whose day a scan spoilt
+        for m in _PAY.finditer(t):
+            if _OTHERS.search(t[max(0, m.start() - 70):m.end()]) or not re.search(r"(?i)dividend|warrant", t[max(0, m.start() - 260):m.end() + 40]): continue
+            g = m.groupdict(); k = "1" if g["y1"] else "2"
+            try: days.add(date(int(g["y" + k]), _MON[(g["m" + k] or g["n" + k]).lower()], int(g["d" + k] or g["e" + k])).isoformat())
+            except ValueError: pass
+    day = days.pop() if len(days) == 1 else ""; return day if day and after and 0 <= (date.fromisoformat(day) - date.fromisoformat(after)).days <= 300 else ""
+
+
 def readings(folder):
     """The assembler's records, one per paper. The company is the one the paper itself names; a paper that names none is left out and counted."""
     out, nameless = {}, []
@@ -65,6 +85,9 @@ def readings(folder):
         if period_end_not_register_day(d["qualification_date"] or "", (r.get("said") or []) + (r.get("tax") or [])): d["qualification_date"] = ""; d["unverified"] = [w for w in d.get("unverified") or [] if not w.startswith("qualification_date")]
         for k in ("qualification_date", "payment_date", "closure_date"):
             if too_old(d[k], r["filed"]): d[k] = ""
+        if d["qualification_date"] and not d["payment_date"]:
+            day = paid_on((r.get("said") or []) + (r.get("tax") or []), d["qualification_date"])
+            if day: d["payment_date"] = day; d["unverified"] = [w for w in d.get("unverified") or [] if not w.startswith("payment_date")]
         out[r["url"]] = d
     return out, nameless
 
@@ -176,6 +199,7 @@ def main():
     print("tax", Counter(r["tax"] for r in rows))
     rows.sort(key=lambda r: (r["ticker"], r["qualification_date"] or r["payment_date"] or r["filed"]))
     with open(out / "historical_dividends.csv", "w", newline="", encoding="utf-8") as f: w = csv.DictWriter(f, FIELDS); w.writeheader(); w.writerows(rows)
+    json.dump([{k: p.get(k, "") for k in ("ticker", "dividend_per_share", "currency", "qualification_date", "payment_date", "filed", "source_url", "source_title", "unverified")} for p in papers if p["qualification_date"]], open(out / "papers.json", "w"), indent=0, ensure_ascii=False)
     json.dump(held, open(out / "historical_held.json", "w"), indent=0, default=str, ensure_ascii=False)
     print("papers", len(docs), "nameless with an amount", len(nameless), "dividends", len(rows), "held", len(held)); print(Counter(r["proof"] for r in rows))
     print("by year", sorted(Counter((r["qualification_date"] or r["payment_date"] or r["filed"])[:4] for r in rows).items()))

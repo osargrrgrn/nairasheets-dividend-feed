@@ -1,7 +1,7 @@
 """The exchange's weekly market reports, and papers held against them. Invented companies and amounts."""
 import unittest
-from collector.historic_build import funds_paper
-from collector.historic_merge import add_weekly, against_exchange, another_company
+from collector.historic_build import funds_paper, paid_on
+from collector.historic_merge import add_weekly, against_exchange, another_company, complete
 from collector.historic_weekly import entries
 from collector.sharepoint_index import _tier
 
@@ -56,6 +56,35 @@ class Titles(unittest.TestCase):
     def test_not_opened(self):
         for t in ("CHANGE_OF_NAME", "APPOINTMENT_OF_DIRECTOR", "INSIDER_DEALING", "NOTICE_OF_BOARD_MEETING", "SUSTAINABILITY_REPORT", "CREDIT_RATING"): self.assertIsNone(_tier(self.T % t), t)
     def test_explicit_titles_still_come_first(self): self.assertEqual((_tier(self.T % "FINAL_DIVIDEND"), _tier(self.T % "ORIBA_PLC")), (0, 1))
+
+
+class PaidOn(unittest.TestCase):
+    Q = "2024-08-29"
+    def test_sentences(self):
+        for t in ("If the dividend is approved, dividend warrants will be posted on the 12th September, 2024 to all shareholders", "that the dividend be paid on September 12 2024 to all shareholders", "On Thursday 12th September 2024, dividends will be paid electronically"): self.assertEqual(paid_on([t], self.Q), "2024-09-12", t)
+    def test_holders_of_certificates_abroad_have_their_own_day(self): self.assertEqual(paid_on(["Interim dividend. Note that GDR holders will be paid on 12 September 2024"], self.Q), "")
+    def test_a_spoilt_day_beside_a_clear_one(self): self.assertEqual(paid_on(["Dividend warrants will be posted on the 5% day of September, 2024. Agents will be paid on 12th day of September, 2024"], self.Q), "")
+    def test_two_days_are_no_day(self): self.assertEqual(paid_on(["dividend paid on 12 September 2024", "dividend paid on 19 September 2024"], self.Q), "")
+    def test_other_days_are_not_payment(self):
+        for t in ("dividend will be paid to shareholders on the register on 29 August 2024", "The dividend, if approved at the meeting on 12 September 2024", "salaries were paid on 12 September 2024", "dividend paid on 12 September 2022"): self.assertEqual(paid_on([t], self.Q), "", t)
+
+
+class TwoPapers(unittest.TestCase):
+    def paper(self, a=0.0, p="2023-06-20", title="NOTICE OF ANNUAL GENERAL MEETING", filed="2023-05-10", q="2023-05-31", t="ORIBA", warn=()): return dict(ticker=t, dividend_per_share=a, currency="NGN", qualification_date=q, payment_date=p, filed=filed, source_url="https://x/n.pdf", source_title=title, unverified=list(warn))
+    def one(self, r, *ps): rows, _ = complete([r], list(ps)); return rows[0]["payment_date"], rows[0]["use"]
+    def half(self, **k): return row("ORIBA", "0.1", pay="", proof="amount_only", frm="derived") | k
+    def test_resolution_and_notice(self): self.assertEqual(self.one(self.half(), self.paper()), ("2023-06-20", "entitlement"))
+    def test_another_day_is_another_dividend(self): self.assertEqual(self.one(self.half(), self.paper(q="2023-05-30")), ("", "estimate"))
+    def test_another_amount_is_another_dividend(self): self.assertEqual(self.one(self.half(), self.paper(a=0.3)), ("", "estimate"))
+    def test_another_company(self): self.assertEqual(self.one(self.half(), self.paper(t="ZENDA")), ("", "estimate"))
+    def test_two_payment_days_settle_nothing(self): self.assertEqual(self.one(self.half(), self.paper(title="CORPORATE ACTION"), self.paper(title="CORPORATE ACTION", p="2023-07-01")), ("", "entitlement"))
+    def test_an_amount_only_the_exchange_knows_stays_an_estimate(self): self.assertEqual(self.one(self.half(proof="exchange_list"), self.paper()), ("2023-06-20", "estimate"))
+    def test_ordinary_and_special_add_up(self):
+        two = self.paper(a=0.65, warn=["dividend_per_share: competing amounts [0.65, 0.55]"]); self.assertEqual(self.one(self.half(dividend_per_share=1.2, proof="weekly_report"), two)[0], "2023-06-20"); self.assertEqual(self.one(self.half(dividend_per_share=1.3, proof="weekly_report"), two)[0], "")
+    def test_the_company_s_day_beats_the_one_worked_out(self):
+        r, _ = complete([self.half()], [self.paper(a=0.1, q="2023-05-30")]); self.assertEqual((r[0]["qualification_date"], r[0]["payment_date"], r[0]["use"]), ("2023-05-30", "2023-06-20", "entitlement"))
+    def test_a_stated_day_is_never_moved(self): r, _ = complete([self.half(qualification_from="stated", proof="one_document")], [self.paper(a=0.1, q="2023-05-30")]); self.assertEqual(r[0]["qualification_date"], "2023-05-31")
+    def test_a_doubtful_day_completes_nothing(self): self.assertEqual(self.one(self.half(), self.paper(warn=["qualification_date: misprint"])), ("", "estimate"))
 
 
 if __name__ == "__main__": unittest.main()
