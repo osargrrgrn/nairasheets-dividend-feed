@@ -55,17 +55,23 @@ def funds_paper(title, ticker):
 
 _MON = {m: i + 1 for i, m in enumerate("january february march april may june july august september october november december".split())}
 _DATE = r"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+(?:the\s+)?)?(?:(?P<d%s>\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:day\s+of\s+|of\s+)?(?P<m%s>" + "|".join(_MON) + r")(?:\s+\d{1,2})?|(?P<n%s>" + "|".join(_MON) + r")\s+(?P<e%s>\d{1,2})(?:st|nd|rd|th)?)\s*,?\s*(?P<y%s>20\d\d)"
-_PAY = re.compile(r"(?i)(?:\b(?:paid|payable|posted|dispatched|despatched|credited|mailed)\b(?:(?!\bregister|\bclos|\bqualif|\bheld\b|\bmeeting\b|[.;]).){0,60}?\bon\s+(?:or\s+(?:before|(?:shortly\s+)?after|about)\s+)?(?:the\s+)?" + _DATE.replace("%s", "1") + r")|(?:\bon\s+(?:the\s+)?" + _DATE.replace("%s", "2") + r"?\s*,?\s*(?:the\s+|a\s+|final\s+|interim\s+|special\s+)*dividends?\s+(?:will|shall)\s+be\s+(?:paid|posted|credited))")
+_PAY = re.compile(r"(?i)(?:\b(?:paid|payable|posted|dispatched|despatched|credited|mailed)\b(?:(?!\bregister|\bclos|\bqualif|\bheld\b|\bmeeting\b|[.;]).){0,60}?\bon\s+(?:or\s+(?:before|(?:shortly\s+)?after|about)\s+)?(?:the\s+)?" + _DATE.replace("%s", "1") + r")|(?:\bon\s+(?:the\s+)?" + _DATE.replace("%s", "2") + r"?\s*,?\s*(?:the\s+|a\s+|final\s+|interim\s+|special\s+)*dividends?\s+(?:will|shall)\s+be\s+(?:paid|posted|credited))"
+                  # "Payment of Final Dividend will be made on Monday, 23rd day of April, 2018"
+                  r"|(?:\bpayment\s+of\s+(?:the\s+|a\s+|proposed\s+|final\s+|interim\s+|special\s+)*dividends?\s+(?:will|shall)\s+(?:be\s+(?:made|effected)|commence)\s+on\s+(?:the\s+)?" + _DATE.replace("%s", "3") + r")")
+# a form with the day right behind its own label: "Payment Date: 17 May, 2018". Not where another label stands in front without a day of its own: there the days follow in a row and may be crossed.
+_PAY_LABEL = re.compile(r"(?i)(?<!qualification date )(?<!closure of register )\bpayment\s+date\b\W{0,6}(?:is\W{1,3})?(?:the\s+)?" + _DATE.replace("%s", "1"))
 _OTHERS = re.compile(r"(?i)\bG[DO]Rs?\b|deposit[ao]ry\s+(?:receipt|interest)|preference\s+share|\bnotes?\s*holders|bond\s*holders")      # a paper can give these holders another day
 _UNREAD = re.compile(r"(?i)\b(?:paid|payable|posted|dispatched|despatched|credited|mailed)\b[^.;]{0,40}?\bon\s+(?:the\s+)?\S{1,6}\s+(?:day\s+)?(?:of\s+)?(?:" + "|".join(_MON) + r")\b")
-_TH = re.compile(r"(?<![\d.])(\d{1,2})\s?[\"'“”‘’°*™ﬁ?%]{1,4}[\"'”’4]?(?=\s*,?\s*(?:day\s+|of\s+)*(?:" + "|".join(_MON) + r"|20\d\d)\b)", re.I)
+_TH = re.compile(r"(?<![\d.])(\d{1,2})(?:\s?[\"'“”‘’°*™ﬁ?%!»]{1,4}[\"'”’4]?|t)(?=\s*,?\s*(?:day\s+|of\s+)*(?:" + "|".join(_MON) + r"|20\d\d)\b)", re.I)
+_GLUED = re.compile(r"\b[lI|]on (?=(?:" + "|".join(_MON) + r")\b|\d)", re.I)      # the frame of a table read as a letter: "lon April 13, 2018"
 def unsmudged(t):
     """A scan turns the small raised "th" of "29th July" into quotation marks or a star. The digits are whole; only the mark goes. Where the digits themselves are spoilt nothing is changed."""
-    return _TH.sub(r"\1", re.sub(r"\s+", " ", t))
+    return _GLUED.sub("on ", _TH.sub(r"\1", re.sub(r"\s+", " ", t)))
 
 
 _LABEL = re.compile(r"(?i)\bqualification\s+date\b\W{0,6}(?:is\W{1,3}|:\s*)?[\[(]?\s*(?:the\s+)?" + _DATE.replace("%s", "1"))
 _CLOSE = re.compile(r"(?i)\bclose\s+of\s+business\s+(?:on|of)\s+(?:the\s+)?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day\W{1,3})?(?:the\s+)?" + _DATE.replace("%s", "1"))
+_SHUT = re.compile(r"(?i)\b(?:register|books?)\b[^.;]{0,80}?\bclosed\s+(?:from|on)\s+(?:the\s+)?(?:(?:mon|tues|wednes|thurs|fri)day\W{1,3})?(?:the\s+)?" + _DATE.replace("%s", "1").replace(r")\s*,?\s*(?P<y1>", r")(?:\s+to\s+(?:\w+day\W{1,3})?\d{1,2}\s+\w+)?\s*,?\s*(?P<y1>"))
 def labelled(words, filed):
     """The day the paper itself calls its qualification date, or the "close of business" on which a holder must be registered for the dividend, when it names one single day so, near the day it was filed. It is the company's own label: where the plain reading took another day from the page (the end of the closing, the payment), the label is right.
     Checked on 1,636 papers: the two agree on 1,622, and in the others the plain reading had taken a neighbour."""
@@ -79,6 +85,9 @@ def labelled(words, filed):
         return out
     label, close = named(_LABEL.finditer(t)), named(m for m in _CLOSE.finditer(t) if re.search(r"(?i)dividend", t[max(0, m.start() - 400):m.end() + 200]) and not re.search(r"(?i)bonus(?!\W{0,4}(?:nil|n/?a|none|not)\b)", t[max(0, m.start() - 160):m.start()]))
     days = label & close or (set() if label and close else label or close)      # a label and a closing sentence that disagree: one of them was spoilt by the scan
+    shut = named(_SHUT.finditer(t))
+    if label and close and not days and len(shut) == 1 and len(label) == 1:      # unless the books close on one of the two days: nobody can be registered on a day the books are shut, so the other one, before it, is meant
+        first = min(shut); days = {d for d in label | close if d < first}; days = days if len(days) == 1 and first in label | close else set()
     day = days.pop() if len(days) == 1 else ""; return day if day and filed and filed != BULK and -60 <= (date.fromisoformat(day) - date.fromisoformat(filed)).days <= 200 else ""
 
 
@@ -99,9 +108,14 @@ def paid_on(words, after):
         if any(not any(a < u.end() and u.start() < b for a, b in got) and re.search(r"(?i)dividend|warrant", t[max(0, u.start() - 120):u.end()]) for u in _UNREAD.finditer(t)): return ""      # a payment sentence whose day a scan spoilt
         for m in _PAY.finditer(t):
             if _OTHERS.search(t[max(0, m.start() - 70):m.end()]) or not re.search(r"(?i)dividend|warrant", t[max(0, m.start() - 260):m.end() + 40]): continue
-            g = m.groupdict(); k = "1" if g["y1"] else "2"
+            g = m.groupdict(); k = "1" if g["y1"] else "3" if g["y3"] else "2"
             try: days.add(date(int(g["y" + k] or after[:4]), _MON[(g["m" + k] or g["n" + k]).lower()], int(g["d" + k] or g["e" + k])).isoformat())
             except ValueError: pass
+    if not days and not any(_PAY.search(unsmudged(w)) for w in words):
+        for m in (m for w in words for m in _PAY_LABEL.finditer(unsmudged(w))):
+            try: days.add(date(int(m["y1"]), _MON[(m["m1"] or m["n1"]).lower()], int(m["d1"] or m["e1"])).isoformat())
+            except ValueError: return ""
+        days = {d for d in days if not after or d != after} if len(days) == 1 else set()      # the register day repeated under the wrong label proves nothing
     day = days.pop() if len(days) == 1 else ""; return day if day and after and 0 <= (date.fromisoformat(day) - date.fromisoformat(after)).days <= 300 else ""
 
 
@@ -119,6 +133,8 @@ def paid_before(words, amount, q):
     return bool(said and past) and all(any(a <= x <= b for a, b in past) for x in said)
 
 
+# a paper that looks back at the company's own earlier notice of the same meeting or payment is the later word, whatever its title says
+_LATER = re.compile(r"(?i)\b(?:meeting|a\.?g\.?m\.?)\b[^.;]{0,160}?\b(?:postponed|re-?scheduled|adjourned)\b|\b(?:given\s+the\s+previous\s+notice|as\s+previously\s+(?:notified|announced|advised|communicated)|earlier\s+(?:postponed|scheduled|announced|notified))\b")
 def readings(folder):
     """The assembler's records, one per paper. The company is the one the paper itself names; a paper that names none is left out and counted."""
     out, nameless = {}, []
@@ -128,7 +144,7 @@ def readings(folder):
             if d["dividend_per_share"] > 0: nameless.append(r)
             continue
         if funds_paper(r["name"], d["ticker"]): continue
-        base = dict.fromkeys(("company", "registrar", "announcement_date", "closure_date"), ""); d = {**base, **d, "source_url": r["url"], "source_title": r["name"], "filed": r["filed"], "says_update": says_update(((r.get("said") or r.get("tax")) or [""])[0]), "tax_words": r.get("tax") or r.get("said") or []}
+        base = dict.fromkeys(("company", "registrar", "announcement_date", "closure_date"), ""); d = {**base, **d, "source_url": r["url"], "source_title": r["name"], "filed": r["filed"], "says_update": says_update(((r.get("said") or r.get("tax")) or [""])[0]), "tax_words": r.get("tax") or r.get("said") or [], "later_word": bool(_LATER.search(re.sub(r"\s+", " ", " || ".join((r.get("said") or []) + (r.get("tax") or [])))))}
         if period_end_not_register_day(d["qualification_date"] or "", (r.get("said") or []) + (r.get("tax") or [])): d["qualification_date"] = ""; d["unverified"] = [w for w in d.get("unverified") or [] if not w.startswith("qualification_date")]
         for k in ("qualification_date", "payment_date", "closure_date"):
             if too_old(d[k], r["filed"]): d[k] = ""
@@ -206,10 +222,13 @@ def replaced(docs):
 
 def reissued(e, docs):
     """The payment day of a notice the company sent out again under the very same title, with everything else unchanged and before the first day had come. The second one replaces the first.
+    The month in the title may differ: a whole new form, with amount, qualification day and payment day, sent weeks later for a payment that has not come yet, is the correction of the first.
     Notices with other titles that disagree are not touched."""
     ps = sorted((docs[u] for u in e.get("documents") or [] if u in docs and docs[u]["payment_date"]), key=lambda p: p["filed"])
     if len(ps) < 2 or len({p["payment_date"] for p in ps}) != 2 or any(len({p[k] for p in ps if p[k]}) > 1 for k in ("dividend_per_share", "qualification_date")): return ""
-    day = ps[-1]["payment_date"]; old, new = [p for p in ps if p["payment_date"] != day], [p for p in ps if p["payment_date"] == day]; kind = lambda p: KIND.sub("", p["source_title"].upper())
+    day = ps[-1]["payment_date"]; old, new = [p for p in ps if p["payment_date"] != day], [p for p in ps if p["payment_date"] == day]; kind = lambda p: KIND.sub("", _MONTH.sub("", p["source_title"].upper().replace("_", " ")))
+    whole = lambda p: p["dividend_per_share"] > 0 and p["qualification_date"] and p["payment_date"]
+    if not any(whole(p) for p in new) or max(p["payment_date"] for p in old) <= min(p["filed"] for p in new): return ""
     if max(p["filed"] for p in old) >= min(p["filed"] for p in new): return ""
     return day if any(all(kind(p) == kind(n) and n["filed"] < p["payment_date"] for p in old) for n in new) else ""
 
@@ -225,12 +244,13 @@ def last_word(e, docs):
 MEETING = re.compile(r"(?i)NOTICES?[ _]+OF[ _]+(?:\d{4}[ _]+|THE[ _]+)?(?:ANNUAL[ _]+GENERAL|A\.?G\.?M|EXTRA)")
 def meeting_notice(e, docs):
     """The payment day in the notice of the very meeting that approves the dividend, when it is the last paper filed and comes before that day. Meetings get moved, and the payment moves with them: the notice is the later word.
+    The paper is known by its title, or because it looks back at the earlier notice itself ("earlier postponed", "given the previous notice to shareholders").
     Only when amount and qualification day are unchanged, and no other paper gives a third day."""
     ps = sorted((docs[u] for u in e.get("documents") or [] if u in docs and docs[u]["payment_date"] and docs[u]["filed"]), key=lambda p: p["filed"])
     if len({p["payment_date"] for p in ps}) != 2 or any(len({p[k] for p in ps if p[k]}) > 1 for k in ("dividend_per_share", "qualification_date")): return ""
     day = ps[-1]["payment_date"]; old, new = [p for p in ps if p["payment_date"] != day], [p for p in ps if p["payment_date"] == day]
     if max(p["filed"] for p in old) >= min(p["filed"] for p in new) or ps[-1]["filed"] == BULK: return ""
-    return day if any(MEETING.search(p["source_title"]) and p["filed"] <= day for p in new) else ""
+    return day if any((MEETING.search(p["source_title"]) or p.get("later_word")) and p["filed"] <= day for p in new) else ""
 
 
 def tax_of(row, papers):
