@@ -49,6 +49,37 @@ def table(lines):
     return dict(zip(ys, found[0])) if len(set(found)) == 1 else {}
 
 
+LOOSE = re.compile(r"(?i)^\W*(?:(?:declared|proposed|gross|ordinary|actual|paid)\s+)*dividends?\b")
+def unitless(lines):
+    """[(years, values)] of the rows that could be a dividend per share, where the page does not say in what unit, or not that it is per share. Nothing is taken from them alone."""
+    ys = header(lines); out = []
+    if not ys: return out
+    for l in lines:
+        m = LOOSE.match(l)
+        if not m or OUT.search(l.replace("adjusted", "").replace("Adjusted", "")) or re.search(r"(?i)adjusted", l): continue
+        vals = [0.0 if c[3] else float(c[1].replace(",", "")) for c in CELL.finditer(re.sub(r"(?i)\(\s*kobo\s*\)|\b50\s*k(?:obo)?\b|[-–—]\s*(?=[a-z])", " ", l[m.end():]))]
+        if len(vals) == 2 * len(ys) and vals[:len(ys)] == vals[len(ys):]: vals = vals[:len(ys)]
+        if len(vals) == len(ys) and sum(v > 0 for v in vals) >= 2 and max(vals) < 100000: out.append((ys, vals))
+    return out
+
+
+def by_the_list(rows, paid):
+    """The unit of such a row, settled by the exchange: the amounts it printed for this company must fit at least two different amounts of the row, in kobo or in naira but not in both, and contradict none (one year at most, when three or more agree).
+    `paid` is {calendar year: amounts and sums the exchange shows}; a year's dividend is paid in that year or the next. {year: naira per share}."""
+    good = []
+    for ys, vals in rows:
+        for div in (100, 1):
+            hit, seen, miss = set(), set(), 0
+            for y, v in zip(ys, vals):
+                near = [a for k in (y, y + 1) for a in paid.get(k, ())]
+                if not v or not near: continue
+                at = [k for k in (y + 1, y) if any(abs(a - v / div) <= 0.0051 for a in paid.get(k, ()))]
+                if at: hit.add(v); seen.add(next((k for k in at if k not in seen), at[0]))      # one dividend of the exchange can stand for one year of the table only
+                elif y in paid and y + 1 in paid: miss += 1      # the exchange shows both years a dividend could fall in, and neither has it
+            if len(hit) >= 2 and len(seen) >= 2 and (not miss or miss == 1 and len(seen) >= 3): good.append({y: round(v / div, 6) for y, v in zip(ys, vals)})
+    return good[0] if good and all(g == good[0] for g in good) else {}
+
+
 def stated_none(sentence):
     """Years a report states a dividend was not recommended for. Never from a sentence that only rules out a final or further dividend: an interim may have been paid."""
     if re.search(r"(?i)\b(?:final|further|additional|interim)\s+dividend", sentence): return {}
@@ -68,20 +99,31 @@ def settle(says):
     a = amounts.pop(); return ("paid", f"{a:g}") if a else ("none", "")
 
 
-def collect(folder):
+def collect(folder, paid=None):
     says, books = defaultdict(list), 0
     for f in sorted(glob.glob(str(Path(folder) / "*.log"))):
         for l in open(f, encoding="utf-8", errors="ignore"):
             if not l.startswith("BOOK {"): continue
             b = json.loads(l[5:]); books += 1
             if not b["who"]: continue
-            for y, a in {**{y: a for s in b["none"] for y, a in stated_none(s).items()}, **{y: a for p in b["summary"] for y, a in table(p).items()}}.items():
+            settled = by_the_list([r for p in b["summary"] for r in unitless(p)], (paid or {}).get(b["who"], {}))
+            for y, a in {**settled, **{y: a for s in b["none"] for y, a in stated_none(s).items()}, **{y: a for p in b["summary"] for y, a in table(p).items()}}.items():
                 if y <= int(b["filed"][:4] or 9999): says[b["who"], y].append((a, b["url"]))
     return says, books
 
 
+def exchange_years(path):
+    """{company: {calendar year: amounts of its dividends, and their sum}} from the exchange's lists."""
+    from itertools import combinations
+    by = defaultdict(lambda: defaultdict(list))
+    if path.exists():
+        for r in csv.DictReader(open(path)):
+            if r["dividend_per_share"]: by[r["ticker"]][int(r["year"])].append(float(r["dividend_per_share"]))
+    return {t: {y: {round(sum(c), 4) for n in range(1, min(len(v), 3) + 1) for c in combinations(v, n)} for y, v in ys.items()} for t, ys in by.items()}
+
+
 def main():
-    says, books = collect(sys.argv[1]); out = Path(sys.argv[2]); out.mkdir(exist_ok=True); rows = []
+    out = Path(sys.argv[2]); out.mkdir(exist_ok=True); rows = []; paid = exchange_years(out / "list_dividends.csv"); says, books = collect(sys.argv[1], paid)
     for (t, y), s in sorted(says.items()): k, a = settle(s); rows.append(dict(ticker=t, financial_year=y, status=k, dividend_per_share=a, currency="NGN", reports=len({u for _, u in s}), source_url=s[0][1]))
     with open(out / "dividend_years.csv", "w", newline="") as f: w = csv.DictWriter(f, list(rows[0])); w.writeheader(); w.writerows(rows)
     print("reports", books, "company-years", len(rows), "companies", len({r["ticker"] for r in rows}))

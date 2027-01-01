@@ -1,7 +1,7 @@
 """Dividends by financial year from annual reports. Companies and figures are invented."""
 import unittest
 
-from collector.historic_years import header, settle, stated_none, table
+from collector.historic_years import header, settle, stated_none, table, by_the_list, unitless
 
 
 class Table(unittest.TestCase):
@@ -29,6 +29,15 @@ class Said(unittest.TestCase):
 
 class Settle(unittest.TestCase):
     def test_all(self): self.assertEqual([settle([(.25, "a"), (.25, "b")]), settle([(0, "a")]), settle([(.25, "a"), (.2, "b")]), settle([(0, "a"), (.2, "b")])[0]], [("paid", "0.25"), ("none", ""), ("conflict", "0.2 / 0.25"), "conflict"])
+
+
+class UnitByTheExchange(unittest.TestCase):
+    P = ["Year ended 31st March  2014  2013  2012  2011", "Declared dividend  (40,320)  (37,800)  (30,240)  (21,168)", "Declared dividend per share - basic  8  7.5  7  6", "Dividend per share - adjusted  8  7  5  4"]
+    def test_rows_without_a_unit(self): self.assertIn(([2014, 2013, 2012, 2011], [8.0, 7.5, 7.0, 6.0]), unitless(self.P)); self.assertFalse(any(v[0] == 8 and v[1] == 7 for _, v in unitless(self.P)))
+    def test_two_years_settle_it_and_give_the_half_kobo(self): self.assertEqual(by_the_list(unitless(self.P), {2014: {0.08}, 2012: {0.07}}), {2014: 0.08, 2013: 0.075, 2012: 0.07, 2011: 0.06})
+    def test_one_year_is_not_enough(self): self.assertEqual(by_the_list(unitless(self.P), {2014: {0.08}}), {})
+    def test_a_contradiction_settles_nothing(self): self.assertEqual(by_the_list(unitless(self.P), {2014: {0.08}, 2012: {0.07}, 2013: {0.5}, 2011: {0.9}}), {})
+    def test_naira(self): self.assertEqual(by_the_list([([2014, 2013], [8.0, 7.5])], {2014: {8.0}, 2013: {7.5}}), {2014: 8.0, 2013: 7.5})
 
 
 if __name__ == "__main__": unittest.main()

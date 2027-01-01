@@ -147,6 +147,20 @@ def add_weekly(rows, weekly):
     return sorted(rows, key=lambda r: (r["ticker"], when(r))), notes
 
 
+def confirm_amounts(rows, years):
+    """Old dividends only the exchange's list shows, held against the five-year tables of the company's own later annual reports. A match makes the amount the company's own, exact to the half kobo; the day stays worked out.
+    A final is paid the year after the accounts year, an interim in it. Where one company-year has several dividends, only a single one can be confirmed by a yearly total."""
+    say = {(y["ticker"], int(y["financial_year"])): float(y["dividend_per_share"]) for y in years if y["status"] == "paid"}; n = Counter(); per = Counter((r["ticker"], when(r)[:4]) for r in rows if r["currency"] == "NGN")
+    for r in rows:
+        if r["proof"] not in ("exchange_list", "weekly_report") or not when(r) or per[r["ticker"], when(r)[:4]] > 1: continue
+        y = int(when(r)[:4]); fit = {say[k] for k in ((r["ticker"], y - 1), (r["ticker"], y)) if k in say and abs(say[k] - float(r["dividend_per_share"])) <= 0.005 + 1e-9}
+        if len(fit) != 1: continue
+        a = fit.pop(); n["confirmed"] += 1; n["made exact"] += abs(a - float(r["dividend_per_share"])) > 1e-9 and r["proof"] == "exchange_list"
+        if r["proof"] == "exchange_list": r["dividend_per_share"] = a
+        r["proof"] = "report_and_list"; r["documents"] = int(r["documents"] or 1) + 1
+    return rows, n
+
+
 def complete(rows, papers):
     """One dividend, its facts in two papers: the resolution has the amount, the notice of the meeting has the days. The qualification day says which dividend a paper is about, so a paper of the same company that states
     that very day completes the record. It may be silent on the amount; a paper with another amount is about something else.
@@ -191,6 +205,12 @@ def another_company(rows, issuer):
     return [r for r in rows if not any(r is x for x in gone)], len(gone)
 
 
+def accounts_only(url):
+    """Is this paper a set of accounts? Accounts speak of last year's dividend, of face values and of proposals in one breath: alone, they do not prove a dividend of a given day."""
+    from .sharepoint_index import _ruled_out
+    return url.startswith("http") and _ruled_out(unquote(url.rsplit("/", 1)[-1]).replace(" ", "_"))
+
+
 def against_exchange(rows, listed, weekly):
     """Papers held against what the exchange did on that very day. The price is marked down once, for everything that day's holders get, so the company's dividends of one qualification day must add up to the exchange's amount,
     or one of them must be it and the others are an older figure, a dividend already paid, or a misreading. What a single paper says and the exchange's record of the day does not bear out is "disputed": shown, never counted.
@@ -208,7 +228,10 @@ def against_exchange(rows, listed, weekly):
             year = {float(x["dividend_per_share"]) for x in listed if x["ticker"] == t and x["kind"] == "year_only" and x["year"] == q[:4] and x["dividend_per_share"]}; xs = year if any(close(a, x) for a in amounts for x in year) else set()
         if not xs:
             n["nothing to check against"] += 1
-            if len(g) == 1: continue
+            if len(g) == 1:
+                if g[0]["proof"] in ("one_document", "payment_open") and int(g[0]["documents"] or 1) == 1 and accounts_only(g[0]["source_url"]):
+                    g[0]["proof"] = "disputed"; g[0]["note"] = "; ".join(x for x in (g[0]["note"], "only a set of accounts names it; no notice and no record of the exchange") if x); n["accounts alone"] += 1
+                continue
             twin = next(((a, b) for i, a in enumerate(g) for b in g[i + 1:] if float(a["dividend_per_share"]) == float(b["dividend_per_share"])), None)
             if twin: rows.remove(min(twin, key=lambda r: (int(r["documents"] or 1), bool(r["payment_date"])))); n["one dividend listed twice"] += 1; continue      # the same amount for the same day is the same dividend
             for r in g: r["note"] = "; ".join(x for x in (r["note"], "the papers give several amounts for this day, and no record of the exchange says which") if x); r["proof"] = "disputed"; n["disputed"] += 1
@@ -227,7 +250,7 @@ def main():
     out = Path(sys.argv[1]); read = lambda n: list(csv.DictReader(open(out / n)))
     rows, notes = merge(read("historical_dividends.csv"), read("dividend_forms.csv"))
     if (out / "list_dividends.csv").exists(): rows, more = add_lists(rows, read("list_dividends.csv"), "2024-01-01", json.load(open(out / "historical_held.json")) if (out / "historical_held.json").exists() else ()); print("lists", dict(more))
-    if (out / "weekly_dividends.csv").exists(): rows, more = add_weekly(rows, read("weekly_dividends.csv")); print("weekly lists", dict(more)); rows, more = complete(rows, json.load(open(out / "papers.json"))); print("sister papers", dict(more)); rows, more = against_exchange(rows, read("list_dividends.csv"), read("weekly_dividends.csv")); print("exchange lists check", dict(more))
+    if (out / "weekly_dividends.csv").exists(): rows, more = add_weekly(rows, read("weekly_dividends.csv")); print("weekly lists", dict(more)); rows, more = confirm_amounts(rows, read("dividend_years.csv")); print("annual reports", dict(more)); rows, more = complete(rows, json.load(open(out / "papers.json"))); print("sister papers", dict(more)); rows, more = against_exchange(rows, read("list_dividends.csv"), read("weekly_dividends.csv")); print("exchange lists check", dict(more))
     from .share_actions import issuer
     rows, n = another_company(rows, issuer); print("under another company's name, left out", n)
     with open(out / "historical_all.csv", "w", newline="") as f: w = csv.DictWriter(f, list(rows[0])); w.writeheader(); w.writerows(rows)

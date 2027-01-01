@@ -96,7 +96,7 @@ NEGATIVE_RE = re.compile(
 # The only kinds of paper that are not opened as notices. Everything else is, last in the queue: a filter that has to recognise a dividend by its title misses every title nobody thought of.
 # Accounts are left to the step that reads accounts (accounts_evidence); the others never announce a dividend.
 RULED_OUT_RE = re.compile(
-    r"FINANCIAL[_ ]+STATEMENT|FINANCIALSTATEMENT|ANNUAL[_ ]+REPORT|(?:^|[^A-Z])U?AFS(?:$|[^A-Z])|(?:^|[^A-Z])UFS(?:$|[^A-Z])|UNAUDITED|AUDITED[_ ]+(?:ACCOUNT|RESULT|IFRS|CONSOLIDATED)|QUARTER[_ ]+\d[_ ]*-?[_ ]*FINANCIAL|FORECAST|"
+    r"FINANCIAL[_ ]+STATEMENT|FINANCIALSTATEMENT|ANNUAL[_ ]+REPORT|(?:^|[^A-Z])U?AFS(?:$|[^A-Z])|(?:^|[^A-Z])UFS(?:$|[^A-Z])|UNAUDITED|AUDITED[_ ]+(?:ACCOUNT|RESULT|IFRS|CONSOLIDATED|FINANCIAL|ANNUAL)|QUARTER[_ ]+\d[_ ]*-?[_ ]*FINANCIAL|FORECAST|"
     r"INSIDER|SHARE[_ ]+DEALING|DEALING[S]?[_ ]+IN|DIRECTOR'?S?[_ ]+DEALING|CLOSED?[_ ]+PERIOD|NOTICES?[_ ]+OF[_ ]+(?:BOARD|COMPLETION)|SHAREHOLDING|FREE[_ ]+FLOAT|APPOINTMENT|RESIGNATION|RETIREMENT|BOARD[_ ]+CHANGE|CHANGE[_ ]+OF[_ ]+NAME|"
     r"TRADING[_ ]+SYMBOL|COMMERCIAL[_ ]+PAPER|VOTING|GOVERNANCE|SUSTAINABILITY|WHISTLE|COMPLAINT|LITIGATION|RIGHTS?[_ ]+ISSUE|TENDER[_ ]+OFFER|SHARE[_ ]+BUY|CREDIT[_ ]+RATING|CAPITAL[_ ]MARKETS[_ ]DAY|NCCG|^CIRCULAR",
     re.I,

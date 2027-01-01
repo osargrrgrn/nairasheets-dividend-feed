@@ -1,8 +1,8 @@
 """The exchange's weekly market reports, and papers held against them. Invented companies and amounts."""
 import unittest
 from collector.historic_build import funds_paper, paid_before, paid_on
-from collector.historic_merge import add_weekly, against_exchange, another_company, complete
-from collector.weekly_list import add, entries, joined
+from collector.historic_merge import add_weekly, against_exchange, another_company, complete, confirm_amounts
+from collector.weekly_list import add, entries, joined, marked_down, week_of
 from collector.sharepoint_index import _tier
 
 OLD = "CORPORATE ACTION COMPANY CLOSURE DATE DIVIDEND BONUS PAYMENT DATE AGM DATE EX-DIV PRICE ORIBA PLC 04/11/2014 N1.50 NIL 19/11/2014 N/A N40.4 ZENDA FOODS PLC 05/11/2014 7.5 kobo NIL 24/11/2014 20/11/2014 N5.29 KOLA PLC 07/11/2014 NIL 1 FOR 2 N/A 20/11/2014 N0.50 NEW LISTING A total of 5,000"
@@ -18,6 +18,13 @@ class Reports(unittest.TestCase):
     def test_new_table_shared_day_and_a_row_that_does_not_add_up(self): self.assertEqual(say(entries(NEW, "2024-04-12")), [("Oriba Plc", "2024-04-10", 1.8, ""), ("Zenda Foods Plc", "2024-04-10", 0.03, "")])
     def test_month_first_is_settled_by_the_week(self): self.assertEqual(entries(NEW.replace("10/04/2024", "04/10/2024"), "2024-04-12")[0]["ex"], "2024-04-10")
     def test_a_day_outside_the_week_is_no_day(self): self.assertEqual(entries(NEW.replace("10/04/2024", "10/07/2024"), "2024-04-12"), [])
+    def test_a_bad_row_costs_only_itself(self):
+        t = "S/N Security Ex-Div Date Last Close Price Dividend Bonus Ex-Div Price 1 ORIBA PLC 03/06/2026 ₦5.00 ₦1.00 NIL ₦1.55.75 4 ZENDA PLC 04/06/2026 ₦570.00 ₦7.20 NIL ₦562.80 5 KOLA PLC 04/06/2026 N17.90 N1.10 NIL N16:80 6 11 Plc 05/06/2026 N195.10 N8.25 - N186.85 Company Open Close 1 TAMBI PLC 47.85 76.90 29.05"
+        self.assertEqual([(e["name"], e["amount"]) for e in entries(t, "2026-06-05")], [("ZENDA PLC", 7.2), ("KOLA PLC", 1.1), ("11 Plc", 8.25)])
+    def test_last_year_left_in_the_form(self): self.assertEqual(entries("S/N Security Closure Date Last Close Price Dividend Bonus Ex-div Price 1 Oriba Plc 25/04/2024 N18.85 N1.00 NIL N17.85", "2025-04-25")[0]["ex"], "2025-04-25")
+    def test_dividend_printed_before_the_close(self): self.assertEqual((marked_down("N0.50 N9.20 N8.70"), marked_down("N9.20 N0.50 N8.70"), marked_down("N9.20 N0.50 N8.90"), marked_down("N3.95 N0.07 1 for 3 N2.91")), (0.5, 0.5, 0, 0.07))
+    def test_a_file_named_after_the_wrong_year(self):
+        t = "1 Oriba Plc 08/06/2022 2 Zenda Plc 10/06/2022"; self.assertEqual((week_of("Week Ended 10-06-2021.pdf", t), week_of("Week Ended 10-06-2022.pdf", t), week_of("Week Ended 10-06-2021.pdf", "")), ("2022-06-10", "2022-06-10", "2021-06-10"))
     def test_sentence(self): self.assertEqual(say(entries("The price of Oriba Plc was adjusted on the 10th of April, 2018 for a dividend of N0.65 as declared by the board of directors. The last close price was N11.85, hence the ex-div price N11.20.", "2018-04-13")), [("Oriba Plc", "2018-04-10", 0.65, "")])
     def test_no_table(self): self.assertEqual(entries("ORIBA PLC: Proposed Dividend N0.20, Closure Date 10/04/2024", "2024-04-12"), [])
 
@@ -38,7 +45,18 @@ class AgainstTheExchange(unittest.TestCase):
     def test_two_papers_outweigh_a_swapped_table(self): self.assertEqual(self.judge([row("ORIBA", "0.03", proof="two_documents", docs=2)], ("ORIBA", 0.01)), {0.03: "two_documents"})
     def test_several_amounts_and_nobody_to_ask(self): self.assertEqual(self.judge([row("ORIBA", "45"), row("ORIBA", "0.45")]), {45.0: "disputed", 0.45: "disputed"})
     def test_one_amount_and_nobody_to_ask_stays(self): self.assertEqual(self.judge([row("ORIBA", "45")]), {45.0: "one_document"})
+    def test_accounts_alone_prove_no_day(self):
+        u = "https://x/40001_ORIBA_PLC-_QUARTER_4_-_FINANCIAL_STATEMENT_FOR_2023.pdf"; self.assertEqual(self.judge([row("ORIBA", "0.5", url=u)]), {0.5: "disputed"}); self.assertEqual(self.judge([row("ORIBA", "0.5", url=u)], ("ORIBA", 0.5)), {0.5: "one_document"})
     def test_same_dividend_twice(self): r, _ = against_exchange([row("ORIBA", "0.15", pay=""), row("ORIBA", "0.15", docs=2)], [], []); self.assertEqual([(x["payment_date"]) for x in r], ["2023-06-20"])
+
+
+class AnnualReports(unittest.TestCase):
+    Y = [dict(ticker="ORIBA", financial_year="2010", status="paid", dividend_per_share="0.075"), dict(ticker="ORIBA", financial_year="2012", status="conflict", dividend_per_share="0.1 / 0.2")]
+    def say(self, a, q="2011-08-01", **k): r, _ = confirm_amounts([row("ORIBA", a, q=q, pay="", proof="exchange_list", frm="derived") | k], self.Y); return float(r[0]["dividend_per_share"]), r[0]["proof"]
+    def test_exact_amount_from_the_company(self): self.assertEqual(self.say("0.08"), (0.075, "report_and_list"))
+    def test_another_amount(self): self.assertEqual(self.say("0.09"), (0.09, "exchange_list"))
+    def test_another_year(self): self.assertEqual(self.say("0.08", "2013-08-01"), (0.08, "exchange_list"))
+    def test_two_in_one_year_are_not_told_apart(self): r, _ = confirm_amounts([row("ORIBA", "0.08", q=q, pay="", proof="exchange_list") for q in ("2011-03-01", "2011-08-01")], self.Y); self.assertEqual({x["proof"] for x in r}, {"exchange_list"})
 
 
 class WhosePaper(unittest.TestCase):

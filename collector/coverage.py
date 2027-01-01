@@ -21,7 +21,7 @@ from .historic_lists import newest, sane
 
 ROOT = Path(__file__).resolve().parent.parent
 STATES = ("verified", "exchange", "proposed", "unresolved", "no_dividend", "list_silent", "missing")
-PAPER = {"one_document", "two_documents", "notice_and_form", "payment_open", "form_and_list", "paper_and_list", "amount_only"}
+PAPER = {"one_document", "two_documents", "notice_and_form", "payment_open", "form_and_list", "paper_and_list", "report_and_list", "amount_only"}
 EXCHANGE = {"exchange_list", "weekly_report"}
 BLACKOUT = 75      # days without a single change in any company's line: no list, or lists whose dividend columns nobody kept up (all of 2019)
 
@@ -86,12 +86,17 @@ def states(companies, year, rows, lists, years, in_lists=frozenset()):
     return got
 
 
-def false_silence(rows, marks, last, dark):
-    """Of the company years in which a company paper states a dividend that qualified, how many would the lists alone have called silent? {year: [silent, all]}"""
-    out = defaultdict(lambda: [0, 0])
+def reported(weekly, reports, year):
+    """(companies whose price a weekly report marked down for a dividend that year, were the reports of that year there?) At least nine in ten weeks must have been read, or their silence means nothing."""
+    weeks = {w for w in reports if w[:4] == str(year)}; return {w["ticker"] for w in weekly if (w["qualification_date"] or w["first_seen"])[:4] == str(year)}, len(weeks) >= 47
+
+
+def false_silence(rows, marks, last, dark, quiet=None):
+    """Of the company years in which a company paper states a dividend that qualified, how many would the lists (or the test given) have called silent? {year: [silent, all]}"""
+    out = defaultdict(lambda: [0, 0]); quiet = quiet or (lambda t, y: silent(marks.get(t, []), last.get(t, ""), y, dark))
     for t, y in {(r["ticker"], r["qualification_date"][:4]) for r in rows if r["proof"] in PAPER and r["qualification_date"] and r["use"] == "entitlement"}:
         if t not in marks or last.get(t, "")[:4] < y: continue
-        out[int(y)][1] += 1; out[int(y)][0] += silent(marks[t], last[t], int(y), dark)
+        out[int(y)][1] += 1; out[int(y)][0] += bool(quiet(t, int(y)))
     return dict(out)
 
 
@@ -109,16 +114,24 @@ def main():
     out = Path(sys.argv[1]); read = lambda n: list(csv.DictReader(open(out / n))); load = lambda n: json.loads((ROOT / "data/official" / n).read_text(encoding="utf-8"))
     rows, lists, years, raw, names = read("historical_all.csv"), read("list_dividends.csv"), read("dividend_years.csv"), load("list_dates.json"), load("official_names.json"); every, table = [], []
     wrong = misfiled(raw); marks = tidy(raw, wrong); dark = blackouts(marks); last = {t: n["last"] if n["last"] not in wrong else max((s[0] for s in marks.get(t, [])), default="") for t, n in names.items()}
-    tested = false_silence(rows, marks, last, dark)
+    weekly, reports = (read("weekly_dividends.csv"), json.loads((out / "weekly_reports.json").read_text())) if (out / "weekly_reports.json").exists() else ([], []); told = {y: reported(weekly, reports, y) for y in range(2000, 2028)}
+    newest = max(max(s[0] for s in v) for v in marks.values())
+    def quiet(t, y):
+        """No dividend that year in the lists; and none in the weekly reports, where those are there. A year in which the lists' columns were not kept up (or that is not over) rests on the reports, which are complete."""
+        named, whole = told[y]; by_list = silent(marks.get(t, []), last.get(t, ""), y, dark)
+        if not whole: return by_list
+        if t in named or any(str(y) == (v.get(k) or "")[:4] for _, v, _ in marks.get(t, []) for k in ("exDiv", "paid")): return False
+        return by_list or last.get(t, "") >= min(f"{y}-12-01", newest[:8] + "01")
+    tested = false_silence(rows, marks, last, dark, quiet); alone = false_silence(rows, marks, last, dark)
     for y in range(2000, 2027):
-        s = states(listed(names, marks, y, wrong), y, rows, lists, years, {t for t in marks if heard(tested, y) and silent(marks[t], last.get(t, ""), y, dark)}); c = Counter(s.values()); n = [r for r in rows if when(r)[:4] == str(y)]
+        s = states(listed(names, marks, y, wrong), y, rows, lists, years, {t for t in names if heard(tested, y) and quiet(t, y)}); c = Counter(s.values()); n = [r for r in rows if when(r)[:4] == str(y)]
         every += [dict(year=y, ticker=t, state=k) for t, k in sorted(s.items())]
         table.append(dict(year=y, companies=len(s), **{k: c[k] for k in STATES}, dividends_from_papers=sum(r["proof"] in PAPER for r in n), dividends_from_exchange_lists=sum(r["proof"] in EXCHANGE for r in n), ready_to_calculate=sum(bool(r["qualification_date"]) and r["use"] != "proposal" for r in n)))
     for name, data in (("coverage.csv", every), ("coverage_matrix.csv", table)):
         with open(out / name, "w", newline="") as f: w = csv.DictWriter(f, list(data[0])); w.writeheader(); w.writerows(data)
     print("#", *table[0], sep="\t")
     for t in table: print(*t.values(), sep="\t")
-    print("misfiled sheets", sorted(wrong)); print("dividend columns not kept up between", dark); print("false silence", sorted(tested.items()))
+    print("misfiled sheets", sorted(wrong)); print("dividend columns not kept up between", dark); print("false silence, lists and weekly reports", sorted(tested.items())); print("false silence, lists alone", sorted(alone.items()))
 
 
 if __name__ == "__main__": main()

@@ -21,7 +21,6 @@ NONE = r"(?:[Nn][Ii][Ll]|N/A|-)"
 BONUS = rf"(?:{NONE}|\d+\s*(?:FOR|for|For|:)\s*\d+)"
 NAME = r"[A-Z0-9][A-Za-z0-9&.,'’():/ -]{1,70}?"
 OLD = re.compile(rf"(?P<name>{NAME})\s+(?P<day>{DAY})\s+(?P<div>(?:{MONEY})(?:\s*(?:kobo|k)\b)?|{NONE})\s*(?P<word>\([^)]{{0,40}}\))?\s+(?P<bonus>{BONUS})\s+(?P<a>{DAY}|N/A|NIL|TBA|-)\s+(?P<b>{DAY}|N/A|NIL|TBA|-)")
-NEW = re.compile(rf"\s*(?:\d{{1,2}}\.?\s+)?(?P<name>{NAME})\s+(?:(?P<day>{DAY})\s+)?(?P<close>{MONEY})\s+(?P<div>{MONEY}|{NONE})(?P<word>\s*\([^)]{{0,40}}\))?\s+(?:(?P<bonus>{BONUS})\s+)?(?P<ex>{MONEY})")
 OLD_HEAD = re.compile(r"(?i)company\s+closure\s+date\s+dividend\s+bonus\s+(payment|agm)\s+date\s+(?:payment|agm)\s+date\s+ex-?\s?(?:div|scrip)[^N\d]{0,12}price")
 NEW_HEAD = re.compile(r"(?i)(?:closure|ex-?\s?div(?:idend)?)\s+date\s+last\s+close\s+price\s+dividend\s+(?:bonus\s+)?ex-?\s?div[a-z/ -]*price")
 NO_DAY_HEAD = re.compile(r"(?i)s\s?/\s?n\s+security\s+(last\s+close\s+price\s+dividend|dividend\s+last\s+close\s+price)\s+ex-?\s?div[a-z/ -]*price")
@@ -37,7 +36,13 @@ def iso(s, week=""):
         try: got.append(date(int(m[3]) + (2000 if len(m[3]) == 2 else 0), int(mo), int(d)).isoformat())
         except ValueError: pass
     if not week: return got[0] if got and m[2] and int(m[2]) <= 12 else ""
-    return next((g for g in got if near(g, week)), "")
+    here = [g for g in got if near(g, week)]
+    if not here:      # the day and month of this week beside another year: the year was not changed in the form
+        for g in got:
+            try: y = date.fromisoformat(g).replace(year=int(week[:4])).isoformat()
+            except ValueError: continue
+            if near(y, week): here.append(y)
+    return here[0] if here else ""
 
 
 def near(day, week): return not week or -3 <= (date.fromisoformat(week) - date.fromisoformat(day)).days <= 12
@@ -45,6 +50,54 @@ def near(day, week): return not week or -3 <= (date.fromisoformat(week) - date.f
 
 def week_end(name):
     m = re.search(r"(\d{1,2})[-_. ](\d{1,2})[-_. ](20\d\d)", name); return iso("/".join(m.groups())) if m else ""
+
+
+ROW = re.compile(rf"(?P<name>{NAME})\s+(?:(?P<day>{DAY})\s+)?(?P<rest>(?:{MONEY}|[N₦]\s?\.\d).*)")
+
+
+ENDS = re.compile(r"Company\s+Open|Please\s+visit|For\s+Further|Copyright|LISTINGS?\b|Listings?\b|FINANCIAL\s+NEWS|Trading\s+Licen|CORPORATE\s+(?:ACTION|DISCLOSURE)|RIGHTS\s+ISSUE|This\s+is\s+for|PRICE\s+ADJUST|Proposed")
+NUMBER = re.compile(r"(?<!\S)\d{1,2}\.?\s+(?=(?:[A-Z]|\d{1,2}\s+P[Ll][Cc]\b))(?!(?:FOR|For|NIL|Nil|P[Ll][Cc])\b|N\s?\.?\d)")
+
+
+UNNUMBERED = re.compile(rf"{MONEY}\s+{MONEY}\s+(?:{BONUS}\s+)?{MONEY}\s+([A-Z][A-Za-z&.,' -]{{3,60}}?\s+{DAY}\s)")
+
+
+def numbered(text):
+    """The rows of a table with a S/N column. The numbers only show where a row starts: they are misprinted too often to be counted. It ends where the report goes on to something else."""
+    end = ENDS.search(text); text = text[:end.start()] if end else text; at = [(m.start(), m.end()) for m in NUMBER.finditer(text)]
+    return [text[e:at[i + 1][0] if i + 1 < len(at) else len(text)] for i, (_, e) in enumerate(at)]
+
+
+def marked_down(rest):
+    """The dividend in "N17.90 N1.10 NIL N16:80": the amount that takes the last close to the new price. Some reports print it before the close. A bonus moves the price too, so there the order of the columns decides."""
+    rest = re.sub(r"(?<=\d):(?=\d\d\b)", ".", rest); bonus = re.search(r"\d+\s*(?:FOR|for|For|:)\s*\d+", rest); head = rest[:bonus.start()] if bonus else rest
+    nums = [num(x) for x in re.findall(r"(?:=?[Nn]=?|₦)?\s?(\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)(?![\d.]*\.\d)", re.sub(r"\([^)]*\)", " ", head if bonus else rest))]
+    if bonus: return nums[1] if len(nums) == 2 and nums[1] < nums[0] else 0
+    if len(nums) < 3: return 0
+    a, b, c = nums[:3]
+    return b if adds_up(a, b, c) and b < a else a if adds_up(b, a, c) and a < b else 0
+
+
+def week_of(name, text):
+    """The week a report is about. Some files carry last year's date in their name, so the days named in the report decide between that week and the same week a year earlier or later; the name wins a tie."""
+    week = week_end(name)
+    if not week: return ""
+    days = []; t = re.sub(r"\s+", " ", text); mon = "|".join(m.title() for m in MONTHS)
+    for m in re.finditer(DAY, t):
+        g = re.fullmatch(r"(\d{1,2})/(\d{1,2})/?(20\d\d|\d\d)", re.sub(r"\s", "", m[0]))
+        for d, mo in ((g[1], g[2]), (g[2], g[1])) if g else (): days.append((int(g[3]) % 100 + 2000, int(mo), int(d)))
+    days += [(int(m[3]), MONTHS.index(m[2].lower()) + 1, int(m[1])) for m in re.finditer(rf"(\d{{1,2}})\s*(?:st|nd|rd|th)?\s*(?:of\s+)?({mon}),?\s+(20\d\d)", t)]
+    days += [(int(m[3]), MONTHS.index(m[1].lower()) + 1, int(m[2])) for m in re.finditer(rf"({mon})\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+(20\d\d)", t)]
+    def score(w):
+        n = 0
+        for x in days:
+            try: n += near(date(*x).isoformat(), w)
+            except ValueError: pass
+        return n
+    def moved(k):
+        try: return date.fromisoformat(week).replace(year=int(week[:4]) + k).isoformat()
+        except ValueError: return ""
+    return max([week, *(w for w in (moved(1), moved(-1)) if w)], key=lambda w: (score(w), w == week))
 
 
 def adds_up(close, div, ex): return abs(close - div - ex) <= max(0.011, 0.001 * close)
@@ -64,15 +117,15 @@ def entries(text, week):
             at = r.end(); tail = re.match(rf"\s*(?:{MONEY})", text[at:]); at += tail.end() if tail else 0
     for head, dated in ((NEW_HEAD, True), (NO_DAY_HEAD, False)):
         for m in head.finditer(text):
-            at, day = m.end(), ""; swap = not dated and m[1].lower().startswith("dividend")
-            while True:
-                r = NEW.match(text, at)
-                if not r or (dated and not r["day"] and not day): break
-                at = r.end(); day = iso(r["day"], week) if r["day"] else day
-                if not re.search(r"\d", r["div"]): continue
-                close, div = (num(r["div"]), num(r["close"])) if swap else (num(r["close"]), num(r["div"]))
-                if not adds_up(close, div, num(r["ex"])) and not re.search(r"\d", r["bonus"] or ""): continue
-                if day or not dated: out.append(dict(name=r["name"].strip(" :"), ex=day, amount=div, payment="", word=word(r["word"])))
+            day = ""
+            rows = numbered(text[m.end():m.end() + 2500])
+            rows = [x for row in rows for cut in [UNNUMBERED.search(row)] for x in ((row[:cut.start(1)], row[cut.start(1):]) if cut else (row,))]
+            for row in rows:
+                r = ROW.match(row)
+                if not r: day = ""; continue      # a row that cannot be read costs only itself; the next one must then print its own day
+                if r["day"]: day = iso(r["day"], week)
+                got = marked_down(r["rest"])
+                if got and (day or not dated): out.append(dict(name=r["name"].strip(" :"), ex=day, amount=got, payment="", word=word((re.search(r"\(([^)]{0,40})\)", r["rest"]) or [""])[0])))
     for r in SAID.finditer(text):
         if r["m"].lower() not in MONTHS or not adds_up(num(r["close"]), num(r["div"]), num(r["ex"])): continue
         ex = iso(f"{re.sub(' ', '', r['d'])}/{MONTHS.index(r['m'].lower()) + 1}/{r['y']}", week)
@@ -98,11 +151,11 @@ def joined(marks, weekly=None):
 def add(store, name, text, who):
     """One report more. A report with hardly any text was not readable: it stays on the list of those still to read."""
     if name in store["read"] or len(text or "") < 500: return 0
-    n = 0
-    for e in entries(text, week_end(name)):
+    n = 0; week = week_of(name, text)
+    for e in entries(text, week):
         t = who(e["name"])
         if not t or not e["ex"]: continue
-        line = [week_end(name), {"exDiv": e["ex"], "final": f"{e['amount']:g}"}, "weekly"]; mine = store["marks"].setdefault(t, [])
+        line = [week, {"exDiv": e["ex"], "final": f"{e['amount']:g}"}, "weekly"]; mine = store["marks"].setdefault(t, [])
         if not any(x[1] == line[1] for x in mine): mine.append(line); mine.sort(key=lambda x: x[1]["exDiv"]); n += 1
     store["read"] = sorted({*store["read"], name}); return n
 
