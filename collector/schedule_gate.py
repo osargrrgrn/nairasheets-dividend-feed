@@ -2,7 +2,7 @@
 
     python -m collector.schedule_gate gate [--force]     prints and hands on  go=true / go=false
     python -m collector.schedule_gate proof              fails unless this run really read NGX's library and left a whole feed
-    python -m collector.schedule_gate watch [--dry-run]  opens one issue when no real collection finished for 12 hours, closes it after the next one
+    python -m collector.schedule_gate watch [--dry-run]  opens one issue when no real collection finished for 26 hours, closes it after the next one
 
 A REAL collection is a finished `update` job on main that ended well, and that job ends well only after `proof`. An attempt that stopped early has that job marked "skipped": it is green, and it never counts.
 Nothing is written to the repository here: the time of the last collection is read from GitHub's own record of the jobs, so no attempt can move it."""
@@ -14,7 +14,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-FRESH, LATE, LABEL, FILE = timedelta(hours=4), timedelta(hours=12), "collection-late", "update-dividends.yml"
+FRESH, LATE, LABEL, FILE = timedelta(hours=4), timedelta(hours=26), "collection-late", "update-dividends.yml"
 at = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
@@ -83,7 +83,7 @@ def main():
         return
     issue = hub.issue(); act = decide(late(last, now), issue); print(f"WATCH | last real collection {show(last)} | {act}")
     if "--dry-run" in sys.argv or act == "none": return
-    if act == "open": hub.send("post", "/issues", dict(title="No dividend collection for more than 12 hours", labels=[LABEL], assignees=[os.environ["GITHUB_REPOSITORY"].split("/")[0]],
+    if act == "open": hub.send("post", "/issues", dict(title="No dividend collection for more than 26 hours", labels=[LABEL], assignees=[os.environ["GITHUB_REPOSITORY"].split("/")[0]],
         body=f"Last real collection: **{show(last)}**.\n\nAttempts that were skipped are not counted. The published dividends are unchanged and still usable, but new announcements may be missing.\n\nThis closes by itself after the next real collection."))
     else: hub.send("post", f"/issues/{issue['number']}/comments", dict(body=f"Collected again: {show(last)}.")); hub.send("patch", f"/issues/{issue['number']}", dict(state="closed"))
 
