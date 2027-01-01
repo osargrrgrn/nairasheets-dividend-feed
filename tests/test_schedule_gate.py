@@ -71,7 +71,7 @@ def test_the_relay_is_only_proposed_and_cannot_touch_the_feed():
     import yaml
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent; w = yaml.safe_load((root / "release/proposed/dividend-relay.yml").read_text()); j = w["jobs"]["next"]
-    assert not (root / ".github/workflows/dividend-relay.yml").exists() and w["permissions"] == {"actions": "write"} and j["environment"] == "dividend-timer" and not any("uses" in s for s in j["steps"]) and "--force" not in str(j)
-    run = j["steps"][0]["run"]; assert run.count("gh workflow run") == 2 and "update-dividends.yml --ref main -f automatic=true" in run
+    assert not (root / ".github/workflows/dividend-relay.yml").exists() and w["permissions"] == {"actions": "write", "contents": "read"} and j["environment"] == "dividend-timer" and [s["uses"] for s in j["steps"] if "uses" in s] == ["actions/checkout@v4"] and "relay_guard.py" in j["steps"][1]["run"] and "--force" not in str(j)
+    run = j["steps"][2]["run"]; assert run.count("gh workflow run") == 2 and "update-dividends.yml --ref main -f automatic=true" in run
     u = (root / "release/proposed/update-dividends.yml").read_text(); now = (root / ".github/workflows/update-dividends.yml").read_text(); assert "!inputs.automatic && '--force'" in u
     strip = lambda x: x.replace(" && !inputs.automatic", ""); a, b = strip(u).splitlines(), now.splitlines(); assert [l for l in b if l not in a] == [] and len(a) - len(b) == 5      # nothing else differs from what runs today
