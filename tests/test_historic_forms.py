@@ -44,7 +44,7 @@ class Form(unittest.TestCase):
     def test_impossible_order_of_days_drops_them(self):
         e, = read(["Proposed Dividend  15 kobo", "Closure Date  30th March 2032", "Payment Date  19th January 2032"]); self.assertEqual((e["qualification"], e["payment"]), ("", ""))
     def test_day_before_skips_fixed_holidays(self):
-        for want, t in (("2012-04-05", "10th April 2012"), ("2012-09-28", "2nd October 2012"), ("2013-04-30", "2nd May 2013"), ("2018-05-28", "30th May 2018"), ("2019-05-29", "30th May 2019")): self.assertEqual(read(["Proposed Dividend  15 kobo", "Closure Date  " + t])[0]["qualification"], want, t)
+        for want, t in (("2012-04-05", "10th April 2012"), ("2012-09-28", "2nd October 2012"), ("2013-04-30", "2nd May 2013"), ("2018-05-28", "30th May 2018"), ("2019-05-28", "30th May 2019")): self.assertEqual(read(["Proposed Dividend  15 kobo", "Closure Date  " + t])[0]["qualification"], want, t)
     def test_day_before_a_monday_is_friday(self): self.assertEqual(read(["Proposed Dividend  15 kobo", "Closure Date  6th September 2032"])[0]["qualification"], "2032-09-03")
 
 

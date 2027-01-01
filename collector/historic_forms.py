@@ -60,12 +60,17 @@ def first_day(cell, how=""):
 def easter(y):
     a, b, c = y % 19, y // 100, y % 100; d = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30; e = (32 + 2 * (b % 4) + 2 * (c // 4) - d - c % 4) % 7; m = (a + 11 * d + 22 * e) // 451
     return date(y, (d + e - 7 * m + 114) // 31, (d + e - 7 * m + 114) % 31 + 1)
+_CLOSED = set(json.loads((Path(__file__).resolve().parent.parent / "data/official/nigeria_holidays.json").read_text(encoding="utf-8"))["days"])
 def holiday(d):
-    """Nigerian public holidays whose day is known in advance. Muslim holidays and days off declared at short notice are not here: an inferred day stays an estimate."""
-    fixed = lambda x: (x.month, x.day) in {(1, 1), (5, 1), (10, 1), (12, 25), (12, 26), (5, 29) if x.year < 2019 else (6, 12)}
-    # A holiday that falls on a weekend is given on the next working day: Monday, or Tuesday after the two days of Christmas.
-    if d.weekday() == 0 and any(fixed(d - timedelta(n)) for n in (1, 2)) or d.weekday() == 1 and (d.month, d.day) in {(12, 27), (12, 28)} and fixed(d - timedelta(2)) and fixed(d - timedelta(1 if d.day == 27 else 3)): return True
-    e = easter(d.year); return (d.month, d.day) in {(1, 1), (5, 1), (10, 1), (12, 25), (12, 26), (5, 29) if d.year < 2019 else (6, 12)} or d in (e - timedelta(2), e + timedelta(1))
+    """Was the exchange closed for a public holiday? From the calendar of declared days; outside its years only the holidays whose day is known in advance."""
+    if 2000 <= d.year <= 2026: return d.isoformat() in _CLOSED
+    e = easter(d.year); fixed = lambda x: (x.month, x.day) in {(1, 1), (5, 1), (6, 12), (10, 1), (12, 25), (12, 26)}
+    return fixed(d) or d.weekday() == 0 and any(fixed(d - timedelta(n)) for n in (1, 2)) or d in (e - timedelta(2), e + timedelta(1))
+def open_day(day):
+    """The day itself, or the last trading day before it when the exchange was closed. A company may name a holiday as its qualification day: nobody can buy on it, so it is the same day as the last one open."""
+    d = date.fromisoformat(day)
+    while d.weekday() > 4 or holiday(d): d -= timedelta(1)
+    return d.isoformat()
 def before(day):
     """The trading day before the register closed, as far as fixed holidays and weekends tell."""
     d = date.fromisoformat(day) - timedelta(1)

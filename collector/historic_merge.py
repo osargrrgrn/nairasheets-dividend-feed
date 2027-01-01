@@ -12,7 +12,11 @@ from pathlib import Path
 from urllib.parse import unquote
 
 
+from .historic_forms import open_day
+
+
 def gap(a, b): return abs((date.fromisoformat(a) - date.fromisoformat(b)).days)
+def alike(a, b): return a == b or open_day(a) == open_day(b)
 def when(r): return r.get("qualification_date") or r.get("payment_date") or r.get("filed") or ""
 
 
@@ -63,14 +67,14 @@ def merge(rows, forms):
     return sorted(rows, key=lambda r: (r["ticker"], when(r))), notes
 
 
-def same_dividend(r, l):
+def same_dividend(r, l, most=200):
     """Is a list's entry the dividend of this paper? Like is compared with like: qualification day with qualification day (15 days), payment day with payment day (15 days). Only when the two have no day of the same
     kind is one held against the other: a payment comes up to 200 days after the register closes, never before. A paper with no day at all is placed by the day it was filed."""
     rq, rp, lq, lp = r["qualification_date"], r["payment_date"], l["qualification_date"], l["payment_date"]
     if rq and lq: return gap(rq, lq) <= 15
     if rp and lp: return gap(rp, lp) <= 15
     if not lq and not lp: return when(r)[:4] == l["year"]
-    after = lambda q, p: 0 <= (date.fromisoformat(p) - date.fromisoformat(q)).days <= 200
+    after = lambda q, p: 0 <= (date.fromisoformat(p) - date.fromisoformat(q)).days <= most
     if rq and lp: return after(rq, lp)
     if lq and rp: return after(lq, rp)
     return bool(r["filed"]) and -60 <= (date.fromisoformat(lq or lp) - date.fromisoformat(r["filed"])).days <= 200      # some papers are filed after the day itself
@@ -80,14 +84,16 @@ def settle(row, held):
     """A dividend only the exchange's list shows, and a company paper that was held back because one of its fields was unclear. Where both are the same dividend, each settles the other:
     the list prints two decimals, so a paper's exact amount that rounds to it is the amount (1.5 kobo is printed as 0.02); and a payment day the paper states without a warning is the payment day.
     Papers that name two amounts, or whose qualification day is another one, settle nothing."""
-    a = float(row["dividend_per_share"]); q = row["qualification_date"]; fit = []; whole = row["proof"] == "exchange_list"
+    a = float(row["dividend_per_share"]); q = row["qualification_date"]; fit = []; named = set(); whole = row["proof"] == "exchange_list"
     for e in held:
         unsure = " ".join(e.get("unverified") or []); b = float(e["dividend_per_share"])
         if e["ticker"] != row["ticker"] or e["currency"] != "NGN" or "competing amounts" in unsure or "different amounts" in unsure or not q or abs(a - b) > (0.005 + 1e-9 if whole else 1e-6): continue
         days = [e.get("qualification_date"), *re.findall(r"(20\d\d-\d\d-\d\d)", next((u for u in e.get("unverified") or [] if u.startswith("qualification_date")), ""))]
-        if q in days: fit.append(e)
+        hit = [d for d in days if d and alike(d, q)]
+        if hit: fit.append(e); named.update(hit)
     if not fit or len({float(e["dividend_per_share"]) for e in fit}) > 1: return False
     exact = float(fit[0]["dividend_per_share"]); pays = {e["payment_date"] for e in fit if e.get("payment_date") and not any(u.startswith("payment_date") for u in e.get("unverified") or [])}
+    if q not in named: row["qualification_date"] = q = min(named)      # the company's day, when it named a day the exchange was closed
     row["dividend_per_share"] = exact; row["proof"] = "paper_and_list"; row["documents"] = 1 + len(fit); row["source_url"] = fit[0]["source_url"]
     if len(pays) == 1 and not row["payment_date"] and 0 <= (date.fromisoformat(min(pays)) - date.fromisoformat(q)).days <= 300: row["payment_date"] = pays.pop()
     return True
@@ -101,7 +107,7 @@ def add_lists(rows, listed, until, held=()):
         w = l["qualification_date"] or l["payment_date"] or l["year"] + "-12-31"
         if not l["dividend_per_share"] or w >= until: continue
         a = float(l["dividend_per_share"]); same = [r for r in rows if r["ticker"] == l["ticker"] and r["currency"] == "NGN" and abs(float(r["dividend_per_share"]) - a) < 0.006 and same_dividend(r, l)]
-        near = [r for r in rows if r["ticker"] == l["ticker"] and (r["qualification_date"] or r["payment_date"]) and same_dividend(r, l)]
+        near = [r for r in rows if r["ticker"] == l["ticker"] and (r["qualification_date"] or r["payment_date"]) and same_dividend(r, l, 60)]      # with another amount the two must lie close: a final and the next interim are two dividends
         if len(same) == 1:
             r = same[0]; notes["agrees with a paper"] += 1
             if r["proof"] == "proposed_form": r["proof"] = "form_and_list"; notes["proposal the exchange then recorded"] += 1
@@ -152,6 +158,7 @@ def add_weekly(rows, weekly, held=()):
             continue
         if near: notes["another amount than on record"] += 1; near[0]["note"] = "; ".join(x for x in (near[0]["note"], f"the exchange's weekly report gives {a:g}") if x); continue
         bare = [r for r in mine if r["currency"] == "NGN" and not r["qualification_date"] and abs(float(r["dividend_per_share"]) - a) < 1e-6 and (0 <= (date.fromisoformat(r["payment_date"]) - date.fromisoformat(d)).days <= 200 if r["payment_date"] else bool(r["filed"]) and -60 <= (date.fromisoformat(d) - date.fromisoformat(r["filed"])).days <= 200)]
+        if not bare: bare = [r for r in mine if r["proof"] in ("exchange_list", "report_and_list") and not r["qualification_date"] and not r["payment_date"] and r["filed"][:4] == d[:4] and abs(float(r["dividend_per_share"]) - a) < 1e-6]      # the list gave the amount and the year only
         if len(bare) == 1:
             r = bare[0]; notes["day for an amount without one"] += 1
             if q: r["qualification_date"] = q; r["qualification_from"] = "derived"
@@ -169,9 +176,9 @@ def add_weekly(rows, weekly, held=()):
     for w in weekly:
         if w["qualification_date"] and not w.get("doubtful"): exs.setdefault(w["ticker"], []).append((w["qualification_date"], float(w["dividend_per_share"])))
     for r in rows:
-        if r["proof"] != "one_document" or not r["qualification_date"] or r["currency"] != "NGN": continue
+        if not (r["proof"] == "one_document" or r["proof"] == "payment_open" and int(r["documents"] or 1) == 1) or not r["qualification_date"] or r["currency"] != "NGN": continue
         day = {q for q, a in exs.get(r["ticker"], []) if abs(a - float(r["dividend_per_share"])) < 1e-6 and gap(q, r["qualification_date"]) <= 15}
-        if len(day) == 1 and next(iter(day)) < r["qualification_date"] and gap(next(iter(day)), r["qualification_date"]) >= 4: notes["day after the share went ex"] += 1; r["note"] = "; ".join(x for x in (r["note"], f"the paper gives {r['qualification_date']}, after the exchange had marked the share ex-dividend") if x); r["qualification_date"] = day.pop(); r["qualification_from"] = "derived"
+        if len(day) == 1 and next(iter(day)) < r["qualification_date"] and not alike(next(iter(day)), r["qualification_date"]) and gap(next(iter(day)), r["qualification_date"]) >= 4: notes["day after the share went ex"] += 1; r["note"] = "; ".join(x for x in (r["note"], f"the paper gives {r['qualification_date']}, after the exchange had marked the share ex-dividend") if x); r["qualification_date"] = day.pop(); r["qualification_from"] = "derived"
     for r in rows: r["use"] = use(r)
     return sorted(rows, key=lambda r: (r["ticker"], when(r))), notes
 
@@ -228,6 +235,8 @@ def complete(rows, papers):
         ps = [p for p in by.get((r["ticker"], r["qualification_date"]), []) if about(p, r)]
         if not ps and r["qualification_from"] == "derived":      # the day worked out from the exchange's list can miss by a holiday; the day the company states for this amount is the day
             near = [p for (t, q), g in by.items() if t == r["ticker"] and gap(q, r["qualification_date"]) <= 4 for p in g if about(p, r)]
+            same = [p for p in near if alike(p["qualification_date"], r["qualification_date"])]; near = same or near
+            if same: first = min(p["qualification_date"] for p in same); near = [dict(p, qualification_date=first) for p in same]
             if len({p["qualification_date"] for p in near}) == 1 and any(float(p["dividend_per_share"] or 0) for p in near): ps = near; r["qualification_date"] = near[0]["qualification_date"]; notes["day corrected to the company's"] += 1
         if not ps: continue
         pay = sorted((p for p in ps if p["payment_date"] and not any(u.startswith("payment_date") for u in p["unverified"] or []) and 0 <= (date.fromisoformat(p["payment_date"]) - date.fromisoformat(r["qualification_date"])).days <= 300), key=lambda p: p["filed"])
@@ -237,6 +246,43 @@ def complete(rows, papers):
         if r["qualification_from"] == "derived" and r["proof"] in ("amount_only", "paper_and_list", "form_and_list"): r["qualification_from"] = "stated"; r["proof"] = "two_documents"; r["documents"] = int(r["documents"] or 1) + 1; notes["qualification day"] += 1
     for r in rows: r["use"] = use(r)
     return rows, notes
+
+
+def later_word(rows, weekly, papers):
+    """A payment day announced months before, and another one in the exchange's weekly report of the very week the share went ex-dividend: the later word is the one that held. Only for a day a single paper gives, filed more than three weeks before that report."""
+    n = 0
+    for w in weekly:
+        if not w["payment_date"] or not w["qualification_date"] or w.get("doubtful"): continue
+        for r in rows:
+            if r["ticker"] != w["ticker"] or r["currency"] != "NGN" or not r["qualification_date"] or not r["payment_date"] or r["payment_date"] == w["payment_date"] or abs(float(r["dividend_per_share"]) - float(w["dividend_per_share"])) > 1e-6 or gap(r["qualification_date"], w["qualification_date"]) > 7: continue
+            by = [p for p in papers if p["ticker"] == r["ticker"] and p["payment_date"] == r["payment_date"] and abs(float(p["dividend_per_share"]) - float(r["dividend_per_share"])) < 1e-6]
+            if len(by) == 1 and by[0]["filed"] and by[0]["filed"] < w["first_seen"] and gap(by[0]["filed"], w["first_seen"]) > 21: r["note"] = "; ".join(x for x in (r["note"], f"first announced for {r['payment_date']}; the exchange's report of the week gives the later day") if x); r["payment_date"] = w["payment_date"]; n += 1
+    return rows, n
+
+
+def once(rows, listed, weekly):
+    """One dividend in two records would be counted twice: the worst mistake a history can make. Two records of one company with the same amount are one dividend when they
+        count the same qualification day, or the same payment day;
+        or lie within 45 days, one of them without a payment day, and the exchange marked the share down only once for that amount in that time.
+    The record with the exchange's own day stays, otherwise the better proved one; what it lacks it takes from the other, and the other is left out. A company that pays the same amount twice within weeks has a payment day, and a marking-down, for each."""
+    marked = {}
+    for x in [*listed, *weekly]:
+        if x["qualification_date"] and x["dividend_per_share"] and not x.get("doubtful"): marked.setdefault(x["ticker"], set()).add((x["qualification_date"], float(x["dividend_per_share"])))
+    rank = {"two_documents": 5, "notice_and_form": 4, "paper_and_list": 4, "report_and_list": 4, "one_document": 3, "form_and_list": 3, "weekly_report": 3, "payment_open": 2, "exchange_list": 1}; groups, gone, n = {}, [], Counter()
+    for r in rows:
+        if r["use"] in ("entitlement", "estimate"): groups.setdefault((r["ticker"], r["currency"], round(float(r["dividend_per_share"]), 6)), []).append(r)
+    for (t, _, amount), g in groups.items():
+        g.sort(key=lambda r: r["qualification_date"])
+        for a, b in zip(g, g[1:]):
+            if any(x is a for x in gone): continue
+            qa, qb, pa, pb = a["qualification_date"], b["qualification_date"], a["payment_date"], b["payment_date"]; days = {q for q, x in marked.get(t, ()) if abs(x - amount) <= 0.005 + 1e-9 and min(gap(q, qa), gap(q, qb)) <= 4}
+            why = "the same qualification day" if qa == qb else "the same payment day" if pa and pa == pb else "the payment day read as a qualification day" if pa == qb and not pb else "one marking-down" if gap(qa, qb) <= 45 and not (pa and pb) and len(days) == 1 else ""
+            if not why: continue
+            on = lambda r: len(days) == 1 and gap(next(iter(days)), r["qualification_date"]) <= 4
+            keep, drop = (a, b) if (on(a), rank.get(a["proof"], 0), bool(pa), -ord("a")) >= (on(b), rank.get(b["proof"], 0), bool(pb), -ord("a")) else (b, a)
+            if not keep["payment_date"] and drop["payment_date"] and 0 <= (date.fromisoformat(drop["payment_date"]) - date.fromisoformat(keep["qualification_date"])).days <= 200: keep["payment_date"] = drop["payment_date"]
+            keep["note"] = "; ".join(x for x in (keep["note"], f"another record of it gave {drop['qualification_date']} ({why})" if qa != qb else "") if x); gone.append(drop); n[why] += 1
+    return [r for r in rows if not any(r is x for x in gone)], n
 
 
 def another_company(rows, issuer):
@@ -298,7 +344,8 @@ def main():
     out = Path(sys.argv[1]); read = lambda n: list(csv.DictReader(open(out / n)))
     rows, notes = merge(read("historical_dividends.csv"), read("dividend_forms.csv"))
     if (out / "list_dividends.csv").exists(): rows, more = add_lists(rows, read("list_dividends.csv"), "2024-01-01", json.load(open(out / "historical_held.json")) if (out / "historical_held.json").exists() else ()); print("lists", dict(more))
-    if (out / "weekly_dividends.csv").exists(): held = json.load(open(out / "historical_held.json")); rows, more = add_weekly(rows, read("weekly_dividends.csv"), held); print("weekly lists", dict(more)); rows, more = add_notices(rows, read("weekly_notices.csv")); print("notices", dict(more)); rows, more = confirm_amounts(rows, read("dividend_years.csv")); print("annual reports", dict(more)); rows, more = complete(rows, json.load(open(out / "papers.json"))); print("sister papers", dict(more)); rows, more = against_exchange(rows, read("list_dividends.csv"), read("weekly_dividends.csv")); print("exchange lists check", dict(more))
+    if (out / "weekly_dividends.csv").exists(): held = json.load(open(out / "historical_held.json")); rows, more = add_weekly(rows, read("weekly_dividends.csv"), held); print("weekly lists", dict(more)); rows, more = add_notices(rows, read("weekly_notices.csv")); print("notices", dict(more)); rows, more = confirm_amounts(rows, read("dividend_years.csv")); print("annual reports", dict(more)); rows, more = complete(rows, json.load(open(out / "papers.json"))); print("sister papers", dict(more)); rows, n = later_word(rows, read("weekly_dividends.csv"), json.load(open(out / "papers.json"))); print("payment day by the later word", n); rows, more = against_exchange(rows, read("list_dividends.csv"), read("weekly_dividends.csv")); print("exchange lists check", dict(more))
+    if (out / "weekly_dividends.csv").exists(): rows, more = once(rows, read("list_dividends.csv"), read("weekly_dividends.csv")); print("one dividend in two records", dict(more))
     from .share_actions import issuer
     rows, n = another_company(rows, issuer); print("under another company's name, left out", n)
     with open(out / "historical_all.csv", "w", newline="") as f: w = csv.DictWriter(f, list(rows[0])); w.writeheader(); w.writerows(rows)

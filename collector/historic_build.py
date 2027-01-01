@@ -58,26 +58,32 @@ _DATE = r"(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\s+(?:the\s+)?)?(?:(?P<
 _PAY = re.compile(r"(?i)(?:\b(?:paid|payable|posted|dispatched|despatched|credited|mailed)\b(?:(?!\bregister|\bclos|\bqualif|\bheld\b|\bmeeting\b|[.;]).){0,60}?\bon\s+(?:or\s+(?:before|(?:shortly\s+)?after|about)\s+)?(?:the\s+)?" + _DATE.replace("%s", "1") + r")|(?:\bon\s+(?:the\s+)?" + _DATE.replace("%s", "2") + r"?\s*,?\s*(?:the\s+|a\s+|final\s+|interim\s+|special\s+)*dividends?\s+(?:will|shall)\s+be\s+(?:paid|posted|credited))")
 _OTHERS = re.compile(r"(?i)\bG[DO]Rs?\b|deposit[ao]ry\s+(?:receipt|interest)|preference\s+share|\bnotes?\s*holders|bond\s*holders")      # a paper can give these holders another day
 _UNREAD = re.compile(r"(?i)\b(?:paid|payable|posted|dispatched|despatched|credited|mailed)\b[^.;]{0,40}?\bon\s+(?:the\s+)?\S{1,6}\s+(?:day\s+)?(?:of\s+)?(?:" + "|".join(_MON) + r")\b")
-_TH = re.compile(r"(?<![\d.])(\d{1,2})\s?[\"'“”‘’°*™ﬁ?]{1,4}[\"'”’4]?(?=\s*,?\s*(?:day\s+|of\s+)*(?:" + "|".join(_MON) + r"|20\d\d)\b)", re.I)
+_TH = re.compile(r"(?<![\d.])(\d{1,2})\s?[\"'“”‘’°*™ﬁ?%]{1,4}[\"'”’4]?(?=\s*,?\s*(?:day\s+|of\s+)*(?:" + "|".join(_MON) + r"|20\d\d)\b)", re.I)
 def unsmudged(t):
     """A scan turns the small raised "th" of "29th July" into quotation marks or a star. The digits are whole; only the mark goes. Where the digits themselves are spoilt nothing is changed."""
     return _TH.sub(r"\1", re.sub(r"\s+", " ", t))
 
 
 _LABEL = re.compile(r"(?i)\bqualification\s+date\b\W{0,6}(?:is\W{1,3}|:\s*)?[\[(]?\s*(?:the\s+)?" + _DATE.replace("%s", "1"))
+_CLOSE = re.compile(r"(?i)\bclose\s+of\s+business\s+(?:on|of)\s+(?:the\s+)?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day\W{1,3})?(?:the\s+)?" + _DATE.replace("%s", "1"))
 def labelled(words, filed):
-    """The day the paper itself calls its qualification date, when it names one single day so, near the day it was filed. It is the company's own label: where the plain reading took another day from the page (the end of the closing, the payment), the label is right.
-    Checked on 992 papers: the two agree on 984, and in the other eight the plain reading had taken a neighbour."""
-    days = set()
-    for m in _LABEL.finditer(unsmudged(" || ".join(words))):
-        g = m.groupdict()
-        try: days.add(date(int(g["y1"]), _MON[(g["m1"] or g["n1"]).lower()], int(g["d1"] or g["e1"])).isoformat())
-        except ValueError: pass
+    """The day the paper itself calls its qualification date, or the "close of business" on which a holder must be registered for the dividend, when it names one single day so, near the day it was filed. It is the company's own label: where the plain reading took another day from the page (the end of the closing, the payment), the label is right.
+    Checked on 1,636 papers: the two agree on 1,622, and in the others the plain reading had taken a neighbour."""
+    t = unsmudged(" || ".join(words))
+    def named(found):
+        out = set()
+        for m in found:
+            g = m.groupdict()
+            try: out.add(date(int(g["y1"]), _MON[(g["m1"] or g["n1"]).lower()], int(g["d1"] or g["e1"])).isoformat())
+            except ValueError: pass
+        return out
+    label, close = named(_LABEL.finditer(t)), named(m for m in _CLOSE.finditer(t) if re.search(r"(?i)dividend", t[max(0, m.start() - 400):m.end() + 200]) and not re.search(r"(?i)bonus(?!\W{0,4}(?:nil|n/?a|none|not)\b)", t[max(0, m.start() - 160):m.start()]))
+    days = label & close or (set() if label and close else label or close)      # a label and a closing sentence that disagree: one of them was spoilt by the scan
     day = days.pop() if len(days) == 1 else ""; return day if day and filed and filed != BULK and -60 <= (date.fromisoformat(day) - date.fromisoformat(filed)).days <= 200 else ""
 
 
 _ZERO = re.compile(r"(?i:\bdividends?\s+(?:payment\s+)?of\s+)(?:N|₦|=N=)O[.](\d{1,3})\s*(?i:k\b|kobo\b)?\s*(?i:per|for\s+every|on\s+every|\()")
-_CENTS = re.compile(r"(?i)\bdividends?\s+(?:of\s+)?US\s?(\d*\.?\d+)\s*cents?\b")
+_CENTS = re.compile(r"(?i)\bdividends?\s+(?:of\s+)?US\s?(\d*\.?\d+)\s*(?:\((?:united\s+states\s+)?[a-z -]{3,40}?cents?\)|cents?\b)")
 def amount_in(words):
     """(amount, currency) where the plain reading found none, for two ways of writing it: a capital O for the zero ("a final dividend of NO.65 for every ordinary share") and "US 0.2 cents". Only when the paper names one amount that way."""
     t = " || ".join(re.sub(r"\s+", " ", w) for w in words); got = {(float("0." + m[1]), "NGN") for m in _ZERO.finditer(t)} | {(round(float(m[1]) / 100, 6), "USD") for m in _CENTS.finditer(t)}
@@ -182,15 +188,19 @@ def order(p):
     m = NUMBER.match(p["source_title"]); return p["filed"], int(m[1]) if m else 0
 
 
+_MONTH = re.compile("|".join(m.upper() for m in _MON))
 def replaced(docs):
-    """Papers the company replaced within the day: the same title, the same amount, and another day in the one with the higher running number. The corrected notice follows the faulty one within minutes.
-    Checked where the exchange's own record of the day exists: in all eight such cases the later number has the right day."""
-    groups, gone = defaultdict(list), set()
+    """Papers the company replaced soon after: the same title (apart from numbers and the month), the same amount, and another day in the later one, filed the same day with a higher running number or up to three weeks on.
+    Checked against the exchange's own record of the day: in all eight cases within one day, and in 15 of 16 within three weeks, the later paper has the right day."""
+    groups, gone = defaultdict(list), set(); kind = lambda p: KIND.sub("", _MONTH.sub("", p["source_title"].upper().replace("_", " ")))
     for u, p in docs.items():
-        if p["filed"] and p["filed"] != BULK and order(p)[1] and p["dividend_per_share"] > 0: groups[p["ticker"], p["filed"], KIND.sub("", p["source_title"].upper()), p["dividend_per_share"], p["currency"]].append((order(p)[1], u))
+        if p["filed"] and p["filed"] != BULK and order(p)[1] and p["dividend_per_share"] > 0: groups[p["ticker"], kind(p), p["dividend_per_share"], p["currency"]].append((order(p), u))
     for g in groups.values():
-        last = docs[max(g)[1]]
-        gone |= {u for n, u in g for k in ("qualification_date", "payment_date") if docs[u][k] and last[k] and docs[u][k] != last[k]}
+        g.sort()
+        for i, (at, u) in enumerate(g):
+            for (later, v) in g[i + 1:]:
+                if (date.fromisoformat(later[0]) - date.fromisoformat(at[0])).days > 21: break
+                if any(docs[u][k] and docs[v][k] and docs[u][k] != docs[v][k] and abs((date.fromisoformat(docs[u][k]) - date.fromisoformat(docs[v][k])).days) < 100 for k in ("qualification_date", "payment_date")): gone.add(u)
     return gone
 
 
