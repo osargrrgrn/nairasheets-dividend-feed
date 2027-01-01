@@ -79,6 +79,15 @@ def read(form):
             if m and k not in rows and m[1].strip(): rows[k] = m[1].strip()
     if "dividend" not in rows: return []
     how = order(" ".join(form)); cells = {k: [c for c in re.split(r"\s{2,}", v) if c.strip()] for k, v in rows.items()}
+    unit = re.match(r"(?i)\(\s*(kobo|k|naira|n)\s*\)", cells["dividend"][0])      # "Proposed Dividend(kobo)  160  150  6.7%": the unit stands in the label, and the last cell is the change
+    if unit:
+        nums = [c for c in [cells["dividend"][0][unit.end():], *cells["dividend"][1:]] if c.strip() and not c.strip().endswith("%")]
+        if all(re.fullmatch(r"\s*(?:\d+(?:\.\d+)?|-|nil)\s*", c, re.I) for c in nums): cells["dividend"] = [c if not re.search(r"\d", c) else f"{c.strip()} kobo" if unit[1].lower().startswith("k") else f"N{c.strip()}" for c in nums]; rows["dividend"] = "  ".join(cells["dividend"])
+    if len(cells["dividend"]) == 2 and len(cells.get("closure", [])) == 2 and all(first_day(c, how) for c in cells["closure"]):      # a row that does not have two cells is left out of a two-year form, not guessed
+        for k in [k for k, c in cells.items() if len(c) != 2]:
+            day = first_day(rows[k], how) if k == "payment" and len(cells[k]) == 1 else ""; gaps = [(date.fromisoformat(day) - date.fromisoformat(first_day(c, how))).days if day else -1 for c in cells["closure"]]; fits = [i for i, g in enumerate(gaps) if 0 <= g <= 300]
+            if len(fits) == 1: cells[k] = ["", ""]; cells[k][fits[0]] = rows[k]      # one payment day that can only belong to one of the two closures
+            else: cells.pop(k); rows.pop(k)
     two = len(cells["dividend"]) == 2 and all(kobo(c) is not None for c in cells["dividend"]) and all(len(c) == 2 for k, c in cells.items() if k != "dividend")
     if not two and len(cells["dividend"]) > 2: return []
     if not two and len(cells["dividend"]) == 2 and not re.search(r"(?i)\(\w+\)", rows["dividend"]): rows["dividend"] = cells["dividend"][0] if kobo(cells["dividend"][1]) is None else ""

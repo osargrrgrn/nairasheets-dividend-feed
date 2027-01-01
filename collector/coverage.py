@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STATES = ("verified", "exchange", "proposed", "unresolved", "no_dividend", "list_silent", "missing")
 WATCHED = range(2000, 2013)      # the years the month-end lists run through from January to December
-PAPER = {"one_document", "two_documents", "notice_and_form", "payment_open", "form_and_list", "amount_only"}
+PAPER = {"one_document", "two_documents", "notice_and_form", "payment_open", "form_and_list", "paper_and_list", "amount_only"}
 
 
 def listed(marks, counts, year):

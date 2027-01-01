@@ -34,6 +34,12 @@ class Form(unittest.TestCase):
         a, b = read(["Proposed Dividend  N1.40 per share  N1.20 per share", "Closure Date  08/04/33  10/04/32", "Date of Payment  17/05/33  11/05/32", "AGM Date  16/05/33  10/05/32"])
         self.assertEqual((a["amount"], a["closure"], a["qualification"], a["derived"], a["payment"]), (1.4, "2033-04-08", "2033-04-07", True, "2033-05-17")); self.assertEqual((b["amount"], b["closure"], b["payment"]), (1.2, "2032-04-10", "2032-05-11"))
     def test_two_columns_on_one_row_only_are_not_matched_up(self): self.assertEqual([x for x in read(["Proposed Dividend  15 kobo  10 kobo", "Closure Date  30th March 2032"]) if x["amount"]], [])
+    def test_unit_in_the_label_and_a_change_column(self):
+        a, b = read(["Proposed Dividend(kobo)  160  150  6.7%", "Closure Date  27th-31st May, 2033  25th May, 2032", "Date of Payment  27th June, 2033  21st June, 2032"]); self.assertEqual((a["amount"], a["payment"], b["amount"], b["closure"], b["payment"]), (1.6, "2033-06-27", 1.5, "2032-05-25", "2032-06-21"))
+    def test_bare_number_without_a_unit_is_not_an_amount(self): self.assertEqual([x for x in read(["Proposed Dividend  160  150  6.7%", "Closure Date  27th May, 2033  25th May, 2032"]) if x["amount"]], [])
+    def test_row_with_one_cell_belongs_to_the_only_year_it_fits(self):
+        a, b = read(["Proposed Dividend  N1.40  N1.20", "Closure Date  8th April 2033  10th April 2032", "Date of Payment  17th May 2033"]); self.assertEqual((a["payment"], b["payment"], b["closure"]), ("2033-05-17", "", "2032-04-10"))
+        a, b = read(["Proposed Dividend  N1.40  N1.20", "Closure Date  8th April 2033  10th April 2032", "Date of Payment  To be announced"]); self.assertEqual((a["payment"], b["payment"]), ("", ""))
     def test_group_and_company_columns_are_left(self): self.assertEqual(read(["Proposed Dividend  Nil  Nil  N4  Nil", "Closure Date  Nil  Nil  TBD  Nil"]), [])
     def test_impossible_order_of_days_drops_them(self):
         e, = read(["Proposed Dividend  15 kobo", "Closure Date  30th March 2032", "Payment Date  19th January 2032"]); self.assertEqual((e["qualification"], e["payment"]), ("", ""))

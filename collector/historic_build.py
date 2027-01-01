@@ -39,6 +39,12 @@ def period_end_not_register_day(q, words):
     return not re.search(rf"(?i){REGISTER}(?:(?!\b(?:year|period|months?|quarter)\s+end)[^.;]){{0,70}}{day}(?!\W{{0,4}}(?!{d.year})(?:19|20)\d\d)", t)
 
 
+BULK = "2014-07-11"      # everything older was put into the exchange's library on this day; it says nothing about the paper's own age
+def too_old(day, filed):
+    """A day more than 450 days before the paper that gives it is another year's day or a slip of the pen: no dividend is announced or reported that late. Checked on 3,900 dated papers: the true ones end at 435 days."""
+    return bool(day and filed) and filed != BULK and (date.fromisoformat(filed) - date.fromisoformat(day)).days > 450
+
+
 def readings(folder):
     """The assembler's records, one per paper. The company is the one the paper itself names; a paper that names none is left out and counted."""
     out, nameless = {}, []
@@ -49,6 +55,8 @@ def readings(folder):
             continue
         base = dict.fromkeys(("company", "registrar", "announcement_date", "closure_date"), ""); d = {**base, **d, "source_url": r["url"], "source_title": r["name"], "filed": r["filed"], "says_update": says_update(((r.get("said") or r.get("tax")) or [""])[0]), "tax_words": r.get("tax") or r.get("said") or []}
         if period_end_not_register_day(d["qualification_date"] or "", (r.get("said") or []) + (r.get("tax") or [])): d["qualification_date"] = ""; d["unverified"] = [w for w in d.get("unverified") or [] if not w.startswith("qualification_date")]
+        for k in ("qualification_date", "payment_date", "closure_date"):
+            if too_old(d[k], r["filed"]): d[k] = ""
         out[r["url"]] = d
     return out, nameless
 
@@ -94,6 +102,17 @@ def reissued(e, docs):
     return day if any(all(kind(p) == kind(n) and n["filed"] < p["payment_date"] for p in old) for n in new) else ""
 
 
+MEETING = re.compile(r"(?i)NOTICES?[ _]+OF[ _]+(?:\d{4}[ _]+|THE[ _]+)?(?:ANNUAL[ _]+GENERAL|A\.?G\.?M|EXTRA)")
+def meeting_notice(e, docs):
+    """The payment day in the notice of the very meeting that approves the dividend, when it is the last paper filed and comes before that day. Meetings get moved, and the payment moves with them: the notice is the later word.
+    Only when amount and qualification day are unchanged, and no other paper gives a third day."""
+    ps = sorted((docs[u] for u in e.get("documents") or [] if u in docs and docs[u]["payment_date"] and docs[u]["filed"]), key=lambda p: p["filed"])
+    if len({p["payment_date"] for p in ps}) != 2 or any(len({p[k] for p in ps if p[k]}) > 1 for k in ("dividend_per_share", "qualification_date")): return ""
+    day = ps[-1]["payment_date"]; old, new = [p for p in ps if p["payment_date"] != day], [p for p in ps if p["payment_date"] == day]
+    if max(p["filed"] for p in old) >= min(p["filed"] for p in new) or ps[-1]["filed"] == BULK: return ""
+    return day if any(MEETING.search(p["source_title"]) and p["filed"] <= day for p in new) else ""
+
+
 def tax_of(row, papers):
     """The tax words of the papers of this very dividend: same company and amount, and the same qualification day or filed within 100 days of it."""
     q = row["qualification_date"] or row["payment_date"] or row["filed"]; use = []
@@ -137,7 +156,9 @@ def main():
         for e in es: rows.append({**{k: e.get(k, "") for k in FIELDS}, "proof": name, "documents": len(e.get("documents") or [1]), "payment_date": "", "qualification_date": e.get("qualification_date") if name == "payment_open" else "", "note": "; ".join(e.get("unverified") or [])[:300]})
     for r, e in zip([r for r in rows if r["proof"] == "payment_open"], opened):
         day = reissued(e, docs)
-        if day: r.update(payment_date=day, proof="two_documents", note="the company sent the notice again with this payment day; the earlier notice gave another")
+        if day: r.update(payment_date=day, proof="two_documents", note="the company sent the notice again with this payment day; the earlier notice gave another"); continue
+        day = meeting_notice(e, docs)
+        if day: r.update(payment_date=day, proof="two_documents", note="payment day from the later notice of the meeting; the first notice gave another")
     print("repeats of a dividend already listed", len(echo))
     for r in rows: r["tax"], n = tax_of(r, papers); r["note"] = "; ".join(x for x in (r.get("note"), n) if x)
     free = books_free([src] + [a for i, a in enumerate(sys.argv) if sys.argv[i - 1] == "--books"])

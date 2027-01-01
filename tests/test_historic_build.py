@@ -49,6 +49,19 @@ class Again(unittest.TestCase):
     def test_same_day_is_no_order(self): self.assertEqual(self.go(filed="2031-04-01"), "")
 
 
+class Meeting(unittest.TestCase):
+    """The later notice of the meeting gives the payment day. Invented companies."""
+    def go(self, title="329_ZENDA_PLC-_NOTICES_OF_ANNUAL_GENERAL_MEETING_(AGM).pdf", filed="2031-06-03", day="2031-06-30", q="2031-04-13", amount=9.0, more=()):
+        x = lambda t, d, f, q="2031-04-13", a=9.0: dict(source_title=t, payment_date=d, qualification_date=q, dividend_per_share=a, filed=f)
+        d = {"a": x("311_ZENDA_DIVIDEND.pdf", "2031-04-30", "2031-01-20"), "b": x(title, day, filed, q, amount)} | {str(i): x(*m) for i, m in enumerate(more)}; return b.meeting_notice({"documents": list(d)}, d)
+    def test_moved_meeting(self): self.assertEqual(self.go(), "2031-06-30")
+    def test_resolutions_after_the_meeting_are_not_the_notice(self): self.assertEqual(self.go(title="329_ZENDA_PLC-OUTCOME_OF_ANNUAL_GENERAL_MEETING.pdf"), "")
+    def test_notice_older_than_the_other_paper(self): self.assertEqual(self.go(filed="2031-01-02"), "")
+    def test_notice_filed_after_its_own_day(self): self.assertEqual(self.go(filed="2031-07-05"), "")
+    def test_other_register_day_or_amount(self): self.assertEqual((self.go(q="2031-05-13"), self.go(amount=8.0)), ("", ""))
+    def test_third_day(self): self.assertEqual(self.go(more=[("340_ZENDA_PRESS.pdf", "2031-07-09", "2031-06-20")]), "")
+
+
 class Folder(unittest.TestCase):
     def test_company_is_the_one_the_paper_names(self):
         with tempfile.TemporaryDirectory() as d:
@@ -60,6 +73,7 @@ class Folder(unittest.TestCase):
 
 class PeriodEnds(unittest.TestCase):
     """The last day of the accounts is not the day the register is read. Invented companies."""
+    def test_day_far_older_than_its_paper(self): self.assertEqual([b.too_old(*x) for x in (("2031-04-26", "2034-08-26"), ("2033-04-26", "2034-06-26"), ("2012-04-26", b.BULK), ("", "2034-01-01"), ("2034-05-01", "2034-04-01"))], [True, False, False, False, False])
     def test_end_of_the_accounts(self):
         for q, w in (("2021-12-31", "total dividend for the financial year ended December 31, 2021 to N3"), ("2021-06-30", "from the retained earnings account as at 30 June 2021. Payment"), ("2022-06-30", "300 kobo per share for the period ended 30 June 2022. Withholding"), ("2020-12-31", ""), ("2020-05-31", "audited results for the year ended 31 May 2020"),
                      ("2019-12-31", "Register and Qualification Date Period Ended 31 December 2019 Proposed")): self.assertTrue(wrong_day(q, [w]), w)
