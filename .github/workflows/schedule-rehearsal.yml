@@ -1,0 +1,28 @@
+name: Collection schedule rehearsal (read-only)
+
+# Runs the decision, the alarm (dry) and the proof on GitHub itself, on a pull request. Collects nothing and writes nothing.
+on:
+  pull_request:
+    paths: ["collector/schedule_gate.py", ".github/workflows/*dividends.yml", ".github/workflows/schedule-rehearsal.yml"]
+
+permissions:
+  contents: read
+  actions: read
+  issues: read
+
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - id: gate
+        run: python -u -m collector.schedule_gate gate
+      - run: echo "the collecting job would ${{ steps.gate.outputs.go == 'true' && 'run' || 'be skipped' }}"
+      - run: python -u -m collector.schedule_gate watch --dry-run
+      - run: COLLECTION_STARTED=0 python -u -m collector.schedule_gate proof
+      - name: An old record must fail the proof
+        run: if COLLECTION_STARTED=9999999999 python -u -m collector.schedule_gate proof; then exit 1; fi
