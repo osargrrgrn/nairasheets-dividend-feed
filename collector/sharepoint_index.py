@@ -93,6 +93,23 @@ NEGATIVE_RE = re.compile(
 )
 
 
+# The only kinds of paper that are not opened as notices. Everything else is, last in the queue: a filter that has to recognise a dividend by its title misses every title nobody thought of.
+# Accounts are left to the step that reads accounts (accounts_evidence); the others never announce a dividend.
+RULED_OUT_RE = re.compile(
+    r"FINANCIAL[_ ]+STATEMENT|FINANCIALSTATEMENT|ANNUAL[_ ]+REPORT|(?:^|[^A-Z])U?AFS(?:$|[^A-Z])|(?:^|[^A-Z])UFS(?:$|[^A-Z])|UNAUDITED|AUDITED[_ ]+(?:ACCOUNT|RESULT|IFRS|CONSOLIDATED)|QUARTER[_ ]+\d[_ ]*-?[_ ]*FINANCIAL|FORECAST|"
+    r"INSIDER|SHARE[_ ]+DEALING|DEALING[S]?[_ ]+IN|DIRECTOR'?S?[_ ]+DEALING|CLOSED?[_ ]+PERIOD|NOTICES?[_ ]+OF[_ ]+(?:BOARD|COMPLETION)|SHAREHOLDING|FREE[_ ]+FLOAT|APPOINTMENT|RESIGNATION|RETIREMENT|BOARD[_ ]+CHANGE|CHANGE[_ ]+OF[_ ]+NAME|"
+    r"TRADING[_ ]+SYMBOL|COMMERCIAL[_ ]+PAPER|VOTING|GOVERNANCE|SUSTAINABILITY|WHISTLE|COMPLAINT|LITIGATION|RIGHTS?[_ ]+ISSUE|TENDER[_ ]+OFFER|SHARE[_ ]+BUY|CREDIT[_ ]+RATING|CAPITAL[_ ]MARKETS[_ ]DAY|NCCG|^CIRCULAR",
+    re.I,
+)
+# A release about the accounts is not the accounts: it is where the board says what it pays.
+RELEASE_RE = re.compile(r"(?:PRESS|EARNINGS?|RESULTS?)[_ ]+(?:RELEASE|STATEMENT|ANNOUN?C)", re.I)
+
+
+def _ruled_out(name: str) -> bool:
+    bare = CATEGORY_SUFFIX_RE.sub("", re.sub(r"\.pdf$", "", name or "", flags=re.I))
+    return bool(RULED_OUT_RE.search(bare)) and not RELEASE_RE.search(bare)
+
+
 def _title_of(name: str) -> str:
     base = re.sub(r"\.pdf$", "", name or "", flags=re.I)
     base = CATEGORY_SUFFIX_RE.sub("", base)
@@ -114,16 +131,16 @@ def says_nothing(name: str, title: str) -> bool:
 
 
 def _tier(name: str):
-    """0 = dividend title, 1 = resolution/outcome, None = not a candidate."""
+    """0 = dividend title, 1 = may hold the decision, 2 = the title says nothing either way: opened last, None = a kind of paper that never announces one."""
     title = _title_of(name)
     hay = title if title else name
     if NEGATIVE_RE.search(hay) and not re.search(r"DIVIDEND|DISTRIBUTION", hay, re.I):
-        return None
+        return None if _ruled_out(name) else 2
     if TIER1_RE.search(hay):
         return 0
     if TIER2_RE.search(hay) or TIER3_RE.search(hay) or says_nothing(name, title):
         return 1
-    return None
+    return None if _ruled_out(name) else 2
 
 
 def _since_iso() -> str:
@@ -149,7 +166,7 @@ def _doc_number(name: str) -> int:
 
 
 # NGX keeps some fund distribution announcements (for example NIDF) in a second library on a sub-site. It is readable the same way,
-# but only through the sub-site's own API root. Only dedicated dividend / distribution titles are taken from it.
+# but only through the sub-site's own API root. Titles there follow no pattern, so the same rule applies: everything is opened except the kinds that never announce one.
 ALT_WEB = "/Listings-site/corporate-disclosure-site"
 ALT_FOLDER = ALT_WEB + "/Documents"
 SOURCES = ((FOLDER, "", False), (ALT_FOLDER, ALT_WEB, True))
@@ -212,7 +229,7 @@ def discover_from_sharepoint(known: set, debug: dict, started: float) -> list:
                     if not name.lower().endswith(".pdf"):
                         continue
                     tier = _tier(name)
-                    if tier is None or (only_dedicated and tier != 0):
+                    if tier is None:
                         continue
                     dbg["dividend_like"] += 1
 

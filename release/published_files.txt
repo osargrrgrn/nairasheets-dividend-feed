@@ -19,3 +19,4 @@ data/revision_notices.json
 data/document_readings.json
 data/official/list_dates.json
 data/official/accounts_dividends.json
+data/official/weekly_dividends.json

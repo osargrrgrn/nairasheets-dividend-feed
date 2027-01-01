@@ -171,6 +171,9 @@ def _due(feed, current): return [(current.get(r["ticker"], r["ticker"]), (D(r["q
 def update():
     """Run by the publishing job before the collector: keeps the saved dividend columns current. A list that is not sound changes nothing."""
     from .share_actions import _current
+    from . import weekly_list
+    try: weekly_list.update()
+    except Exception as exc: print("WEEKLY reports could not be read", repr(exc)[:120])      # the daily list is still worth having
     marks, feed, closed = load(); day, got, new, usual = read_lists(marks); state, why = judge(day, got, date.today().isoformat(), usual, closed, _due(feed, _current()))
     print("LISTS", state, why, day)
     if state == "SOUND" and new != marks: (ROOT / "data/official/list_dates.json").write_text("{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in sorted(new.items())) + "\n}\n", encoding="utf-8")
@@ -180,8 +183,9 @@ def main():
     if "--update-lists" in sys.argv: return update()
     from .share_actions import _current
     from .symbol_changes import symbol_map
+    from .weekly_list import joined
     marks, feed, closed = load(); current = _current(); today = date.today().isoformat(); day, got, marks, usual = read_lists(marks)
-    state, why = judge(day, got, today, usual, closed, _due(feed, current)); r = report(state, why, day, feed, marks, current, old_symbols=symbol_map())
+    state, why = judge(day, got, today, usual, closed, _due(feed, current)); r = report(state, why, day, feed, joined(marks), current, old_symbols=symbol_map())
     title, body = message(r); out = Path(sys.argv[1]); out.write_text(json.dumps(dict(r, title=title, body=body, fingerprint=fingerprint(r)), indent=1, ensure_ascii=False), encoding="utf-8")
     print("REPORT", json.dumps(r, ensure_ascii=False)); print(title); print(body)
 

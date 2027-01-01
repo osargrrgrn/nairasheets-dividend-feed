@@ -8,13 +8,15 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
+SHOWN = ("daily", "weekly")      # the exchange's daily list, and what only its weekly reports show
 LIST = Path(__file__).resolve().parent.parent / "data" / "official" / "list_dates.json"
 
 
 @lru_cache(None)
 def _list():
-    try: return json.loads(LIST.read_text(encoding="utf-8"))
-    except FileNotFoundError: return {}
+    from .weekly_list import joined
+    try: return joined(json.loads(LIST.read_text(encoding="utf-8")))
+    except FileNotFoundError: return joined({})
 
 
 def _amount(v):
@@ -28,7 +30,7 @@ def listed_amounts(symbol, qualification, marks=None):
     except (TypeError, ValueError): return []
     got = defaultdict(set)
     for _, v, kind in (marks if marks is not None else _list()).get(symbol, []):
-        if kind != "daily" or not v.get("exDiv") or not -2 <= (date.fromisoformat(v["exDiv"]) - q).days <= 7: continue
+        if kind not in SHOWN or not v.get("exDiv") or not -2 <= (date.fromisoformat(v["exDiv"]) - q).days <= 7: continue
         got[v["exDiv"]] |= {a for a in (_amount(v.get("final")), _amount(v.get("interim"))) if a}
     return sorted(got.items())
 
@@ -69,7 +71,7 @@ def listed_dividends(symbol, marks=None):
     """[(ex day, amount)] for each ex-dividend day on the daily list, once, however many days it was repeated."""
     got = {}
     for _, v, kind in (marks if marks is not None else _list()).get(symbol, []):
-        if kind != "daily" or not v.get("exDiv"): continue
+        if kind not in SHOWN or not v.get("exDiv"): continue
         for f in ("final", "interim"):
             a = _amount(v.get(f))
             if a: got.setdefault(v["exDiv"], a)

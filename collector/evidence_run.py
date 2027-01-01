@@ -46,7 +46,7 @@ def gaps(feed, marks, current, since):
     for who, seq in sorted(marks.items()):
         days = defaultdict(set)
         for _, v, kind in seq:
-            if kind == "daily" and v.get("exDiv", "") >= since:
+            if kind in ("daily", "weekly") and v.get("exDiv", "") >= since:
                 for f in ("final", "interim"):
                     try: days[v["exDiv"]].add(float(v.get(f, "").replace(",", "")))
                     except ValueError: pass

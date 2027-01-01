@@ -40,8 +40,9 @@ def workflow_steps(root, path, job):
 
 
 def run_workflow(name, path, job, quiet=False):
-    root = clone(name); t = time.time(); ok = True; failed = []
+    root = clone(name); t = time.time(); ok = True; failed = []; notes = BOX / f"{name}.env"; notes.write_text("")
     for step, cmd, env, soft in workflow_steps(root, path, job):
+        env = {**env, "GITHUB_ENV": str(notes), **dict(l.split("=", 1) for l in notes.read_text().splitlines() if "=" in l)}      # what one step notes for the next, as on GitHub
         print(f"  step: {step}", flush=True); code, _ = sh(cmd, cwd=root, env=env, quiet=quiet)
         if code: failed.append(step + (" (allowed to fail)" if soft else "")); ok = ok and soft
         if code and not soft: break

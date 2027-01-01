@@ -72,6 +72,20 @@ def paid_on(words, after):
     day = days.pop() if len(days) == 1 else ""; return day if day and after and 0 <= (date.fromisoformat(day) - date.fromisoformat(after)).days <= 300 else ""
 
 
+_WAS = re.compile(r"(?i)dividends?\b[^.;]{0,90}?\b(?:was|were|has\s+been|have\s+been|had\s+been)\b[^.;]{0,40}?\bpaid\s+on\s+(?:the\s+)?" + _DATE.replace("%s", "1"))
+def paid_before(words, amount, q):
+    """The paper looks back: "an interim dividend of 100 kobo was approved and paid on 17 November 2023". With a later register day beside it (for a bonus, or for the meeting) that is no new dividend. Only when every mention of the amount is of that kind."""
+    if not q or not amount: return False
+    k, t = amount * 100, re.sub(r"\s+", " ", " \n ".join(words)); forms = [rf"(?<![\d.]){re.escape(f'{k:g}')}\s*k(?:obo)?\b", rf"(?:N|₦|=N=|NGN)\s?{re.escape(f'{amount:g}')}(?:\.?0+)?(?![\d.]*\d)", rf"(?:N|₦|=N=|NGN)\s?{amount:.2f}"]
+    said = {m.start() for f in forms for m in re.finditer(f"(?i){f}", t)}; past = []
+    for m in _WAS.finditer(t):
+        g = m.groupdict()
+        try: day = date(int(g["y1"]), _MON[(g["m1"] or g["n1"]).lower()], int(g["d1"] or g["e1"])).isoformat()
+        except ValueError: continue
+        if day < q: past.append(m.span())
+    return bool(said and past) and all(any(a <= x <= b for a, b in past) for x in said)
+
+
 def readings(folder):
     """The assembler's records, one per paper. The company is the one the paper itself names; a paper that names none is left out and counted."""
     out, nameless = {}, []
@@ -85,6 +99,7 @@ def readings(folder):
         if period_end_not_register_day(d["qualification_date"] or "", (r.get("said") or []) + (r.get("tax") or [])): d["qualification_date"] = ""; d["unverified"] = [w for w in d.get("unverified") or [] if not w.startswith("qualification_date")]
         for k in ("qualification_date", "payment_date", "closure_date"):
             if too_old(d[k], r["filed"]): d[k] = ""
+        if paid_before((r.get("said") or []) + (r.get("tax") or []), d["dividend_per_share"], d["qualification_date"]): continue
         if d["qualification_date"] and not d["payment_date"]:
             day = paid_on((r.get("said") or []) + (r.get("tax") or []), d["qualification_date"])
             if day: d["payment_date"] = day; d["unverified"] = [w for w in d.get("unverified") or [] if not w.startswith("payment_date")]

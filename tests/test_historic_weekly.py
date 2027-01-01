@@ -1,8 +1,8 @@
 """The exchange's weekly market reports, and papers held against them. Invented companies and amounts."""
 import unittest
-from collector.historic_build import funds_paper, paid_on
+from collector.historic_build import funds_paper, paid_before, paid_on
 from collector.historic_merge import add_weekly, against_exchange, another_company, complete
-from collector.historic_weekly import entries
+from collector.weekly_list import add, entries, joined
 from collector.sharepoint_index import _tier
 
 OLD = "CORPORATE ACTION COMPANY CLOSURE DATE DIVIDEND BONUS PAYMENT DATE AGM DATE EX-DIV PRICE ORIBA PLC 04/11/2014 N1.50 NIL 19/11/2014 N/A N40.4 ZENDA FOODS PLC 05/11/2014 7.5 kobo NIL 24/11/2014 20/11/2014 N5.29 KOLA PLC 07/11/2014 NIL 1 FOR 2 N/A 20/11/2014 N0.50 NEW LISTING A total of 5,000"
@@ -49,12 +49,34 @@ class WhosePaper(unittest.TestCase):
     def test_a_round_amount_can_be_two_companies(self): r = [row("ORIBA", 0.5, url="https://x/a.pdf"), row("ZENDA", 0.5, url="https://x/ZENDA.pdf")]; self.assertEqual(len(another_company(r, lambda n: ("ZENDA", ""))[0]), 2)
 
 
+class PaidBefore(unittest.TestCase):
+    T = "An interim dividend of 100 kobo per ordinary share was approved and paid on 17 November 2023. Final Dividend: not applicable. Bonus of 1 for 50. Qualification Date 3 May 2024"
+    def test_looking_back(self): self.assertTrue(paid_before([self.T], 1.0, "2024-05-03"))
+    def test_a_new_one_of_the_same_amount(self): self.assertFalse(paid_before([self.T + " The Board proposes a final dividend of 100 kobo per share."], 1.0, "2024-05-03"))
+    def test_another_amount(self): self.assertFalse(paid_before([self.T + " A final dividend of 50 kobo is proposed."], 0.5, "2024-05-03"))
+    def test_still_to_come(self): self.assertFalse(paid_before(["A dividend of 100 kobo will be paid on 17 June 2024"], 1.0, "2024-05-03"))
+
+
+class SecondOpinion(unittest.TestCase):
+    D = {"ORIBA": [["2024-05-30", {"exDiv": "2024-05-27", "final": "0.3"}, "daily"]], "ZENDA": []}
+    def w(self, t, ex, a="0.3"): return {"read": [], "marks": {t: [["2024-05-31", {"exDiv": ex, "final": a}, "weekly"]]}}
+    def test_what_the_daily_list_leaves_out_is_added(self): self.assertEqual(joined(self.D, self.w("ZENDA", "2024-05-27"))["ZENDA"][0][2], "weekly")
+    def test_what_it_has_is_not_counted_twice(self): self.assertEqual(joined(self.D, self.w("ORIBA", "2024-05-28")), self.D)
+    def test_another_dividend_of_the_company(self): self.assertEqual(len(joined(self.D, self.w("ORIBA", "2024-11-04"))["ORIBA"]), 2)
+    def test_an_unreadable_report_stays_to_be_read(self): st = {"read": [], "marks": {}}; self.assertEqual((add(st, "Week Ended 12-04-2024.pdf", "", str), st["read"]), (0, []))
+    def test_read_once(self):
+        st = {"read": [], "marks": {}}; who = lambda n: "ORIBA" if n.startswith("Oriba") else ""; text = NEW + " x" * 400
+        self.assertEqual((add(st, "Week Ended 12-04-2024.pdf", text, who), add(st, "Week Ended 12-04-2024.pdf", text, who)), (1, 0)); self.assertEqual(st["marks"], {"ORIBA": [["2024-04-12", {"exDiv": "2024-04-10", "final": "1.8"}, "weekly"]]})
+
+
 class Titles(unittest.TestCase):
     T = "50001_ORIBA_PLC-%s_CORPORATE_ACTIONS_MAY_2025.pdf"
     def test_opened(self):
         for t in ("CORPORATE_ACTIONS_OF_ORIBA_PLC", "ORIBA_PLC", "ORRIBA_PLC", "CORPERATE_ACTION", "COPORATE_ACTION_DEC_2024", "CORPORATE_AVTION", "CORPORATE_DISCLOSURE", "NOTICE_OF_AGM", "NOTICE_OF_55TH_ANNUAL_GENERAL_MEETING", "RESOLUTIONS_FROM_THE_3RD_ANNUAL_GENERAL_MEETING", "CLOSURE_OF_REGISTER"): self.assertIsNotNone(_tier(self.T % t), t)
     def test_not_opened(self):
-        for t in ("CHANGE_OF_NAME", "APPOINTMENT_OF_DIRECTOR", "INSIDER_DEALING", "NOTICE_OF_BOARD_MEETING", "SUSTAINABILITY_REPORT", "CREDIT_RATING"): self.assertIsNone(_tier(self.T % t), t)
+        for t in ("CHANGE_OF_NAME", "APPOINTMENT_OF_DIRECTOR", "INSIDER_DEALING", "NOTICE_OF_BOARD_MEETING", "SUSTAINABILITY_REPORT", "CREDIT_RATING", "QUARTER_1_-_FINANCIAL_STATEMENT_FOR_2025", "2025_AFS", "CLOSED_PERIOD"): self.assertIsNone(_tier(self.T % t), t)
+    def test_a_title_nobody_thought_of_is_opened_last(self):
+        for t in ("EXPLANATORY_NOTE", "BOARD_RESOLUTION", "LETTER_TO_SHAREHOLDERS", "H1_2026_EARNINGS_RELEASE", "PRESS_RELEASE_(Q3_UFS)", "2025_AFS_EARNINGS_RELEASE", "POST_CBN_APPROVAL"): self.assertEqual(_tier(self.T % t), 2, t)
     def test_explicit_titles_still_come_first(self): self.assertEqual((_tier(self.T % "FINAL_DIVIDEND"), _tier(self.T % "ORIBA_PLC")), (0, 1))
 
 

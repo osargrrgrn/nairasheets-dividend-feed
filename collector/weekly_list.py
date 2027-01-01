@@ -1,0 +1,130 @@
+"""The exchange's weekly market reports as evidence: which shares it marked down for a dividend that week, and by how much. The daily list leaves some companies out; the reports name them.
+
+    python -m collector.weekly_list            reads the reports of the last weeks that were not read yet and keeps what they say in data/official/weekly_dividends.json. Prices are never kept.
+
+Each report names the shares whose price was marked down for a dividend that week:
+    to early 2018    COMPANY  CLOSURE DATE  DIVIDEND  BONUS  PAYMENT DATE  AGM DATE  EX-DIV PRICE
+    since then       S/N  Security  Closure Date (or Ex-Div Date)  Last Close Price  Dividend  [Bonus]  Ex-div Price
+Like the daily list, this is a second opinion: it can confirm or question what a company paper says, and it publishes nothing by itself."""
+import json
+import re
+from datetime import date, timedelta
+from pathlib import Path
+
+FILE = Path(__file__).resolve().parent.parent / "data/official/weekly_dividends.json"
+FOLDER = "/market_data-site/other-market-information-site/Week Market Report"
+SAME = 4      # days: the two sources can differ by a holiday about the ex-dividend day
+
+DAY = r"\d{1,2}\s?/\s?\d{1,2}\s?/?\s?(?:20)?\d\d\b"
+MONEY = r"(?:=?[Nn]=?|₦)?\s?\d+(?:,\d{3})*(?:\.\d+)?"
+NONE = r"(?:[Nn][Ii][Ll]|N/A|-)"
+BONUS = rf"(?:{NONE}|\d+\s*(?:FOR|for|For|:)\s*\d+)"
+NAME = r"[A-Z0-9][A-Za-z0-9&.,'’():/ -]{1,70}?"
+OLD = re.compile(rf"(?P<name>{NAME})\s+(?P<day>{DAY})\s+(?P<div>(?:{MONEY})(?:\s*(?:kobo|k)\b)?|{NONE})\s*(?P<word>\([^)]{{0,40}}\))?\s+(?P<bonus>{BONUS})\s+(?P<a>{DAY}|N/A|NIL|TBA|-)\s+(?P<b>{DAY}|N/A|NIL|TBA|-)")
+NEW = re.compile(rf"\s*(?:\d{{1,2}}\.?\s+)?(?P<name>{NAME})\s+(?:(?P<day>{DAY})\s+)?(?P<close>{MONEY})\s+(?P<div>{MONEY}|{NONE})(?P<word>\s*\([^)]{{0,40}}\))?\s+(?:(?P<bonus>{BONUS})\s+)?(?P<ex>{MONEY})")
+OLD_HEAD = re.compile(r"(?i)company\s+closure\s+date\s+dividend\s+bonus\s+(payment|agm)\s+date\s+(?:payment|agm)\s+date\s+ex-?\s?(?:div|scrip)[^N\d]{0,12}price")
+NEW_HEAD = re.compile(r"(?i)(?:closure|ex-?\s?div(?:idend)?)\s+date\s+last\s+close\s+price\s+dividend\s+(?:bonus\s+)?ex-?\s?div[a-z/ -]*price")
+NO_DAY_HEAD = re.compile(r"(?i)s\s?/\s?n\s+security\s+(last\s+close\s+price\s+dividend|dividend\s+last\s+close\s+price)\s+ex-?\s?div[a-z/ -]*price")
+SAID = re.compile(rf"price of (?P<name>{NAME}) was adjusted on the (?P<d>\d\s?\d?)\s?(?:st|nd|rd|th) of (?P<m>[A-Z][a-z]+),? (?P<y>20\d\d),? for (?:a|an) (?P<word>[a-z ]{{0,20}})dividend of (?P<div>{MONEY}) as .{{0,60}}?last close price was (?P<close>{MONEY})\s?,? hence the ex-div price (?P<ex>{MONEY})")
+MONTHS = "january february march april may june july august september october november december".split()
+num = lambda s: float(re.sub(r"[^\d.]", "", s))
+
+
+def iso(s, week=""):
+    """Day first. Some reports print the month first; the week of the report settles it, and a day that fits neither way is no day."""
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/?(20\d\d|\d\d)", re.sub(r"\s", "", s or "")); got = []
+    for d, mo in ((m[1], m[2]), (m[2], m[1])) if m else ():
+        try: got.append(date(int(m[3]) + (2000 if len(m[3]) == 2 else 0), int(mo), int(d)).isoformat())
+        except ValueError: pass
+    if not week: return got[0] if got and m[2] and int(m[2]) <= 12 else ""
+    return next((g for g in got if near(g, week)), "")
+
+
+def near(day, week): return not week or -3 <= (date.fromisoformat(week) - date.fromisoformat(day)).days <= 12
+
+
+def week_end(name):
+    m = re.search(r"(\d{1,2})[-_. ](\d{1,2})[-_. ](20\d\d)", name); return iso("/".join(m.groups())) if m else ""
+
+
+def adds_up(close, div, ex): return abs(close - div - ex) <= max(0.011, 0.001 * close)
+
+
+def entries(text, week):
+    """The marked-down shares of one report. Where the prices are printed, close less dividend must be the new price, or a column was lost and the row is left out.
+    A day cell shared by several rows is printed once: the rows below it have the same day. A table without days gives the week only."""
+    out = []; text = re.sub(r"\s+", " ", text); word = lambda w: (w or "").strip("() ").lower()
+    for m in OLD_HEAD.finditer(text):
+        at = m.end()
+        while True:
+            r = OLD.match(text, at + (len(text[at:]) - len(text[at:].lstrip())))
+            if not r: break
+            ex = iso(r["day"], week); pay, agm = (r["a"], r["b"]) if m[1].lower() == "payment" else (r["b"], r["a"]); pay, agm = iso(pay), iso(agm); k = bool(re.search(r"(?i)\d\s*(?:kobo|k)\b", r["div"]))
+            if re.search(r"\d", r["div"]) and ex: out.append(dict(name=r["name"].strip(" :"), ex=ex, amount=round(num(r["div"]) / (100 if k else 1), 6), payment=pay if pay and pay >= ex and not (agm and pay < agm) else "", word=word(r["word"])))
+            at = r.end(); tail = re.match(rf"\s*(?:{MONEY})", text[at:]); at += tail.end() if tail else 0
+    for head, dated in ((NEW_HEAD, True), (NO_DAY_HEAD, False)):
+        for m in head.finditer(text):
+            at, day = m.end(), ""; swap = not dated and m[1].lower().startswith("dividend")
+            while True:
+                r = NEW.match(text, at)
+                if not r or (dated and not r["day"] and not day): break
+                at = r.end(); day = iso(r["day"], week) if r["day"] else day
+                if not re.search(r"\d", r["div"]): continue
+                close, div = (num(r["div"]), num(r["close"])) if swap else (num(r["close"]), num(r["div"]))
+                if not adds_up(close, div, num(r["ex"])) and not re.search(r"\d", r["bonus"] or ""): continue
+                if day or not dated: out.append(dict(name=r["name"].strip(" :"), ex=day, amount=div, payment="", word=word(r["word"])))
+    for r in SAID.finditer(text):
+        if r["m"].lower() not in MONTHS or not adds_up(num(r["close"]), num(r["div"]), num(r["ex"])): continue
+        ex = iso(f"{re.sub(' ', '', r['d'])}/{MONTHS.index(r['m'].lower()) + 1}/{r['y']}", week)
+        if ex: out.append(dict(name=r["name"].strip(), ex=ex, amount=num(r["div"]), payment="", word=word(r["word"])))
+    return [e for e in out if e["amount"] > 0]
+
+
+def load():
+    try: return json.loads(FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError: return {"read": [], "marks": {}}
+
+
+def joined(marks, weekly=None):
+    """The daily list's columns, with every dividend only the weekly reports show. What the daily list has itself is not repeated, so nothing counts twice."""
+    weekly = (load() if weekly is None else weekly)["marks"]; out = dict(marks)
+    for who, seen in weekly.items():
+        have = [v["exDiv"] for _, v, k in marks.get(who, []) if k == "daily" and v.get("exDiv") and any(v.get(f) for f in ("final", "interim"))]
+        new = [x for x in seen if not any(abs((date.fromisoformat(x[1]["exDiv"]) - date.fromisoformat(h)).days) <= SAME for h in have)]
+        if new: out[who] = [*marks.get(who, []), *new]
+    return out
+
+
+def add(store, name, text, who):
+    """One report more. A report with hardly any text was not readable: it stays on the list of those still to read."""
+    if name in store["read"] or len(text or "") < 500: return 0
+    n = 0
+    for e in entries(text, week_end(name)):
+        t = who(e["name"])
+        if not t or not e["ex"]: continue
+        line = [week_end(name), {"exDiv": e["ex"], "final": f"{e['amount']:g}"}, "weekly"]; mine = store["marks"].setdefault(t, [])
+        if not any(x[1] == line[1] for x in mine): mine.append(line); mine.sort(key=lambda x: x[1]["exDiv"]); n += 1
+    store["read"] = sorted({*store["read"], name}); return n
+
+
+def update(since=None):
+    from . import sharepoint_index as sp
+    from .doc_text import listing
+    from .pdf_extract import download_pdf_text
+    from .share_actions import _current, issuer
+    store = load(); since = since or (date.today() - timedelta(70)).isoformat(); current = _current(); n = 0
+    def who(name): t = issuer(name)[0]; return current.get(t, t)
+    for r in listing(since + "T00:00:00Z", FOLDER, FOLDER.rsplit("/", 1)[0]):
+        name = r.get("Name") or ""
+        if not name.lower().endswith(".pdf") or name in store["read"]: continue
+        try: n += add(store, name, download_pdf_text(sp._to_url(r["ServerRelativeUrl"])), who)
+        except Exception as exc: print("WEEKLY not read", name[:80], repr(exc)[:80])
+    print("WEEKLY reports read", len(store["read"]), "new dividends", n)
+    save(store)
+
+
+def save(store):
+    FILE.write_text("{\n\"read\": " + json.dumps(store["read"], ensure_ascii=False) + ",\n\"marks\": {\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in sorted(store["marks"].items())) + "\n}\n}\n", encoding="utf-8")
+
+
+if __name__ == "__main__": update()
