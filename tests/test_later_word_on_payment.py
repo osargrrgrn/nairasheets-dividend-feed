@@ -35,7 +35,9 @@ class Notices(unittest.TestCase):
     def test_about_a_dividend(self):
         for t, x in (("ZENDA CHANGE IN DIVIDEND PAYMENT DATE", ""), ("ZENDA NOTICE OF AMENDMENT OF AGM", ""), ("ZENDA CORRECTION", "the qualification date is now 2 May"), ("ZENDA POSTPONEMENT", "The Annual General Meeting will now hold")): self.assertTrue(about_dividend(t, x), t)
     def test_about_something_else(self):
-        for t, x in (("ZENDA ANNOUNCEMENT ON SPA EXTENSION", "the share purchase agreement is extended"), ("ZENDA AMENDED Q3 ACCOUNTS", "revenue rose"), ("ZENDA CHANGE OF REGISTERED ADDRESS", "our new office")): self.assertFalse(about_dividend(t, x), t)
+        for t, x in (("ZENDA ANNOUNCEMENT ON SPA EXTENSION", "the share purchase agreement is extended"), ("ZENDA AMENDED Q3 ACCOUNTS", "revenue rose"), ("ZENDA CHANGE OF REGISTERED ADDRESS", "our new office"),
+                     ("ZENDA ANNOUNCEMENT ON SPA EXTENSION", "The long stop date of the agreement is extended to 30 June. " + "The transaction remains subject to consent. " * 8 + "Zenda paid a dividend of N0.30 per share in May and held its Annual General Meeting."),
+                     ("ZENDA AMENDED Q3 ACCOUNTS", "A figure in note 4 was corrected. " + "Revenue rose in the quarter. " * 12 + "No dividend was declared for the period.")): self.assertFalse(about_dividend(t, x), t)
 
 
 class AnotherDay(unittest.TestCase):

@@ -23,9 +23,17 @@ def cancels_dividend(text):
 def is_revision_notice(title: str, amount) -> bool:
     return bool(REVISION_TITLE.search((title or "").replace("_", " "))) and not float(amount or 0)
 
+_TERM = r"dividend|qualification\s+date|closure\s+of\s+(?:the\s+)?register|payment\s+date|record\s+date|general\s+meeting|\bA\.?G\.?M\b"
+_MOVED = re.compile(r"(?i)\b(?:chang|postpon|re-?schedul|amend|revis|cancel|withdr|correct|erratum|corrigend|adjourn|mov(?:ed|ing)\b|shift|extend|extension|updat|replac|supersed|instead|(?:is|are|will|shall)\s+now\b|new\s+(?:date|payment))")
 def about_dividend(title, text):
-    """Can this notice change a dividend at all? "Extension of the share purchase agreement" or "amended quarterly accounts" cannot: a notice that changes one speaks of it, of the register, or of the meeting that approves it."""
-    return bool(re.search(r"(?i)dividend|distribution|qualification\s+date|closure\s+of\s+(?:the\s+)?register|payment\s+date|general\s+meeting|\bA\.?G\.?M\b", (title or "").replace("_", " ") + " " + (text or "")))
+    """Can this notice change a dividend at all? Its title speaks of the dividend, the register or the meeting, or one of its sentences says that one of these is changed.
+    That a paper merely mentions a dividend somewhere proves nothing: nearly every company paper does, in its closing lines about the company."""
+    if re.search("(?i)" + _TERM, re.sub(r"[_\s]+", " ", title or "")): return True
+    return any(re.search("(?i)" + _TERM, x) and _MOVED.search(x) for x in re.split(r"(?<=[a-z)][.;])\s+(?=[A-Z])|\n\s*\n", text or "") for x in _windows(x))
+
+def _windows(x, size=240):
+    """A paper without full stops is one endless sentence: look at it piece by piece."""
+    return [x] if len(x) <= size else [x[i:i + size] for i in range(0, len(x), size // 2)]
 
 def _first(pattern, text):
     m = re.search(pattern + DATE_TOKEN, text, re.I)
