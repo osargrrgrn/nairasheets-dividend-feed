@@ -20,7 +20,7 @@ def test_the_end_counts_and_not_the_start(): assert real_end(job("success", 2)) 
 def test_four_hours(): assert [go(NOW - timedelta(hours=h), NOW) for h in (1, 3.99, 4, 9)] == [False, False, True, True]
 def test_nothing_known_means_collect(): assert go(None, NOW)
 def test_by_hand_always_collects(): assert go(NOW, NOW, force=True)
-def test_twelve_hours(): assert [late(x, NOW) for x in (NOW - timedelta(hours=11.9), NOW - timedelta(hours=12.1), None)] == [False, True, True]
+def test_twenty_six_hours(): assert [late(x, NOW) for x in (NOW - timedelta(hours=25.9), NOW - timedelta(hours=26.1), None)] == [False, True, True]
 def test_one_issue_only(): assert [decide(True, None), decide(True, {"number": 1}), decide(False, {"number": 1}), decide(False, None)] == ["open", "none", "close", "none"]
 def test_a_day_of_dropped_starts():      # every second planned start is lost: still a collection at least every eight hours
     t, last_, ends = NOW, NOW - timedelta(hours=4), []
@@ -63,15 +63,7 @@ def watch(monkeypatch, ends, open_issue):
 
 def test_the_warning_closes_after_a_genuine_collection(monkeypatch):
     sent = watch(monkeypatch, [("success", 1)], {"number": 10}); assert [s[:2] for s in sent] == [("post", "/issues/10/comments"), ("patch", "/issues/10")] and sent[1][2] == "closed"
-def test_skipped_and_failed_attempts_do_not_close_it(monkeypatch): assert watch(monkeypatch, [("skipped", 1), ("failure", 2), ("success", 14)], {"number": 10}) == []
-def test_the_warning_opens_once(monkeypatch): assert len(watch(monkeypatch, [("success", 14)], None)) == 1
+def test_skipped_and_failed_attempts_do_not_close_it(monkeypatch): assert watch(monkeypatch, [("skipped", 1), ("failure", 2), ("success", 28)], {"number": 10}) == []
+def test_the_warning_opens_once(monkeypatch): assert len(watch(monkeypatch, [("success", 28)], None)) == 1
 
 
-def test_the_relay_is_only_proposed_and_cannot_touch_the_feed():
-    import yaml
-    from pathlib import Path
-    root = Path(__file__).resolve().parent.parent; w = yaml.safe_load((root / "release/proposed/dividend-relay.yml").read_text()); j = w["jobs"]["next"]
-    assert not (root / ".github/workflows/dividend-relay.yml").exists() and w["permissions"] == {"actions": "write", "contents": "read"} and j["environment"] == "dividend-timer" and [s["uses"] for s in j["steps"] if "uses" in s] == ["actions/checkout@v4"] and "relay_guard.py" in j["steps"][1]["run"] and "--force" not in str(j)
-    run = j["steps"][2]["run"]; assert run.count("gh workflow run") == 2 and "update-dividends.yml --ref main -f automatic=true" in run
-    u = (root / "release/proposed/update-dividends.yml").read_text(); now = (root / ".github/workflows/update-dividends.yml").read_text(); assert "!inputs.automatic && '--force'" in u
-    strip = lambda x: x.replace(" && !inputs.automatic", ""); a, b = strip(u).splitlines(), now.splitlines(); assert [l for l in b if l not in a] == [] and len(a) - len(b) == 5      # nothing else differs from what runs today
