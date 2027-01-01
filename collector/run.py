@@ -1355,9 +1355,11 @@ def main():
         collisions_path=DOCS / "dividend_collisions.csv", superseded_path=DOCS / "dividend_superseded.csv")
     print(f"[Series] one active revision per series: superseded_rows_removed={len(series_dropped)} collisions_for_review={len(series_pairs)}", flush=True)
 
-    from .entitlements import rows_without_payment_day, write as write_side_files
+    from .entitlements import link_papers, rows_without_payment_day, write as write_side_files
     entitled = rows_without_payment_day(_waiting, merged)
     print(f"[Entitlements] payment date not confirmed: {len(entitled)}", flush=True)
+    # The link beside each dividend opens the paper that bears out what is shown. Done last, so that no decision depends on it.
+    merged, entitled = link_papers(merged, _papers), link_papers(entitled, _papers)
     write_csv(FEED, merged + entitled)
     write_html(DOCS / "index.html", merged + entitled)
 

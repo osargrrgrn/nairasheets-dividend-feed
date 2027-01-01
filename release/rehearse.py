@@ -65,6 +65,10 @@ def verify_feed(root, label, errors, first=None):
     for r in f: pairs.setdefault((r["ticker"], r["qualification_date"]), []).append(float(r["dividend_per_share"]))
     twice = {k: v for k, v in pairs.items() if len(v) > 1}; check(f"{label}: genuine second dividends are kept", ("PRESCO", "2025-11-07") in twice, str(twice))
     old = {r["old_symbol"] for r in csv.DictReader((root / "docs/symbol_changes.csv").open(encoding="utf-8-sig"))}; check(f"{label}: no dividend sits under a replaced symbol", not old & {r["ticker"] for r in f}, f"{len(old)} old symbols known")
+    from collector.entitlements import _says
+    papers = json.loads((root / "data/document_readings.json").read_text()); says = [(r, _says(papers.get(r["source_url"], {}), r)) for r in f]; wrong = [(r["ticker"], r["dividend_per_share"], r["qualification_date"], k) for r, x in says for k, v in x.items() if v is False]
+    agreed = {tuple(l.split(",")[:3]) for l in (DRAFT / "release/expected_source_differences.csv").read_text().splitlines()[1:]}; check(f"{label}: no linked paper contradicts the dividend shown", not [w for w in wrong if w[:3] not in agreed], str(wrong))
+    silent = [(r["ticker"], r["payment_date"]) for r, x in says if r["payment_date"] and not x.get("payment_date")]; check(f"{label}: the linked paper states the payment day shown", len(silent) <= 0.03 * len(dated), f"{len(dated) - len(silent)} of {len(dated)}; not: {silent}")
     if first is not None:
         a, b = {key(r) for r in first}, {key(r) for r in f}; check(f"{label}: nothing already released was lost or altered", not a - b, f"gone {sorted(a - b)[:8]}; new {sorted(b - a)[:8]}")
     return f

@@ -28,6 +28,46 @@ def canonical(row):
 def _key(r): return r["ticker"], (r.get("currency") or "NGN").upper(), round(float(r["dividend_per_share"]), 6), r["qualification_date"]
 
 
+FACTS = ("payment_date", "dividend_per_share", "qualification_date")
+def _says(paper, row):
+    """What one paper says about the dividend shown: {fact: True when it states the same, False when it states another}. A fact the reader itself doubts says nothing."""
+    doubt = {u.split(":", 1)[0] for u in paper.get("unverified") or []}; out = {}
+    for f in FACTS:
+        a, b = paper.get(f), row.get(f)
+        if f in doubt or not a: continue
+        if f == "dividend_per_share":
+            if float(a) > 0: out[f] = abs(float(a) - float(b)) < 1e-6 and (paper.get("currency") or "NGN").upper() == (row.get("currency") or "NGN").upper()
+        elif b: out[f] = a == b
+    return out
+
+
+def supporting_paper(row, papers):
+    """The paper to link beside a dividend: the one that bears out what is shown, the payment day first, then the amount and the qualification day. A paper that gives another day or amount is never linked when one without a contradiction exists.
+    The paper chosen so far stays unless another one bears out more; between equals the latest. Returns None when nothing better is on record."""
+    mine = {row["source_url"], *(row.get("documents") or [])}; best = None; now = None
+    for p in papers:
+        same = _says(p, row); linked = p["source_url"] in mine
+        # A paper from outside the group only when it names this very dividend: its amount or its qualification day, and the payment day.
+        if not linked and not (same.get("payment_date") and (same.get("dividend_per_share") or same.get("qualification_date"))): continue
+        right = [f for f in FACTS if same.get(f)]; wrong = any(v is False for v in same.values())
+        rank = (not wrong, "payment_date" in right, len(right), p["source_url"] == row["source_url"], p.get("filed") or "", p["source_url"])
+        if p["source_url"] == row["source_url"]: now = rank
+        if best is None or rank > best[0]: best = (rank, p)
+    return best[1] if best and best[1]["source_url"] != row["source_url"] and best[0][2] and (now is None or best[0][:3] > now[:3]) else None
+
+
+def link_papers(rows, papers):
+    """Every row with its supporting paper. Only the link and its title change, never a figure."""
+    from .symbol_changes import canonical_ticker
+    by = {}
+    for p in papers: by.setdefault(canonical_ticker(p["ticker"]) or p["ticker"], []).append(p)
+    out = []
+    for r in rows:
+        p = supporting_paper(r, by.get(r["ticker"], [])) if float(r.get("dividend_per_share") or 0) > 0 and r.get("source_url") else None
+        out.append(dict(r, source_url=p["source_url"], source_title=p["source_title"]) if p else r)
+    return out
+
+
 def plain_note(note):
     """Why there is no payment day, in words a user of the sheet or the app can read. The documents behind it are in dividend_evidence.csv."""
     days = list(dict.fromkeys(re.findall(r"\b20\d\d-\d\d-\d\d\b", note or "")))

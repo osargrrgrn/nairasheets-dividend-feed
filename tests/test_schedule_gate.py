@@ -1,4 +1,5 @@
 """An attempt that skipped is never a collection. Invented runs."""
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -43,3 +44,34 @@ def test_the_workflow_keeps_its_protections():
     gate = t[t.index("  gate:"):t.index("  update:")]; assert "write" not in gate
     update = t[t.index("  update:"):t.index("  check:")]; assert update.index("git push origin HEAD:main") < update.index("schedule_gate proof")
     w = Path(".github/workflows/watch-dividends.yml").read_text(); assert "contents: read" in w and "contents: write" not in w
+
+
+class FakeHub:
+    """GitHub, played: the runs, the open warning, and what is sent."""
+    def __init__(self, ends, open_issue): self.ends, self.open, self.sent = ends, open_issue, []
+    def runs(self): return [dict(id=i, head_branch="main") for i in range(len(self.ends))]
+    def jobs(self, i): return job(*self.ends[i])
+    def issue(self): return self.open
+    def send(self, how, path, body): self.sent.append((how, path, body.get("state") or body.get("title") or body.get("body")))
+
+
+def watch(monkeypatch, ends, open_issue):
+    import collector.schedule_gate as g
+    shift = datetime.now(timezone.utc) - NOW; hub = FakeHub(ends, open_issue); real = g.last_real
+    monkeypatch.setattr(g, "Hub", lambda: hub); monkeypatch.setattr(g, "last_real", lambda *a: (lambda t: t and t + shift)(real(*a))); monkeypatch.setattr(sys, "argv", ["x", "watch"]); monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo"); g.main(); return hub.sent
+
+
+def test_the_warning_closes_after_a_genuine_collection(monkeypatch):
+    sent = watch(monkeypatch, [("success", 1)], {"number": 10}); assert [s[:2] for s in sent] == [("post", "/issues/10/comments"), ("patch", "/issues/10")] and sent[1][2] == "closed"
+def test_skipped_and_failed_attempts_do_not_close_it(monkeypatch): assert watch(monkeypatch, [("skipped", 1), ("failure", 2), ("success", 14)], {"number": 10}) == []
+def test_the_warning_opens_once(monkeypatch): assert len(watch(monkeypatch, [("success", 14)], None)) == 1
+
+
+def test_the_relay_is_only_proposed_and_cannot_touch_the_feed():
+    import yaml
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent; w = yaml.safe_load((root / "release/proposed/dividend-relay.yml").read_text()); j = w["jobs"]["next"]
+    assert not (root / ".github/workflows/dividend-relay.yml").exists() and w["permissions"] == {"actions": "write"} and j["environment"] == "dividend-timer" and not any("uses" in s for s in j["steps"]) and "--force" not in str(j)
+    run = j["steps"][0]["run"]; assert run.count("gh workflow run") == 2 and "update-dividends.yml --ref main -f automatic=true" in run
+    u = (root / "release/proposed/update-dividends.yml").read_text(); now = (root / ".github/workflows/update-dividends.yml").read_text(); assert "!inputs.automatic && '--force'" in u
+    strip = lambda x: x.replace(" && !inputs.automatic", ""); a, b = strip(u).splitlines(), now.splitlines(); assert [l for l in b if l not in a] == [] and len(a) - len(b) == 5      # nothing else differs from what runs today
