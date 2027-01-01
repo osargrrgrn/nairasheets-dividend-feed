@@ -23,6 +23,10 @@ def cancels_dividend(text):
 def is_revision_notice(title: str, amount) -> bool:
     return bool(REVISION_TITLE.search((title or "").replace("_", " "))) and not float(amount or 0)
 
+def about_dividend(title, text):
+    """Can this notice change a dividend at all? "Extension of the share purchase agreement" or "amended quarterly accounts" cannot: a notice that changes one speaks of it, of the register, or of the meeting that approves it."""
+    return bool(re.search(r"(?i)dividend|distribution|qualification\s+date|closure\s+of\s+(?:the\s+)?register|payment\s+date|general\s+meeting|\bA\.?G\.?M\b", (title or "").replace("_", " ") + " " + (text or "")))
+
 def _first(pattern, text):
     m = re.search(pattern + DATE_TOKEN, text, re.I)
     return date_from_match(m).__str__() if m else ""

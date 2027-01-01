@@ -29,6 +29,7 @@ NOT_AMENDS = re.compile(r"(?i)change of (?:name|address|registrar|auditor)|chang
 SAYS_UPDATE = re.compile(r"(?i)\b(?:updated|amended|revised|corrected)\s+(?:\w+\s+){0,3}(?:announcement|notice|disclosure|corporate\s+actions?)\b|\b(?:updates?|changes?|amendments?|revisions?|corrections?)\s+(?:on|to|of|in)\s+(?:\w+\W+){0,6}?(?:payment|qualification|closure|record)\s+dates?\b")
 
 
+MEETING_NOTICE = re.compile(r"(?i)\bnotices?\s+of\s+(?:\d{4}\s+|the\s+)?(?:annual\s+general|a\.?g\.?m|extra)")
 def says_update(text): return bool(SAYS_UPDATE.search(re.sub(r"\s+", " ", text or "").strip()[:300]))
 
 
@@ -171,7 +172,7 @@ def _possible(field, value, cluster):
 
 
 # ---- one dividend -------------------------------------------------------------------------------------------------------------------------------
-def settle_date(field, cluster):
+def settle_date(field, cluster, others=()):
     """(value, reason-held). A date stands when every document that states it agrees, or when an amendment replaced the earlier one and nothing filed
     later says otherwise. Otherwise the documents are in conflict and nobody guesses."""
     said = [r for r in cluster if r.get(field) and field not in flagged_fields(r)]
@@ -194,6 +195,14 @@ def settle_date(field, cluster):
         backing = [r for r in said if r[field] == v]
         newer = [b for b in backing if all(later(b, o) is True for o in said if o[field] != v)]
         if len({b["source_url"] for b in newer}) >= 2 and any(is_shareholder_approval(b) for b in newer): return v, ""
+        # A payment day moves with the meeting. The day on which two later papers agree replaces the first one; so does the day in the notice of the very meeting that approves the dividend, filed before that day.
+        # Only when the papers speak of one register day, give or take a holiday; one later paper of another kind could be the slip.
+        if field == "payment_date" and newer:
+            about = sorted(x for x in (_d(r.get("qualification_date")) for r in said) if x)
+            if about and (about[-1] - about[0]).days > 4: continue
+            # A later paper about the same money that gives another day stands against it, even when one of its other dates is misprinted and it was therefore not counted with these.
+            if any(r.get("payment_date") and r["payment_date"] != v and r["dividend_per_share"] == c and abs((_d(r["payment_date"]) - _d(v)).days) <= 45 and all(later(r, b) is True for b in newer) for r in others for c in {x["dividend_per_share"] for x in cluster if x["dividend_per_share"] > 0}): continue
+            if len({b["source_url"] for b in newer}) >= 2 or any(MEETING_NOTICE.search(_title(b)) and _d(b.get("filed")) and _d(b["filed"]) <= _d(v) for b in newer): return v, ""
     names = "; ".join(f"{v} ({', '.join(sorted((r['source_url'] or '').rsplit('/', 1)[-1][:24] for r in said if r[field] == v))})" for v in values)
     return "", f"{field}: official documents disagree: {names}"
 
@@ -214,7 +223,7 @@ def _tier(r):
     return _get_tier(r)
 
 
-def build(cluster):
+def build(cluster, others=()):
     """One dividend and the reasons, if any, to hold it."""
     cluster = sorted(cluster, key=lambda r: r["source_url"])
     stating = [r for r in cluster if r["dividend_per_share"] > 0]
@@ -225,7 +234,7 @@ def build(cluster):
     lead = sorted(clear or stating, key=lambda r: (is_shareholder_approval(r) is False, _tier(r), _doc_no(r) or 10 ** 9, r["source_url"]))[0]
     out = {k: lead.get(k, "") for k in KEEP}
     for f in ("qualification_date", "payment_date"):
-        out[f], reason = settle_date(f, cluster)
+        out[f], reason = settle_date(f, cluster, others)
         if reason: why.append(reason)
     kinds = sorted({_specific(r) for r in stating} - {""})     # a notice without an amount often mentions an earlier dividend, so its type proves nothing
     out["dividend_type"] = kinds[0] if kinds else ("distribution" if all((r.get("dividend_type") or "") == "distribution" for r in stating) else "dividend")
@@ -285,7 +294,7 @@ def assemble(readings):
             elif is_amendment(r):      # an amendment or cancellation is never dropped quietly
                 for i in fits: doubts[i].append(f"amendment: {r['source_url'].rsplit('/', 1)[-1][:60]} may change this dividend or another one")
         for c, more, doubt in zip(clusters, extra, doubts):
-            e = build(c + more)
+            e = build(c + more, mine)
             e["unverified"] += doubt
             if suspicious_tiny_ngn(e["dividend_per_share"], e["currency"]): e["unverified"].append("dividend_per_share: below one kobo")
             (held if e["unverified"] else published).append(e)

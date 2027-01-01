@@ -119,6 +119,14 @@ def _near(r, ex):
     return "filed" if f and SAME_DIVIDEND_DAYS[0] <= (f - e).days <= SAME_DIVIDEND_DAYS[1] else ""
 
 
+def _same_but_day(h, marks, current, papers):
+    """The exchange shows this very amount within a week of the register day, but on a day that does not fit it, while two or more of the company's papers state that register day and none another. The exchange confirms the dividend; the company knows its register day."""
+    q = _day(h["qualification_date"]); seq = marks.get(current.get(h["ticker"].upper(), h["ticker"].upper()), [])
+    close = any(agrees(float(h["dividend_per_share"]), a) and abs((_day(ex) - q).days) <= 7 for ex, a in listed_dividends("X", {"X": seq}))
+    said = [r for r in papers if r["dividend_per_share"] > 0 and abs(r["dividend_per_share"] - float(h["dividend_per_share"])) < 1e-6 and _day(r["qualification_date"]) and abs((_day(r["qualification_date"]) - q).days) <= 30]
+    return close and len({r["source_url"] for r in said}) >= 2 and {r["qualification_date"] for r in said} == {h["qualification_date"]}
+
+
 def settle(readings, published, held, marks=None, current=None, open_days=None, since="", list_only=False, accounts=None):
     """Use the list to finish what the documents leave open. Returns (complete, payment_open, still_held).
 
@@ -170,7 +178,7 @@ def settle(readings, published, held, marks=None, current=None, open_days=None, 
             else: e["status"] = settle_status(papers)      # an ex-dividend day comes before the members vote, so it never turns "proposed" into "declared"
             mates = {u for h in held if who(h["ticker"]) == symbol and {r["source_url"] for r in stating} & {*h.get("documents", [])} for u in h["documents"]}      # papers already shown to be about the same dividend
             pay = [dict(r, unverified=[u for u in r["unverified"] if u.startswith("payment_date")]) for r in papers + [r for r in by[symbol] if r["source_url"] in mates and not any(r is x for x in papers)] if _day(r["payment_date"]) and 0 <= (_day(r["payment_date"]) - _day(ex)).days <= 150]
-            value, why = settle_date("payment_date", pay) if pay else ("", "payment_date: no document states it")
+            value, why = settle_date("payment_date", pay, by[symbol]) if pay else ("", "payment_date: no document states it")
             if value and not why: e["payment_date"] = value; e["payment_basis"] = "document"; complete.append(e)
             else: e["payment_date"] = ""; e["payment_basis"] = "not_established"; e["payment_note"] = why; waiting.append(e)
             used |= {(symbol, ex, amount)}; have[symbol].append(e)
@@ -181,7 +189,7 @@ def settle(readings, published, held, marks=None, current=None, open_days=None, 
         if any(agrees(h["dividend_per_share"], e["dividend_per_share"]) and h["currency"] == "NGN" and (({*h.get("documents", [])} & {*e["documents"]}) or h["qualification_date"] and h["qualification_date"] == e["qualification_date"]) for e in done[who(h["ticker"])]): continue
         # Amount and register day are clear and only the payment day is not. The entitlement stands unless the list, which carries this company, does not show it.
         q = h.get("qualification_date"); doubts = h.get("unverified") or []
-        if q and q >= since and doubts and all(d.startswith("payment_date:") for d in doubts) and exchange_state(h, marks, current) in ("not_covered", "not_yet"):
+        if q and q >= since and doubts and all(d.startswith("payment_date:") for d in doubts) and (exchange_state(h, marks, current) in ("not_covered", "not_yet") or _same_but_day(h, marks, current, by[who(h["ticker"])])):
             waiting.append(dict(h, payment_date="", payment_basis="not_established", payment_note="; ".join(doubts), qualification_basis="document", ex_dividend_date="", evidence="documents", exchange_check=exchange_state(h, marks, current), settled=[], unverified=[], confidence="medium")); continue
         left.append(h)
     return complete, waiting, left

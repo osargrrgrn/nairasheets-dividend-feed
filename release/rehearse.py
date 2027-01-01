@@ -79,6 +79,9 @@ def main():
     print("## 2 RELEASE"); rel.apply(DRAFT, prod); outside = rel.verify(prod, back); check("Only dividend files changed; price files and price code untouched", not outside, str(outside[:5]))
     code, out = sh("git add -A && git commit -q -m 'Dividend release' && git push -q origin HEAD:main", prod); check("Release goes in as one commit", code == 0 and sh(f"git rev-list --count {start}..HEAD", prod, quiet=True)[1] == "1")
     first = verify_feed(clone("released"), "After release", errors); head = sh("git rev-parse HEAD", prod, quiet=True)[1]
+    day = lambda f: {(r["ticker"], r["currency"], float(r["dividend_per_share"]), r["qualification_date"]): r["payment_date"] for r in f}; was, now = day(live), day(first); known = {(t, c, float(a), q) for t, c, a, q, _ in (l.split(",", 4) for l in (DRAFT / "release/expected_removals.csv").read_text().splitlines()[1:] if l.strip())}
+    gone = sorted(k for k in was if k not in now and k not in known); check("No released dividend disappears unless it is on the list of agreed removals", not gone, str(gone)); lost = sorted(k for k in was if k in now and was[k] and now[k] != was[k] and k not in known)
+    check("No released payment day is lost or changed unless it is on that list", not lost, str([(k, was[k], now[k]) for k in lost])); print("NEW DIVIDENDS", sorted(k for k in now if k not in was)); print("NEW PAYMENT DAYS", sorted((k, now[k]) for k in now if k in was and now[k] and not was[k]))
     released = clone("released"); check("Released files match the draft", all(sha(released / t) == sha(DRAFT / s) for t, s in rel.plan(DRAFT).items()))
 
     for n in (1, 2):
@@ -101,6 +104,7 @@ def main():
     root, ok, failed, took = run_workflow("old_cycle", rel.WORKFLOW, "update"); check("The old collector runs again after the rollback", ok, f"{took/60:.0f} min; {len(rows(root))} rows; failed steps: {failed or 'none'}")
     bad = [n for n, ok, _ in RESULTS if not ok]; print("## RESULT", len(RESULTS) - len(bad), "of", len(RESULTS), "passed"); [print("NOT PASSED:", b) for b in bad]
     export()
+    if bad: sys.exit(f"{len(bad)} checks did not pass: this draft may not be released")      # the job must not look green
 
 
 def drills(rep):

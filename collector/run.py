@@ -1008,8 +1008,8 @@ def main():
             from .identify import recognise
             provisional.ticker = recognise(provisional.company, title, text, item.get("ticker"))
 
-            from .revisions import is_revision_notice, record_notice
-            if is_revision_notice(title, provisional.dividend_per_share):
+            from .revisions import about_dividend, is_revision_notice, record_notice
+            if is_revision_notice(title, provisional.dividend_per_share) and about_dividend(title, text):
                 # A change, postponement or cancellation notice: read it, store what it says, and apply it to the event it is about.
                 readings[url] = make_reading(provisional, record_notice(url, title, provisional.ticker, text))
                 if item.get("filed"): readings[url]["filed"] = item["filed"][:10]
