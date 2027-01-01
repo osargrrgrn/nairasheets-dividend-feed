@@ -1,6 +1,6 @@
 {
   "_comment": "OLD -> NEW NGX trading symbols, parsed from NGX change-of-symbol filings. Auto-generated.",
-  "_last_updated": "2026-12-31",
+  "_last_updated": "2027-01-01",
   "_sources": [
     "https://doclib.ngxgroup.com/Financial_NewsDocs/16248_NEWREST_ASL_CHANGE_OF_NAME__CORPORATE_ACTIONS_JANUARY_2017.pdf",
     "https://doclib.ngxgroup.com/Financial_NewsDocs/31379_WAPIC_INSURANCE_PLC-NOTICE_OF_CHANGE_OF_NAME_-_WAPIC_I.pdf",
