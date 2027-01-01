@@ -45,6 +45,13 @@ def too_old(day, filed):
     return bool(day and filed) and filed != BULK and (date.fromisoformat(filed) - date.fromisoformat(day)).days > 450
 
 
+FUND = re.compile(r"(?i)\bETF\b|EXCHANGE[ _-]*TRADED[ _-]*FUND|ASSET[ _]*MANAGEMENT|\bFUND\b")
+NAMES = {t: " ".join(n["names"]) for t, n in json.loads((Path(__file__).resolve().parent.parent / "data/official/official_names.json").read_text(encoding="utf-8")).items()}
+def funds_paper(title, ticker):
+    """A fund pays its own unit holders. Its paper carries the name of the group that manages it, and must never become a dividend on that group's shares."""
+    return bool(FUND.search(title.replace("_", " ")) and not FUND.search(NAMES.get(ticker, "")) and not re.search(r"(?i)REIT|TRUST|INFRASTRUCTURE", NAMES.get(ticker, "")))
+
+
 def readings(folder):
     """The assembler's records, one per paper. The company is the one the paper itself names; a paper that names none is left out and counted."""
     out, nameless = {}, []
@@ -53,6 +60,7 @@ def readings(folder):
         if not d["ticker"]:
             if d["dividend_per_share"] > 0: nameless.append(r)
             continue
+        if funds_paper(r["name"], d["ticker"]): continue
         base = dict.fromkeys(("company", "registrar", "announcement_date", "closure_date"), ""); d = {**base, **d, "source_url": r["url"], "source_title": r["name"], "filed": r["filed"], "says_update": says_update(((r.get("said") or r.get("tax")) or [""])[0]), "tax_words": r.get("tax") or r.get("said") or []}
         if period_end_not_register_day(d["qualification_date"] or "", (r.get("said") or []) + (r.get("tax") or [])): d["qualification_date"] = ""; d["unverified"] = [w for w in d.get("unverified") or [] if not w.startswith("qualification_date")]
         for k in ("qualification_date", "payment_date", "closure_date"):

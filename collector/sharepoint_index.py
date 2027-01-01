@@ -33,6 +33,7 @@ from __future__ import annotations
 import re
 import time
 from datetime import date
+from difflib import SequenceMatcher
 
 import requests
 
@@ -79,6 +80,8 @@ TIER2_RE = re.compile(
     r"(?:^|[_ ])ANNOUNCEMENT(?:$|[_ ])",
     re.I,
 )
+# Titles that only say "a company notice": corporate action(s) in any wording or spelling, a plain corporate disclosure, the closing of the register, a meeting. They are read after the explicit ones, and the paper itself decides.
+TIER3_RE = re.compile(r"COR?P\w{3,7}[_ ]+A[A-Z]{1,2}TIONS?(?:$|[^A-Z])|CORPORATE[_ ](?:DISCLOSURE|INFORMATION|ANN?OUN?CEMENT)|CLOSURE[_ ]OF[_ ](?:THE[_ ])?REGISTER|(?:^|[^A-Z])AGM(?:$|[^A-Z])|GENERAL[_ ]MEETING", re.I)
 # Never dividend events, whatever the category says.
 NEGATIVE_RE = re.compile(
     r"BOARD[_ ]CHANGE|TRADING[_ ]SYMBOL|CLOSED?[_ ]PERIOD|RECONSTRUCTION|APPOINTMENT|"
@@ -100,6 +103,16 @@ def _title_of(name: str) -> str:
     return base.strip("_ -")
 
 
+def says_nothing(name: str, title: str) -> bool:
+    """A notice in the corporate-actions category whose title is empty or only repeats the company's own name ("X PLC-X PLC"). Nothing in it rules a dividend out, so the paper has to be opened."""
+    if not CATEGORY_SUFFIX_RE.search(re.sub(r"\.pdf$", "", name or "", flags=re.I)):
+        return False
+    company = re.sub(r"^\d{3,6}_", "", name).split("-", 1)[0]
+    words = lambda s: set(re.findall(r"[A-Z0-9]+", s.upper())) - {"PLC", "LIMITED", "LTD", "NIGERIA"}
+    flat = lambda s: "".join(sorted(words(s)))
+    return not words(title) - words(company) or SequenceMatcher(None, flat(title), flat(company)).ratio() >= 0.85      # also when the name is misspelt
+
+
 def _tier(name: str):
     """0 = dividend title, 1 = resolution/outcome, None = not a candidate."""
     title = _title_of(name)
@@ -108,7 +121,7 @@ def _tier(name: str):
         return None
     if TIER1_RE.search(hay):
         return 0
-    if TIER2_RE.search(hay):
+    if TIER2_RE.search(hay) or TIER3_RE.search(hay) or says_nothing(name, title):
         return 1
     return None
 

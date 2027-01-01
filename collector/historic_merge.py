@@ -9,6 +9,7 @@ import sys
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from urllib.parse import unquote
 
 
 def gap(a, b): return abs((date.fromisoformat(a) - date.fromisoformat(b)).days)
@@ -37,6 +38,7 @@ def use(r):
     """What a record may be used for. Only "entitlement" may ever be counted as dividend income; the others are shown and never added up.
     estimate: the qualification day was worked out from the closing of the register. proposal: nobody has shown it was approved. amount_only: no day."""
     if r["proof"] == "proposed_form": return "proposal"
+    if r["proof"] == "disputed": return "unresolved"
     if not r["qualification_date"]: return "amount_only"
     return "estimate" if r["qualification_from"] == "derived" else "entitlement"
 
@@ -114,10 +116,90 @@ def add_lists(rows, listed, until, held=()):
     return sorted(rows, key=lambda r: (r["ticker"], when(r))), notes
 
 
+def add_weekly(rows, weekly):
+    """The exchange's weekly market reports: the week in which it marked the price down, with the amount in full. They prove that the dividend went ahead. They never change a day or an amount a company paper states.
+    Where only the exchange's list (whole kobo) knew the dividend, the full amount takes its place. A dollar dividend is printed there in naira at the rate of the day: that is not what was declared, so it is counted and left out."""
+    notes = Counter(); fresh = []; foreign = {(r["ticker"]) for r in rows if r["currency"] != "NGN"}
+    for w in weekly:
+        a, q = float(w["dividend_per_share"]), w["qualification_date"]; d = q or w["first_seen"]; room = 15 if q else 25
+        mine = [r for r in rows if r["ticker"] == w["ticker"]]; near = [r for r in mine if r["qualification_date"] and gap(r["qualification_date"], d) <= room]
+        if any(r["currency"] != "NGN" for r in near) or (not near and w["ticker"] in foreign): notes["dollar dividend shown in naira"] += 1; continue
+        same = [r for r in near if abs(float(r["dividend_per_share"]) - a) < 1e-6]; rounds = [r for r in near if r["proof"] == "exchange_list" and abs(float(r["dividend_per_share"]) - a) <= 0.005 + 1e-9]
+        if same or len(rounds) == 1:
+            r = (same or rounds)[0]; notes["agrees" if same else "full amount for a rounded one"] += 1
+            if r["proof"] == "exchange_list": r.update(proof="weekly_report", dividend_per_share=a, source_url=w["source_url"], documents=2)
+            if r["proof"] == "proposed_form": r["proof"] = "form_and_list"
+            if not r["payment_date"] and w["payment_date"] and "disagree" not in r["note"]: r["payment_date"] = w["payment_date"]
+            continue
+        if near: notes["another amount than on record"] += 1; near[0]["note"] = "; ".join(x for x in (near[0]["note"], f"the exchange's weekly report gives {a:g}") if x); continue
+        bare = [r for r in mine if r["currency"] == "NGN" and not r["qualification_date"] and abs(float(r["dividend_per_share"]) - a) < 1e-6 and (0 <= (date.fromisoformat(r["payment_date"]) - date.fromisoformat(d)).days <= 200 if r["payment_date"] else bool(r["filed"]) and -60 <= (date.fromisoformat(d) - date.fromisoformat(r["filed"])).days <= 200)]
+        if len(bare) == 1:
+            r = bare[0]; notes["day for an amount without one"] += 1
+            if q: r["qualification_date"] = q; r["qualification_from"] = "derived"
+            if r["proof"] in ("exchange_list", "proposed_form"): r["proof"] = "weekly_report"
+            continue
+        moved = [r for r in mine if r["currency"] == "NGN" and r["qualification_date"] and abs(float(r["dividend_per_share"]) - a) < 1e-6 and gap(r["qualification_date"], d) <= 60]
+        if moved: notes["same amount, another day"] += 1; moved[0]["note"] = "; ".join(x for x in (moved[0]["note"], f"the exchange marked the price down after {d}") if x); continue
+        notes["new"] += 1; fresh.append({k: "" for k in rows[0]} | dict(ticker=w["ticker"], dividend_per_share=a, currency="NGN", dividend_type=w["dividend_type"], qualification_date=q, qualification_from="derived" if q else "", payment_date=w["payment_date"],
+            filed="" if q else w["first_seen"], status="recorded", proof="weekly_report", documents=1, tax="unsaid", source_url=w["source_url"]))
+    rows += fresh
+    for r in rows: r["use"] = use(r)
+    return sorted(rows, key=lambda r: (r["ticker"], when(r))), notes
+
+
+def another_company(rows, issuer):
+    """The very same amount, qualification day and payment day under two companies is one dividend: a registrar or a manager files papers for others. It belongs to the company the paper's title names.
+    Where the titles settle nothing, both stay. Small round amounts can coincide, so only amounts with more than two decimals, or with a title naming the other company, count."""
+    at = {}
+    for r in rows:
+        if r["qualification_date"] and r["payment_date"] and r["source_url"].startswith("http"): at.setdefault((float(r["dividend_per_share"]), r["qualification_date"], r["payment_date"]), []).append(r)
+    gone = []
+    for (a, _, _), g in at.items():
+        if len({r["ticker"] for r in g}) < 2 or round(a, 2) == a: continue
+        named = [issuer(unquote(r["source_url"].rsplit("/", 1)[-1]).replace("_", " ").rsplit(".", 1)[0])[0] == r["ticker"] for r in g]
+        if any(named): gone += [r for r, ok in zip(g, named) if not ok]
+    return [r for r in rows if not any(r is x for x in gone)], len(gone)
+
+
+def against_exchange(rows, listed, weekly):
+    """Papers held against what the exchange did on that very day. The price is marked down once, for everything that day's holders get, so the company's dividends of one qualification day must add up to the exchange's amount,
+    or one of them must be it and the others are an older figure, a dividend already paid, or a misreading. What a single paper says and the exchange's record of the day does not bear out is "disputed": shown, never counted.
+    Two agreeing papers, alone on their day, outweigh the exchange's table, which has had rows swapped; the difference is noted."""
+    seen = {}
+    for x in [*listed, *weekly]:
+        if x["qualification_date"] and x["dividend_per_share"]: seen.setdefault(x["ticker"], []).append((x["qualification_date"], float(x["dividend_per_share"])))
+    groups = {}
+    for r in rows:
+        if r["currency"] == "NGN" and r["qualification_date"] and r["qualification_from"] == "stated" and r["proof"] not in ("proposed_form", "disputed"): groups.setdefault((r["ticker"], r["qualification_date"]), []).append(r)
+    n = Counter(); close = lambda a, b: abs(a - b) <= 0.005 + 1e-9
+    for (t, q), g in groups.items():
+        xs = {a for day, a in seen.get(t, []) if gap(day, q) <= 4}; amounts = [float(r["dividend_per_share"]) for r in g]
+        if not xs and len(g) > 1:      # the list sometimes has the amount and the year, without the day
+            year = {float(x["dividend_per_share"]) for x in listed if x["ticker"] == t and x["kind"] == "year_only" and x["year"] == q[:4] and x["dividend_per_share"]}; xs = year if any(close(a, x) for a in amounts for x in year) else set()
+        if not xs:
+            n["nothing to check against"] += 1
+            if len(g) == 1: continue
+            twin = next(((a, b) for i, a in enumerate(g) for b in g[i + 1:] if float(a["dividend_per_share"]) == float(b["dividend_per_share"])), None)
+            if twin: rows.remove(min(twin, key=lambda r: (int(r["documents"] or 1), bool(r["payment_date"])))); n["one dividend listed twice"] += 1; continue      # the same amount for the same day is the same dividend
+            for r in g: r["note"] = "; ".join(x for x in (r["note"], "the papers give several amounts for this day, and no record of the exchange says which") if x); r["proof"] = "disputed"; n["disputed"] += 1
+            continue
+        if any(close(sum(amounts), x) for x in xs) or all(any(close(a, x) for x in xs) for a in amounts): n["borne out"] += 1; continue
+        for r, a in zip(g, amounts):
+            if any(close(a, x) for x in xs): continue
+            say = "the exchange recorded " + " and ".join(f"{x:g}" for x in sorted(xs)) + " for that day"; r["note"] = "; ".join(x for x in (r["note"], say) if x)
+            if r["proof"] == "one_document" or len(g) > 1 and any(close(b, x) for b in amounts for x in xs): r["proof"] = "disputed"; n["disputed"] += 1
+            else: n["noted"] += 1
+    for r in rows: r["use"] = use(r)
+    return rows, n
+
+
 def main():
     out = Path(sys.argv[1]); read = lambda n: list(csv.DictReader(open(out / n)))
     rows, notes = merge(read("historical_dividends.csv"), read("dividend_forms.csv"))
     if (out / "list_dividends.csv").exists(): rows, more = add_lists(rows, read("list_dividends.csv"), "2024-01-01", json.load(open(out / "historical_held.json")) if (out / "historical_held.json").exists() else ()); print("lists", dict(more))
+    if (out / "weekly_dividends.csv").exists(): rows, more = add_weekly(rows, read("weekly_dividends.csv")); print("weekly lists", dict(more)); rows, more = against_exchange(rows, read("list_dividends.csv"), read("weekly_dividends.csv")); print("exchange lists check", dict(more))
+    from .share_actions import issuer
+    rows, n = another_company(rows, issuer); print("under another company's name, left out", n)
     with open(out / "historical_all.csv", "w", newline="") as f: w = csv.DictWriter(f, list(rows[0])); w.writeheader(); w.writerows(rows)
     print("dividends", len(rows), dict(notes)); print(Counter(r["proof"] for r in rows), Counter(r["use"] for r in rows))
     by = {}
