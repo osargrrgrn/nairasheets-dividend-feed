@@ -23,7 +23,7 @@
     "pdfs_seen": 898,
     "wrong_year": 108
   },
-  "historical_recheck_cursor": 160,
+  "historical_recheck_cursor": 200,
   "ngx_api_backfill_2024_candidates_added": 0,
   "ngx_api_backfill_2024_completed": true,
   "ngx_api_backfill_2024_stats": {},
